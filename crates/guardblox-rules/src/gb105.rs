@@ -138,6 +138,30 @@ mod tests {
     }
 
     #[test]
+    fn fires_on_jump() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, jump)\n\
+                 \tplayer.Character.Humanoid.Jump = jump\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn fires_on_change_state() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, state)\n\
+                 \tplayer.Character.Humanoid:ChangeState(state)\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
     fn ignores_a_server_constant() {
         assert_eq!(
             check(

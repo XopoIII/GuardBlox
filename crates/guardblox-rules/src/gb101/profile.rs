@@ -8,7 +8,7 @@ use guardblox_core::Span;
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use super::handler::{Handler, is_assignment};
-use super::scan::{guarded_mask, tainted_in};
+use super::scan::{call_at, guarded_mask, tainted_in};
 use crate::tokens::Significant;
 
 /// Writes below a profile's `Data` table, including through a local alias.
@@ -46,7 +46,79 @@ pub(crate) fn sinks<'a>(
         out.push((span, path(tokens, start, index), value));
     }
 
+    out.extend(call_sinks(body, tokens, tainted, &aliases, &guarded));
     out
+}
+
+/// Calls that hand the profile table and a client value to a function whose name says it
+/// writes, such as `table.insert(profile.Data, amount)` or `Save.write(profile.Data, amount)`.
+fn call_sinks<'a>(
+    body: &Handler,
+    tokens: &'a Significant<'a>,
+    tainted: &[String],
+    aliases: &[String],
+    guarded: &[bool],
+) -> Vec<(Span, String, String)> {
+    let mut out = Vec::new();
+
+    for index in body.start..body.end {
+        if guarded[index - body.start] {
+            continue;
+        }
+        let Some(call) = call_at(tokens, index) else {
+            continue;
+        };
+        let Some(name) = call.path.last() else {
+            continue;
+        };
+        if !is_writer(name) {
+            continue;
+        }
+        let Some(open) = (index..body.end).find(|token| tokens.symbol(*token, Symbol::LeftParen))
+        else {
+            continue;
+        };
+        let Some(close) = tokens.closing_paren(open) else {
+            continue;
+        };
+
+        let profile = call
+            .args
+            .iter()
+            .position(|(from, to)| is_data(tokens, *from, *to, aliases));
+        let Some(profile) = profile else {
+            continue;
+        };
+
+        for (position, (from, to)) in call.args.iter().enumerate() {
+            if position == profile {
+                continue;
+            }
+            let Some(value) = tainted_in(tokens, *from, *to, tainted) else {
+                continue;
+            };
+            let Some(span) = tokens.span(index, close) else {
+                continue;
+            };
+            out.push((
+                span,
+                format!("{}(profile.Data)", call.path.join(".")),
+                value,
+            ));
+            break;
+        }
+    }
+
+    out
+}
+
+/// Function names that write their argument. The rule does not follow the body of an
+/// arbitrary callee, so a read such as `Save.read(profile.Data, amount)` must stay quiet.
+fn is_writer(name: &str) -> bool {
+    matches!(
+        name,
+        "insert" | "write" | "save" | "set" | "update" | "edit" | "trade" | "tx"
+    )
 }
 
 /// Locals bound to the profile's `Data` table, directly or through another alias.

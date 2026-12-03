@@ -321,6 +321,58 @@ mod tests {
     }
 
     #[test]
+    fn fires_on_table_insert() {
+        assert_eq!(
+            check_file(
+                "Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tlocal profile = Profiles[player]\n\
+                 \ttable.insert(profile.Data, amount)\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn fires_when_profile_data_is_passed_to_a_writer() {
+        assert_eq!(
+            check_file(
+                "Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tlocal profile = Profiles[player]\n\
+                 \tSave.write(profile.Data, amount)\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn ignores_profile_data_passed_to_a_reader() {
+        assert_eq!(
+            check_file(
+                "Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tlocal profile = Profiles[player]\n\
+                 \tlocal copy = Save.read(profile.Data, amount)\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn ignores_a_writer_with_a_server_value() {
+        assert_eq!(
+            check_file(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tlocal profile = Profiles[player]\n\
+                 \tSave.write(profile.Data, 5)\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
     fn ignores_a_project_without_keepblox() {
         let parsed = ParsedFile::parse(
             "Remote.OnServerEvent:Connect(function(player, amount)\n\

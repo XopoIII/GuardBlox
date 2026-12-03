@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.1.0 - 2026-12-03
+
+### Added
+
+- `GB105` now owns `Humanoid.Jump` and `Humanoid:ChangeState(...)`, in addition to the
+  Humanoid properties it already covered. A client value that sets either one is the same
+  movement authority as `WalkSpeed` or `Health`.
+- `GB905` now catches `table.insert(profile.Data, value)` and a call that passes
+  `profile.Data` with a client value to a named writer (`insert`, `write`, `save`, `set`,
+  `update`, `edit`, `trade`, `tx`). A reader such as `Save.read(profile.Data, value)` stays
+  quiet.
+
+### Changed
+
+- The full corpus and the two private games were re-run with the wider `GB105` and `GB905`
+  coverage. No new findings appeared; the opt-in/default decisions are unchanged.
+
 ## v1.0.0 - 2026-12-03
 
 ### Added

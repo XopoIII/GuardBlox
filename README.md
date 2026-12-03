@@ -42,7 +42,7 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 
 ## Status
 
-**v1.0.0.** The pipeline is complete: project model, run context, parsing,
+**v1.1.0.** The pipeline is complete: project model, run context, parsing,
 rules, all three output formats and the baseline. Thirty-seven analysis rules plus `GB000` have shipped,
 each with tests and a stated false-positive boundary. More arrive one at a time, each with a
 measured precision.
@@ -131,7 +131,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: XopoIII/GuardBlox@v1.0.0
+      - uses: XopoIII/GuardBlox@v1.1.0
         with:
           path: .
           args: --format sarif
@@ -236,7 +236,7 @@ is missing, GuardBlox generates it with `rojo sourcemap`, then caches it under
 **What output formats are supported?** Human, JSON, and SARIF 2.1.0, plus a baseline file
 for adopting it on a legacy codebase.
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.0.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.1.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

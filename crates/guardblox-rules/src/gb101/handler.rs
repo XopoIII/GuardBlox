@@ -18,6 +18,7 @@ const HUMANOID: &[&str] = &[
     "WalkSpeed",
     "JumpPower",
     "JumpHeight",
+    "Jump",
     "UseJumpPower",
 ];
 
@@ -177,7 +178,9 @@ impl Handler {
         tokens: &'a Significant<'a>,
         tainted: &[String],
     ) -> Vec<(Span, String, String)> {
-        self.property_sinks(tokens, tainted, HUMANOID)
+        let mut out = self.property_sinks(tokens, tainted, HUMANOID);
+        out.extend(self.call_sinks(tokens, tainted, &["ChangeState"]));
+        out
     }
 
     /// Transform and velocity writes, and the calls that move a model or a character. `GB109`
