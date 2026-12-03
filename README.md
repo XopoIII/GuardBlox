@@ -39,7 +39,7 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 ## Status
 
 **v0.1.0, in progress.** The pipeline is complete: project model, run context, parsing,
-rules, all three output formats and the baseline. Twenty-four analysis rules plus `GB000` have shipped,
+rules, all three output formats and the baseline. Twenty-six analysis rules plus `GB000` have shipped,
 each with tests and a stated false-positive boundary. More arrive one at a time, each with a
 measured precision.
 
