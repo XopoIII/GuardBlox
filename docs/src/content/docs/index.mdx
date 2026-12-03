@@ -45,7 +45,7 @@ formats, `selene` lints style, `luau-lsp` checks types, and GuardBlox owns the t
 boundary. It reports a value that crossed it, not the word "vulnerable".
 
 <CardGrid>
-	<LinkCard title="Thirty-eight rules" href="/GuardBlox/rules/" description="Each page states its default and its false-positive boundary." />
+	<LinkCard title="Thirty-eight built-in rules" href="/GuardBlox/rules/" description="Each page states its default and its false-positive boundary." />
 	<LinkCard title="Cross-module taint" href="/GuardBlox/rules/gb103/" description="A handler, a require, and the module that writes the state." />
 	<LinkCard title="BlinkBlox IDL" href="/GuardBlox/rules/gb910/" description="Rate limits, validations and the contract between the IDL and the code." />
 	<LinkCard title="Maintainability metrics" href="/GuardBlox/guides/metrics/" description="Radon-style raw lines, complexity and MI, as a separate report." />
@@ -70,12 +70,17 @@ or another module.
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 
+**Can I add my own rules?** Yes. Put Luau files in `.guardblox/rules/`; they run through
+`luneblox` and appear in every output format. See
+[Custom rules](/GuardBlox/guides/custom-rules/).
+
 ## Compose with the toolchain
 
 - `guardblox .` for the security scan.
 - `guardblox --format sarif` for GitHub code scanning.
 - `guardblox metrics . --top 5` for the files that are hardest to review.
 - `guardblox mcp` to let a coding agent scan through the Model Context Protocol.
+- `.guardblox/rules/` for project-specific checks written in Luau.
 
 Precision is the product. A rule ships only when every finding on real code is worth
 reading; a rule that needs exceptions is narrowed or removed.

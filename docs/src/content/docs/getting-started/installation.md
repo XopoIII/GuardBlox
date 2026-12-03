@@ -30,7 +30,21 @@ cargo install --git https://github.com/XopoIII/GuardBlox
 
 - A Rojo project is optional. GuardBlox generates a sourcemap with `rojo sourcemap` when
   Rojo is installed; without Rojo it reads `default.project.json`, then filename suffixes.
-- No runtime. GuardBlox is one executable.
+- The built-in scan needs no runtime.
+- Custom rules need `luneblox` on `PATH`. A project without a rules directory never starts
+  it.
+
+## Custom rules
+
+If the project keeps `*.luau` rules in `.guardblox/rules/`, GuardBlox executes them
+through `luneblox`. Add it to the project toolchain:
+
+```sh
+rokit add XopoIII/LuneBlox luneblox
+```
+
+Then commit `.guardblox/rules/`, and ignore only the generated sourcemap cache. See
+[Custom rules](/GuardBlox/guides/custom-rules/).
 
 ## Check the install
 

@@ -12,7 +12,7 @@ interfaces a project builds against do not move by accident.
   is never reused for a different rule.
 - **Configuration keys.** The `[rules]` table and each rule name keep their meaning.
 - **Exit codes.** `0` clean or baselined only, `1` findings at or above the deny level, `2`
-  internal error, `3` usage error.
+  internal or usage error.
 - **JSON output.** Schema `1` keeps the field names and their meaning.
 - **SARIF output.** SARIF 2.1.0, with the rule id and physical location a consumer already
   expects.

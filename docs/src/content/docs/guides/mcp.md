@@ -22,4 +22,5 @@ what the analyzer decided, not a model's opinion about the code.
 ```
 
 An agent can scan, read a finding, change the code and scan again. The metrics tool is for
-choosing where to read first; it does not create findings.
+choosing where to read first; it does not create findings. A scan includes custom rules
+when the project has them, so an agent sees the same result as the command line.

@@ -43,9 +43,9 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 ## Status
 
 **v1.8.0.** The pipeline is complete: project model, run context, parsing,
-rules, all three output formats and the baseline. Thirty-eight analysis rules plus `GB000` have shipped,
-each with tests and a stated false-positive boundary. More arrive one at a time, each with a
-measured precision.
+rules, all three output formats and the baseline. Thirty-eight built-in analysis rules plus
+`GB000` have shipped, each with tests and a stated false-positive boundary. A project can
+also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
 
 | Piece | State |
 | --- | --- |
@@ -110,8 +110,42 @@ guardblox metrics ../fish --top 5
 guardblox metrics . --max-cc 20 --min-mi B
 ```
 
-Every rule has a page under [`docs/rules`](docs/rules/README.md) with its default and its
-false-positive boundary.
+Every built-in rule has a page under
+[`docs/src/content/docs/rules`](docs/src/content/docs/rules/index.md) with its default and
+its false-positive boundary. Custom rules are documented in the
+[Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
+
+## Custom rules
+
+A project can add checks in Luau under `.guardblox/rules/`. GuardBlox runs them through
+`luneblox` when the directory has at least one file, and reports their findings through
+the same human, JSON, SARIF and baseline path as the built-in catalog.
+
+```lua
+-- .guardblox/rules/no_print.luau
+return {
+	id = "C001",
+	severity = "warning",
+	contexts = { "client" },
+	check = function(file, api)
+		local findings = {}
+		for _, token in api.tokens(file) do
+			if token.kind == "name" and token.text == "print" then
+				table.insert(findings, {
+					line = token.line,
+					column = token.column,
+					message = "client code must not print",
+				})
+			end
+		end
+		return findings
+	end,
+}
+```
+
+The runtime is optional: a project without custom rules never needs it. See the
+[Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/) for the
+API, configuration and failure behavior.
 
 ## GitHub Action
 
@@ -132,7 +166,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: XopoIII/GuardBlox@v1.3.0
+      - uses: XopoIII/GuardBlox@v1.8.0
         with:
           path: .
           args: --format sarif
@@ -149,8 +183,6 @@ for SARIF upload and baseline usage.
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
 `.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
 then falls back to filename suffixes (`.server.luau`, `.client.luau`).
-
-## Development mode
 
 ## Metrics
 
@@ -178,9 +210,9 @@ real project before anyone decides its default.
 
 ## Coding agents
 
-`guardblox mcp` is a Model Context Protocol server on stdio. It exposes one tool,
-`guardblox_scan`, that takes a project path and returns the findings as JSON. An agent can
-scan, read a finding, apply a fix and scan again.
+`guardblox mcp` is a Model Context Protocol server on stdio. It exposes two tools:
+`guardblox_scan`, which returns the findings, and `guardblox_metrics`, which returns the
+maintainability report. An agent can scan, read a finding, apply a fix and scan again.
 
 ```json
 {
@@ -211,7 +243,7 @@ crates/
   guardblox-core/     project model, sourcemap, run context, config
   guardblox-syntax/   full_moon wrapper: parse, spans, line index
   guardblox-rules/    rule trait, registry, built-in rules
-  guardblox-taint/    dataflow analysis
+  guardblox-taint/    taint version marker; the engine lives in guardblox-rules
   guardblox-report/   human, JSON, SARIF, baseline
   guardblox-metrics/  raw lines and cyclomatic complexity (Radon-style)
 ```
@@ -237,7 +269,11 @@ is missing, GuardBlox generates it with `rojo sourcemap`, then caches it under
 **What output formats are supported?** Human, JSON, and SARIF 2.1.0, plus a baseline file
 for adopting it on a legacy codebase.
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.3.0`, or run
+**Can I add my own rules?** Yes. Put Luau files in `.guardblox/rules/`; they run through
+`luneblox` and report through the same output path. See the
+[Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
+
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.8.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

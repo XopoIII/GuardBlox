@@ -34,3 +34,12 @@ flags, such as `--baseline guardblox-baseline.json` or `--deny error`.
 | `path` | `.` | Project directory. |
 | `args` | empty | Flags passed before the path. |
 | `version` | `latest` | Release tag to download. Pin it for reproducibility. |
+
+The action installs `guardblox` only. If the project has custom rules, install the runtime
+in the job as well; otherwise the built-in scan runs and the custom rules are skipped with
+a note.
+
+```yaml
+      - run: rokit install
+      - uses: XopoIII/GuardBlox@v1.8.0
+```

@@ -2,7 +2,8 @@
 title: "Rules"
 ---
 
-Every rule, its default, and the page that states its false-positive boundary.
+Every built-in rule, its default, and the page that states its false-positive boundary.
+Custom rules have their own IDs and their own [guide](/GuardBlox/guides/custom-rules/).
 
 | ID | Rule | Severity | Default |
 | --- | --- | --- | --- |
@@ -46,4 +47,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB911](/GuardBlox/rules/gb911/) | idl-validation-disabled | error | on |
 | [GB921](/GuardBlox/rules/gb921/) | idl-and-code-disagree | warning | on |
 
-`GUARDBLOX_ALL_RULES=1 guardblox .` runs every rule, including the opt-in ones.
+`GUARDBLOX_ALL_RULES=1 guardblox .` runs every built-in rule, including the opt-in ones.
+
+Custom rules are project files under `.guardblox/rules/` and have their own IDs. They do
+not appear in this table; see [Custom rules](/GuardBlox/guides/custom-rules/).

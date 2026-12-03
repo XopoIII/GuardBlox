@@ -47,6 +47,36 @@ guardblox --baseline guardblox-baseline.json
 The baseline hides the findings already in it and reports how many it hid. It is what makes
 the tool adoptable on a codebase that already has findings.
 
+## Add a custom rule
+
+Project-specific checks are Luau files in `.guardblox/rules/`. They run through `luneblox`
+when the directory is present and report through the same output path as the built-in
+catalog:
+
+```lua
+-- .guardblox/rules/no_print.luau
+return {
+	id = "C001",
+	severity = "warning",
+	contexts = { "client" },
+	check = function(file, api)
+		local findings = {}
+		for _, token in api.tokens(file) do
+			if token.kind == "name" and token.text == "print" then
+				table.insert(findings, {
+					line = token.line,
+					column = token.column,
+					message = "client code must not print",
+				})
+			end
+		end
+		return findings
+	end,
+}
+```
+
+See [Custom rules](/GuardBlox/guides/custom-rules/) for the full API and configuration.
+
 ## Exit codes
 
 | Code | Meaning |
