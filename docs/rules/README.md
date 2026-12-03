@@ -12,6 +12,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB106](GB106.md) | authorization-by-player-name | warning | off |
 | [GB201](GB201.md) | loadstring-computed-string | error | on |
 | [GB202](GB202.md) | require-computed-id | warning | on |
+| [GB203](GB203.md) | obfuscated-loadstring | error | off |
 | [GB204](GB204.md) | environment-access | warning | off |
 | [GB301](GB301.md) | secret-in-client-code | error | on |
 | [GB302](GB302.md) | secret-sent-to-clients | error | on |

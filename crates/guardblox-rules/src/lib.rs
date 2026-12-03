@@ -8,6 +8,7 @@ pub mod gb104;
 pub mod gb106;
 pub mod gb201;
 pub mod gb202;
+pub mod gb203;
 pub mod gb204;
 pub mod gb301;
 pub mod gb302;
@@ -123,6 +124,7 @@ static RULES: &[&dyn Rule] = &[
     &gb106::Gb106,
     &gb201::Gb201,
     &gb202::Gb202,
+    &gb203::Gb203,
     &gb204::Gb204,
     &gb301::Gb301,
     &gb302::Gb302,
