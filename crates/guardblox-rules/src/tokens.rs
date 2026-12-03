@@ -13,9 +13,13 @@ pub struct Significant<'a> {
 impl<'a> Significant<'a> {
     /// Collect the non-trivia tokens of a parsed file.
     pub fn new(parsed: &'a ParsedFile) -> Self {
+        Self::from_tokens(parsed.tokens())
+    }
+
+    /// Collect the non-trivia tokens of a file that was only lexed.
+    pub fn from_tokens(tokens: &'a [Token]) -> Self {
         Self {
-            tokens: parsed
-                .tokens()
+            tokens: tokens
                 .iter()
                 .filter(|token| !token.token_type().is_trivia())
                 .collect(),

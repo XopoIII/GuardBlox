@@ -4,6 +4,7 @@
 use guardblox_core::Span;
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
+use super::scan::{call_at, guarded_mask, sanitized, tainted_direct, tainted_in, CallSite};
 use crate::tokens::Significant;
 
 /// Instance properties that carry authoritative state.
@@ -26,18 +27,18 @@ const PRIVILEGED: &[&str] = &[
 ];
 
 /// One remote handler: its tainted parameters and the token range of its body.
-pub(super) struct Handler {
+pub(crate) struct Handler {
     pub params: Vec<String>,
     pub start: usize,
     pub end: usize,
 }
 
 impl Handler {
-    pub(super) fn from_parts(params: Vec<String>, start: usize, end: usize) -> Self {
+    pub(crate) fn from_parts(params: Vec<String>, start: usize, end: usize) -> Self {
         Self { params, start, end }
     }
 
-    pub(super) fn parse(tokens: &Significant<'_>, index: usize) -> Option<Self> {
+    pub(crate) fn parse(tokens: &Significant<'_>, index: usize) -> Option<Self> {
         let function = (index + 2..tokens.len())
             .take(16)
             .find(|token| tokens.symbol(*token, Symbol::Function))?;
@@ -69,7 +70,7 @@ impl Handler {
         })
     }
 
-    pub(super) fn tainted(&self, tokens: &Significant<'_>) -> Vec<String> {
+    pub(crate) fn tainted(&self, tokens: &Significant<'_>) -> Vec<String> {
         let mut tainted = self.params.clone();
 
         // A local assigned from a tainted name is tainted too, unless the name only picks
@@ -87,6 +88,15 @@ impl Handler {
                 };
 
                 let end = tokens.statement_end(index);
+
+                // `local amount = math.clamp(amount, 1, 100)` bounds the value: the write
+                // below it is no longer the client's number. The same is true of a named
+                // validator, so the name stops being tainted when it is shadowed.
+                if sanitized(tokens, index, end) {
+                    tainted.retain(|known| known != name);
+                    continue;
+                }
+
                 if tainted_direct(tokens, index, end, &tainted)
                     && !tainted.iter().any(|known| known == name)
                 {
@@ -124,85 +134,17 @@ impl Handler {
         created
     }
 
-    pub(super) fn sinks<'a>(
+    pub(crate) fn sinks<'a>(
         &self,
         tokens: &'a Significant<'a>,
         tainted: &[String],
     ) -> Vec<(Span, String, String)> {
         let mut out = Vec::new();
         let created = self.created(tokens);
-        let mut stack: Vec<Vec<usize>> = Vec::new();
-        let mut collecting: Option<Vec<usize>> = None;
-        // Guard clauses: `if not ok then return end` protects the rest of the block.
-        let mut guards: Vec<(usize, Vec<usize>)> = Vec::new();
+        let guarded = guarded_mask(tokens, self.start, self.end, tainted);
 
         for index in self.start..self.end {
-            if tokens.symbol(index, Symbol::If)
-                || tokens.symbol(index, Symbol::While)
-                || tokens.symbol(index, Symbol::For)
-            {
-                collecting = Some(Vec::new());
-                continue;
-            }
-
-            if tokens.symbol(index, Symbol::Function) || tokens.symbol(index, Symbol::Repeat) {
-                stack.push(Vec::new());
-                continue;
-            }
-
-            if tokens.symbol(index, Symbol::Then) || tokens.symbol(index, Symbol::Do) {
-                match collecting.take() {
-                    Some(condition) => {
-                        if tokens.symbol(index, Symbol::Then)
-                            && (tokens.symbol(index + 1, Symbol::Return)
-                                || tokens.identifier(index + 1, "continue"))
-                            && is_guard_clause(tokens, index, &condition)
-                        {
-                            let depth = stack.len().saturating_sub(1);
-                            guards.push((depth, condition.clone()));
-                        }
-                        stack.push(condition);
-                    }
-                    None => stack.push(Vec::new()),
-                }
-                continue;
-            }
-
-            if tokens.symbol(index, Symbol::ElseIf) {
-                stack.pop();
-                collecting = Some(Vec::new());
-                continue;
-            }
-
-            if tokens.symbol(index, Symbol::Else) {
-                stack.pop();
-                stack.push(Vec::new());
-                continue;
-            }
-
-            if tokens.symbol(index, Symbol::End) || tokens.symbol(index, Symbol::Until) {
-                stack.pop();
-                guards.retain(|(depth, _)| *depth <= stack.len());
-                continue;
-            }
-
-            if let Some(condition) = collecting.as_mut() {
-                condition.push(index);
-                continue;
-            }
-
-            // A condition that names the value is a check on it. It may be a weak check,
-            // but a warning that ignores guards is not worth reading.
-            let guarded = stack
-                .iter()
-                .flatten()
-                .chain(guards.iter().flat_map(|(_, condition)| condition.iter()))
-                .any(|token| {
-                    tokens
-                        .identifier_at(*token)
-                        .is_some_and(|value| tainted.iter().any(|known| known == value))
-                });
-            if guarded {
+            if guarded[index - self.start] {
                 continue;
             }
 
@@ -244,55 +186,47 @@ impl Handler {
 
         out
     }
-}
 
-/// Whether the `if` whose `then` is at `then_index` is a guard clause: a block whose only
-/// statement is a return or a continue.
-fn is_guard_clause(tokens: &Significant<'_>, then_index: usize, _condition: &[usize]) -> bool {
-    let Some(end) = block_end_after(tokens, then_index + 1) else {
-        return false;
-    };
+    /// Calls in this body that pass a tainted value into their arguments, skipping calls
+    /// that sit after a guard clause.
+    pub(crate) fn calls<'a>(
+        &self,
+        tokens: &'a Significant<'a>,
+        tainted: &[String],
+    ) -> Vec<CallSite> {
+        let guarded = guarded_mask(tokens, self.start, self.end, tainted);
+        let mut out = Vec::new();
 
-    // Anything that opens a block or declares a local between the return and the end means
-    // the block does more than bail out.
-    !(then_index + 1..end).any(|index| {
-        tokens.symbol(index, Symbol::Local)
-            || tokens.symbol(index, Symbol::If)
-            || tokens.symbol(index, Symbol::For)
-            || tokens.symbol(index, Symbol::While)
-            || tokens.symbol(index, Symbol::Function)
-            || tokens.symbol(index, Symbol::Do)
-    })
-}
-
-fn block_end_after(tokens: &Significant<'_>, from: usize) -> Option<usize> {
-    let mut depth = 1usize;
-    let mut pending_do = false;
-
-    for index in from..tokens.len() {
-        if tokens.symbol(index, Symbol::While) || tokens.symbol(index, Symbol::For) {
-            depth += 1;
-            pending_do = true;
-        } else if tokens.symbol(index, Symbol::Do) {
-            if pending_do {
-                pending_do = false;
-            } else {
-                depth += 1;
+        for index in self.start..self.end {
+            if guarded[index - self.start] {
+                continue;
             }
-        } else if tokens.symbol(index, Symbol::If)
-            || tokens.symbol(index, Symbol::Function)
-            || tokens.symbol(index, Symbol::Repeat)
-        {
-            depth += 1;
-        } else if tokens.symbol(index, Symbol::End) || tokens.symbol(index, Symbol::Until) {
-            depth = depth.checked_sub(1)?;
-            if depth == 0 {
-                return Some(index);
+
+            let Some(call) = call_at(tokens, index) else {
+                continue;
+            };
+
+            let arguments: Vec<usize> = call
+                .args
+                .iter()
+                .enumerate()
+                .filter(|(_, (from, to))| tainted_direct(tokens, *from, *to, tainted))
+                .map(|(position, _)| position)
+                .collect();
+
+            if arguments.is_empty() {
+                continue;
             }
+
+            out.push(CallSite {
+                path: call.path,
+                method: call.method,
+                arguments,
+            });
         }
-    }
 
-    None
+        out
+    }
 }
 
 /// The first name of an assignment target, so `player.stats.Coins.Value` is `player`.
@@ -327,7 +261,7 @@ fn is_assignment(tokens: &Significant<'_>, index: usize) -> bool {
         .any(|operator| tokens.symbol(index, *operator))
 }
 
-pub(super) fn is_handler(tokens: &Significant<'_>, index: usize) -> bool {
+pub(crate) fn is_handler(tokens: &Significant<'_>, index: usize) -> bool {
     let event = tokens.identifier(index, "OnServerEvent")
         && tokens.symbol(index + 1, Symbol::Colon)
         && tokens.identifier(index + 2, "Connect");
@@ -345,7 +279,7 @@ pub(super) fn is_handler(tokens: &Significant<'_>, index: usize) -> bool {
 /// callback named `On`.
 const PLAYER_NAMES: &[&str] = &["player", "Player", "plr", "sender", "who"];
 
-pub(super) fn parameters(
+pub(crate) fn parameters(
     tokens: &Significant<'_>,
     open: usize,
     close: usize,
@@ -380,10 +314,13 @@ pub(super) fn parameters(
     params
 }
 
-pub(super) fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> {
+pub(crate) fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> {
     let mut depth = 1usize;
     let mut pending_do = false;
 
+    // `from` is the first token of the body, so it can itself open a block. Scanning from
+    // there (not from `from + 1`) is what makes `function f() if ... end end` end at the
+    // right `end`.
     for index in from..tokens.len() {
         if tokens.symbol(index, Symbol::While) || tokens.symbol(index, Symbol::For) {
             depth += 1;
@@ -408,44 +345,4 @@ pub(super) fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> 
     }
 
     None
-}
-
-/// Whether a tainted name appears outside square brackets: a table lookup selects a
-/// server value, it does not carry the client's value forward.
-fn tainted_direct(tokens: &Significant<'_>, from: usize, to: usize, tainted: &[String]) -> bool {
-    let mut depth = 0usize;
-
-    for index in from..=to {
-        if tokens.symbol(index, Symbol::LeftBracket) {
-            depth += 1;
-            continue;
-        }
-        if tokens.symbol(index, Symbol::RightBracket) {
-            depth = depth.saturating_sub(1);
-            continue;
-        }
-        if depth == 0
-            && tokens
-                .identifier_at(index)
-                .is_some_and(|value| tainted.iter().any(|known| known == value))
-        {
-            return true;
-        }
-    }
-
-    false
-}
-
-pub(super) fn tainted_in(
-    tokens: &Significant<'_>,
-    from: usize,
-    to: usize,
-    tainted: &[String],
-) -> Option<String> {
-    (from..=to).find_map(|index| {
-        tokens
-            .identifier_at(index)
-            .filter(|value| tainted.iter().any(|known| known == value))
-            .map(ToOwned::to_owned)
-    })
 }

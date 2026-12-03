@@ -5,9 +5,9 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use guardblox_core::{FileKind, Finding, Project, Severity, SourceFile, Span};
+use guardblox_core::{FileKind, Finding, Project, RunContext, Severity, SourceFile, Span};
 use guardblox_rules::FileCtx;
-use guardblox_syntax::ParsedFile;
+use guardblox_syntax::{LexedFile, ParsedFile};
 
 /// Analyze every file in the project.
 #[must_use]
@@ -39,7 +39,35 @@ pub fn project(
             .then(left.span.start.cmp(&right.span.start))
             .then(left.line.cmp(&right.line))
     });
+
+    if guardblox_rules::gb103::enabled(switches) {
+        let modules = modules(project);
+        findings.extend(guardblox_rules::gb103::check(project, &modules, switches));
+    }
+
+    findings.sort_by(|left, right| {
+        left.path
+            .cmp(&right.path)
+            .then(left.span.start.cmp(&right.span.start))
+            .then(left.line.cmp(&right.line))
+    });
+
     findings
+}
+
+/// The token view of every file a server could run: server, shared and unresolved.
+/// A client-only file is never on the other side of a server-side `require`.
+fn modules(project: &Project) -> Vec<(SourceFile, LexedFile)> {
+    project
+        .files
+        .iter()
+        .filter(|file| file.kind == FileKind::Luau && file.run_context != RunContext::Client)
+        .filter_map(|file| {
+            let source = fs::read_to_string(&file.path).ok()?;
+            let lexed = LexedFile::lex(&source).ok()?;
+            Some((file.clone(), lexed))
+        })
+        .collect()
 }
 
 fn luau(

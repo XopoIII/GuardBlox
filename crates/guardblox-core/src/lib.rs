@@ -16,5 +16,5 @@ pub mod sourcemap;
 pub use config::Config;
 pub use error::Error;
 pub use finding::{Finding, Severity, Span};
-pub use project::{Dependency, FileKind, ModelSource, Project, SourceFile};
+pub use project::{Alias, Dependency, FileKind, ModelSource, Project, SourceFile};
 pub use run_context::RunContext;

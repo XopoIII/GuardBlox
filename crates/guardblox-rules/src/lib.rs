@@ -3,6 +3,7 @@
 
 pub mod gb101;
 pub mod gb102;
+pub mod gb103;
 pub mod gb104;
 pub mod gb201;
 pub mod gb202;
@@ -149,6 +150,7 @@ pub fn all_on() -> std::collections::BTreeMap<String, String> {
     for rule in idl::rules() {
         switches.insert(rule.meta.id.to_owned(), "on".to_owned());
     }
+    switches.insert(gb103::GB103.id.to_owned(), "on".to_owned());
     switches.insert(idl::GB921.id.to_owned(), "on".to_owned());
 
     switches

@@ -5,11 +5,11 @@
 
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
-use super::handler::{block_end, parameters, tainted_in, Handler};
+use super::handler::{block_end, parameters, Handler};
 use crate::tokens::Significant;
 
 /// A function declared in this file.
-pub(super) struct LocalFn {
+pub(crate) struct LocalFn {
     pub name: String,
     pub params: Vec<String>,
     pub start: usize,
@@ -17,13 +17,13 @@ pub(super) struct LocalFn {
 }
 
 /// A call into a local function, and which of its parameters received a tainted value.
-pub(super) struct Call {
+pub(crate) struct Call {
     pub target: usize,
     pub param: usize,
 }
 
 /// Every `local function name(...)` in the file.
-pub(super) fn collect(tokens: &Significant<'_>) -> Vec<LocalFn> {
+pub(crate) fn collect(tokens: &Significant<'_>) -> Vec<LocalFn> {
     let mut out = Vec::new();
 
     for index in 0..tokens.len() {
@@ -57,7 +57,7 @@ pub(super) fn collect(tokens: &Significant<'_>) -> Vec<LocalFn> {
 }
 
 /// Calls inside `handler` that pass a tainted value into a local function.
-pub(super) fn find(
+pub(crate) fn find(
     tokens: &Significant<'_>,
     handler: &Handler,
     functions: &[LocalFn],
@@ -65,51 +65,19 @@ pub(super) fn find(
 ) -> Vec<Call> {
     let mut out = Vec::new();
 
-    for index in handler.start..handler.end {
-        let Some(name) = tokens.identifier_at(index) else {
-            continue;
-        };
-        let Some(target) = functions.iter().position(|function| function.name == name) else {
-            continue;
-        };
-        if !tokens.symbol(index + 1, Symbol::LeftParen) {
+    for call in handler.calls(tokens, tainted) {
+        if call.path.len() != 1 {
             continue;
         }
-        let Some(close) = tokens.closing_paren(index + 1) else {
+        let Some(target) = functions
+            .iter()
+            .position(|function| function.name == call.path[0])
+        else {
             continue;
         };
 
-        let mut argument = 0usize;
-        let mut depth = 0usize;
-        let mut start = index + 2;
-
-        for token in index + 2..=close {
-            if tokens.symbol(token, Symbol::LeftParen)
-                || tokens.symbol(token, Symbol::LeftBrace)
-                || tokens.symbol(token, Symbol::LeftBracket)
-            {
-                depth += 1;
-            }
-            if tokens.symbol(token, Symbol::RightParen)
-                || tokens.symbol(token, Symbol::RightBrace)
-                || tokens.symbol(token, Symbol::RightBracket)
-            {
-                depth = depth.saturating_sub(1);
-            }
-
-            let boundary = token == close || (tokens.symbol(token, Symbol::Comma) && depth == 0);
-
-            if boundary {
-                let end = token.saturating_sub(1);
-                if start <= end && tainted_in(tokens, start, end, tainted).is_some() {
-                    out.push(Call {
-                        target,
-                        param: argument,
-                    });
-                }
-                argument += 1;
-                start = token + 1;
-            }
+        for param in call.arguments {
+            out.push(Call { target, param });
         }
     }
 

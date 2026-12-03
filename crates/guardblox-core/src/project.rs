@@ -19,6 +19,15 @@ pub enum FileKind {
     Blink,
 }
 
+/// A Luau path alias from `.luaurc`, such as `@game` pointing at `src`.
+#[derive(Debug, Clone)]
+pub struct Alias {
+    /// The alias without its leading `@`, for example `game`.
+    pub name: String,
+    /// Absolute directory the alias stands for.
+    pub path: PathBuf,
+}
+
 /// A source file, mapped onto the project model.
 #[derive(Debug, Clone)]
 pub struct SourceFile {
@@ -64,6 +73,8 @@ pub struct Project {
     /// Files skipped because they declare themselves generated.
     pub generated: usize,
     pub dependencies: Vec<Dependency>,
+    /// Luau path aliases from `.luaurc`.
+    pub aliases: Vec<Alias>,
     pub model: ModelSource,
     /// Non-fatal problems worth telling the user about, such as a failed `rojo sourcemap`.
     pub notes: Vec<String>,
@@ -151,6 +162,7 @@ impl Project {
             files,
             generated: generated.len(),
             dependencies: read_dependencies(root, &mut notes),
+            aliases: read_aliases(root, &mut notes),
             model,
             notes,
         })
@@ -315,6 +327,65 @@ fn normalize(path: &Path) -> PathBuf {
     path.components()
         .filter(|component| !matches!(component, Component::CurDir))
         .collect()
+}
+
+fn read_aliases(root: &Path, notes: &mut Vec<String>) -> Vec<Alias> {
+    let path = root.join(".luaurc");
+    if !path.is_file() {
+        return Vec::new();
+    }
+
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            notes.push(format!(".luaurc could not be read: {error}"));
+            return Vec::new();
+        }
+    };
+
+    // `.luaurc` is JSON with comments in some editors' versions. The Luau tooling writes
+    // plain JSON, so a strict parse is enough; a broken file only costs alias resolution.
+    let value: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(value) => value,
+        Err(error) => {
+            notes.push(format!(".luaurc could not be parsed: {error}"));
+            return Vec::new();
+        }
+    };
+
+    let Some(aliases) = value.get("aliases").and_then(serde_json::Value::as_object) else {
+        return Vec::new();
+    };
+
+    let mut out = Vec::new();
+    for (name, target) in aliases {
+        let Some(target) = target.as_str() else {
+            continue;
+        };
+
+        let target = target.strip_prefix('~').map_or_else(
+            || PathBuf::from(target),
+            |rest| {
+                std::env::var_os("HOME").map_or_else(
+                    || PathBuf::from(target),
+                    |home| PathBuf::from(home).join(rest.trim_start_matches('/')),
+                )
+            },
+        );
+        let target = if target.is_absolute() {
+            target
+        } else {
+            root.join(target)
+        };
+
+        out.push(Alias {
+            name: name.trim_start_matches('@').to_owned(),
+            path: normalize(&target),
+        });
+    }
+
+    out.sort_by(|left, right| left.name.cmp(&right.name));
+    out
 }
 
 fn read_dependencies(root: &Path, notes: &mut Vec<String>) -> Vec<Dependency> {

@@ -85,8 +85,9 @@ impl Rule for Gb101 {
     }
 }
 
-mod calls;
-mod handler;
+pub(crate) mod calls;
+pub(crate) mod handler;
+pub(crate) mod scan;
 
 use handler::{is_handler, Handler};
 
@@ -183,6 +184,39 @@ mod tests {
     }
 
     #[test]
+    fn ignores_a_guarded_call_into_a_local_function() {
+        assert_eq!(
+            findings(
+                "local function award(player, amount)\n\
+                 \tplayer.leaderstats.Coins.Value += amount\n\
+                 end\n\
+                 Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tif amount <= 0 or amount > 100 then return end\n\
+                 \taward(player, amount)\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn finds_a_function_whose_body_starts_with_an_if() {
+        assert_eq!(
+            findings(
+                "local function award(player, amount)\n\
+                 \tif player.Parent then\n\
+                 \t\tplayer.leaderstats.Coins.Value += amount\n\
+                 \tend\n\
+                 end\n\
+                 Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \taward(player, amount)\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
     fn follows_a_chain_of_two_functions() {
         assert_eq!(
             findings(
@@ -220,6 +254,22 @@ mod tests {
                 "Remote.OnServerEvent:Connect(function(player, request)\n\
                  \tlocal amount = request.amount\n\
                  \tplayer.ledger.Value = amount\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn follows_a_value_returned_from_a_module_callback() {
+        // The call names the tainted value, so the local it binds is tainted even though
+        // the module is on the other side of the boundary. `GB103` handles the module.
+        assert_eq!(
+            findings(
+                "local Shop = require(script.Parent.Shop)\n\
+                 Remote.OnServerEvent:Connect(function(player, payload)\n\
+                 \tlocal price = Shop.price(payload)\n\
+                 \tplayer.leaderstats.Coins.Value -= price\n\
                  end)"
             ),
             1
@@ -270,6 +320,32 @@ mod tests {
             findings(
                 "Remote.OnServerEvent:Connect(function(player, amount)\n\
                  \tif amount <= 0 or amount > 100 then return end\n\
+                 \tplayer.leaderstats.Coins.Value += amount\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn ignores_a_clamped_amount() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tlocal bounded = math.clamp(amount, 1, 100)\n\
+                 \tplayer.leaderstats.Coins.Value += bounded\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn ignores_a_validated_payload() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player, payload)\n\
+                 \tlocal amount = validate(payload)\n\
                  \tplayer.leaderstats.Coins.Value += amount\n\
                  end)"
             ),

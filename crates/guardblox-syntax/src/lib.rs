@@ -54,6 +54,44 @@ impl ParsedFile {
     }
 }
 
+/// A file that was lexed but not parsed.
+///
+/// A cross-file rule needs the tokens of every module in the project. Lexing is linear and
+/// cheap; building an AST for all of them is not, and a rule that only looks at tokens has
+/// no use for the tree.
+#[derive(Debug)]
+pub struct LexedFile {
+    pub line_index: LineIndex,
+    tokens: Vec<Token>,
+}
+
+impl LexedFile {
+    /// Lex Luau source without building an AST.
+    pub fn lex(source: &str) -> Result<Self, ParseError> {
+        let lexer = Lexer::new(source, LuaVersion::luau());
+
+        let tokens = match lexer.collect() {
+            LexerResult::Ok(tokens) | LexerResult::Recovered(tokens, _) => tokens,
+            LexerResult::Fatal(errors) => {
+                return Err(ParseError {
+                    messages: errors.iter().map(ToString::to_string).collect(),
+                });
+            }
+        };
+
+        Ok(Self {
+            tokens,
+            line_index: LineIndex::new(source),
+        })
+    }
+
+    /// The code tokens of the file, in source order, with trivia removed.
+    #[must_use]
+    pub fn tokens(&self) -> &[Token] {
+        &self.tokens
+    }
+}
+
 /// Every reason a file did not parse, kept together so `GB000` can list them.
 #[derive(Debug)]
 pub struct ParseError {
