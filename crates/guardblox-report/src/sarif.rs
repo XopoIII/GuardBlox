@@ -2,7 +2,7 @@
 //! standard.
 
 use guardblox_core::{Finding, Severity};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// The SARIF schema URI.
 pub const SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";

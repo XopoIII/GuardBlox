@@ -8,9 +8,9 @@
 use guardblox_core::{Finding, Severity};
 
 use crate::gb101::calls;
-use crate::gb101::handler::{is_handler, Handler};
+use crate::gb101::handler::{Handler, is_handler};
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 static META: RuleMeta = RuleMeta {
     id: "GB105",

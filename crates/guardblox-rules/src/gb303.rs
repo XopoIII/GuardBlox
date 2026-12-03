@@ -8,7 +8,7 @@ use guardblox_core::{Finding, Severity};
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 /// Services a shared module must not name.
 const SERVER_ONLY: &[&str] = &[
@@ -81,10 +81,10 @@ impl Rule for Gb303 {
 }
 
 fn service_at<'a>(tokens: &'a Significant<'_>, index: usize) -> Option<&'a str> {
-    if let Some(name) = tokens.identifier_at(index) {
-        if SERVER_ONLY.contains(&name) {
-            return Some(name);
-        }
+    if let Some(name) = tokens.identifier_at(index)
+        && SERVER_ONLY.contains(&name)
+    {
+        return Some(name);
     }
 
     // `game:GetService("DataStoreService")` spells the name as a string.

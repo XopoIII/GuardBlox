@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.2.0 - 2026-12-03
+
+### Added
+
+- `GB109` `client-value-sets-transform`: a remote value written to `CFrame`, `Position`,
+  `Velocity`, an assembly velocity, or passed to `PivotTo`/`MoveTo`. The movement half of
+  the trust boundary, split out of `GB101` the way `GB105` split Humanoid state.
+- `GB501` `client-script-kicks-player`: a `Kick` in client code, which an exploiter can
+  delete and which can kick an honest player when it false-positives.
+- `GB502` `executor-api-in-game-code`: `getgc`, `hookfunction`, `setreadonly`,
+  `getrawmetatable`, `getgenv`, `getcustomasset`, `getnamecallmethod` or `__namecall` in
+  game code.
+- `GB503` `fragile-client-detection` (opt-in): `Stats` counts or log probes with a kick, a
+  `FindService` on an executor-only service, or an exploit asset's fetch status.
+- `GB504` `client-script-hiding` (opt-in): `script.Parent = nil` and
+  `getfenv().script = nil`.
+- `GB905` `client-value-written-to-keepblox-profile` (opt-in): a remote value written below
+  `profile.Data`, locally and across a `require`.
+- `GB103`'s module walk is shared with `GB905`; the project-level pass and the file-level
+  rule each own their spans.
+
+### Changed
+
+- `GB101` keeps `.Value` and the privileged calls; `GB109` owns transforms and velocities,
+  so one exploit still produces one finding with the specific message.
+
 ## v0.1.1 - 2026-12-03
 
 ### Added

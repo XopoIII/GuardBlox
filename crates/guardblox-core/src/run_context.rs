@@ -68,10 +68,10 @@ impl RunContext {
             return context;
         }
 
-        if let Some(service) = instance_path.split('/').next() {
-            if let Some(context) = Self::from_service(service) {
-                return context;
-            }
+        if let Some(service) = instance_path.split('/').next()
+            && let Some(context) = Self::from_service(service)
+        {
+            return context;
         }
 
         Self::Unknown

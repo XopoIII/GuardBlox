@@ -4,11 +4,11 @@
 //! `DataStoreService` call is a hole in exactly that guarantee, and no generic linter can
 //! see it because the evidence is the dependency, not the line.
 
-use guardblox_core::{Finding, Severity};
+use guardblox_core::{Dependency, Finding, Severity};
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 static META: RuleMeta = RuleMeta {
     id: "GB901",
@@ -67,7 +67,11 @@ impl Rule for Gb901 {
 }
 
 pub(crate) fn depends_on_keepblox(ctx: &FileCtx<'_>) -> bool {
-    ctx.dependencies
+    dependencies_contain_keepblox(ctx.dependencies)
+}
+
+pub(crate) fn dependencies_contain_keepblox(dependencies: &[Dependency]) -> bool {
+    dependencies
         .iter()
         .any(|dependency| dependency.name.to_ascii_lowercase().contains("keepblox"))
 }

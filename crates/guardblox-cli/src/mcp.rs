@@ -9,7 +9,7 @@ use std::path::Path;
 use guardblox_core::{Config, FileKind, Project};
 use guardblox_metrics::Report;
 use guardblox_syntax::ParsedFile;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::analyze;
 

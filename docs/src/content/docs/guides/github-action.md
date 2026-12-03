@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v0.1.1
+      - uses: XopoIII/GuardBlox@v0.2.0
         with:
           path: .
           args: --format sarif

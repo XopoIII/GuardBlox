@@ -8,7 +8,7 @@ use guardblox_core::{Finding, Severity};
 
 use crate::secrets::looks_like_secret;
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 static META: RuleMeta = RuleMeta {
     id: "GB301",

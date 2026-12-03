@@ -5,7 +5,7 @@
 
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
-use super::handler::{block_end, parameters, Handler};
+use super::handler::{Handler, block_end, parameters};
 use crate::tokens::Significant;
 
 /// A function declared in this file.

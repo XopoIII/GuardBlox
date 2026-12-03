@@ -7,10 +7,10 @@
 use guardblox_core::{Finding, Severity};
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
-use crate::gb101::scan::{call_at, CallExpr};
+use crate::gb101::scan::{CallExpr, call_at};
 use crate::secrets::looks_like_secret;
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 /// Field names that carry a credential.
 const FIELDS: &[&str] = &[
@@ -84,19 +84,18 @@ fn is_telemetry(call: &CallExpr) -> bool {
 fn secret_in(tokens: &Significant<'_>, call: &CallExpr) -> Option<guardblox_core::Span> {
     for (from, to) in &call.args {
         for index in *from..=*to {
-            if let Some(text) = tokens.string_literal_text(index) {
-                if looks_like_secret(text) {
-                    return tokens.span(index, index);
-                }
+            if let Some(text) = tokens.string_literal_text(index)
+                && looks_like_secret(text)
+            {
+                return tokens.span(index, index);
             }
 
-            if let Some(name) = tokens.identifier_at(index) {
-                if FIELDS.iter().any(|field| name.eq_ignore_ascii_case(field))
-                    && tokens.symbol(index + 1, Symbol::Equal)
-                    && !tokens.symbol(index + 2, Symbol::Nil)
-                {
-                    return tokens.span(index, index + 2);
-                }
+            if let Some(name) = tokens.identifier_at(index)
+                && FIELDS.iter().any(|field| name.eq_ignore_ascii_case(field))
+                && tokens.symbol(index + 1, Symbol::Equal)
+                && !tokens.symbol(index + 2, Symbol::Nil)
+            {
+                return tokens.span(index, index + 2);
             }
         }
     }

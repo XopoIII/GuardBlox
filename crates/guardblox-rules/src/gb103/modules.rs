@@ -35,14 +35,12 @@ pub(crate) fn exports(tokens: &Significant<'_>) -> BTreeMap<String, FnDef> {
     }
 
     for index in 0..tokens.len() {
-        if tokens.symbol(index, Symbol::Function) {
-            if let Some((base, name, method, open)) = function_head(tokens, index) {
-                if tables.contains(base) {
-                    if let Some(definition) = define(tokens, open, method) {
-                        out.entry(name.to_owned()).or_insert(definition);
-                    }
-                }
-            }
+        if tokens.symbol(index, Symbol::Function)
+            && let Some((base, name, method, open)) = function_head(tokens, index)
+            && tables.contains(base)
+            && let Some(definition) = define(tokens, open, method)
+        {
+            out.entry(name.to_owned()).or_insert(definition);
         }
 
         // `M.name = function(...)`
@@ -58,10 +56,9 @@ pub(crate) fn exports(tokens: &Significant<'_>) -> BTreeMap<String, FnDef> {
         if tokens.symbol(index + 3, Symbol::Equal)
             && tokens.symbol(index + 4, Symbol::Function)
             && tokens.symbol(index + 5, Symbol::LeftParen)
+            && let Some(definition) = define(tokens, index + 5, false)
         {
-            if let Some(definition) = define(tokens, index + 5, false) {
-                out.entry(name.to_owned()).or_insert(definition);
-            }
+            out.entry(name.to_owned()).or_insert(definition);
         }
     }
 
@@ -157,11 +154,11 @@ fn returned(tokens: &Significant<'_>) -> Returned {
     }
 
     while expression <= end {
-        if let Some(name) = tokens.identifier_at(expression) {
-            if !WRAPPERS.contains(&name) {
-                out.tables.insert(name.to_owned());
-                break;
-            }
+        if let Some(name) = tokens.identifier_at(expression)
+            && !WRAPPERS.contains(&name)
+        {
+            out.tables.insert(name.to_owned());
+            break;
         }
         expression += 1;
     }
@@ -192,18 +189,19 @@ fn literal(tokens: &Significant<'_>, open: usize, out: &mut Returned) {
         }
 
         let value = index + 2;
-        if tokens.symbol(value, Symbol::Function) && tokens.symbol(value + 1, Symbol::LeftParen) {
-            if let Some(definition) = define(tokens, value + 1, false) {
-                index = definition.end + 1;
-                out.literal.insert(name.to_owned(), definition);
-                continue;
-            }
+        if tokens.symbol(value, Symbol::Function)
+            && tokens.symbol(value + 1, Symbol::LeftParen)
+            && let Some(definition) = define(tokens, value + 1, false)
+        {
+            index = definition.end + 1;
+            out.literal.insert(name.to_owned(), definition);
+            continue;
         }
 
-        if let Some(target) = tokens.identifier_at(value) {
-            if tokens.symbol(value + 1, Symbol::Comma) || value + 1 == close {
-                out.local_refs.insert(name.to_owned(), target.to_owned());
-            }
+        if let Some(target) = tokens.identifier_at(value)
+            && (tokens.symbol(value + 1, Symbol::Comma) || value + 1 == close)
+        {
+            out.local_refs.insert(name.to_owned(), target.to_owned());
         }
 
         index = value + 1;
@@ -293,7 +291,7 @@ mod tests {
 
     use guardblox_syntax::ParsedFile;
 
-    use super::{exports, require_at, FnDef};
+    use super::{FnDef, exports, require_at};
     use crate::tokens::Significant;
 
     fn module(source: &str) -> BTreeMap<String, FnDef> {

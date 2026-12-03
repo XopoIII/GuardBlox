@@ -9,7 +9,7 @@ use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use crate::gb101::handler::block_end;
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 /// Calls whose argument or target is authority.
 const PRIVILEGED: &[&str] = &[
@@ -152,7 +152,9 @@ mod tests {
     #[test]
     fn fires_on_a_display_name_guarded_write() {
         assert_eq!(
-            check("if player.DisplayName == \"Owner\" then\n\tplayer.leaderstats.Coins.Value = 100\nend"),
+            check(
+                "if player.DisplayName == \"Owner\" then\n\tplayer.leaderstats.Coins.Value = 100\nend"
+            ),
             1
         );
     }

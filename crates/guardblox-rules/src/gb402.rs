@@ -7,7 +7,7 @@ use guardblox_core::{Finding, Severity};
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 /// Calls that give the scheduler a chance to run.
 const YIELDS: &[&str] = &["wait", "task", "RunService", "coroutine", "Promise"];

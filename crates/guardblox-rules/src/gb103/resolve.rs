@@ -114,10 +114,9 @@ impl<'a> Index<'a> {
         }
 
         if let Some(instance) = instance_path(tokens, from, to, &self.files[current].instance_path)
+            && let Some(position) = self.by_instance.get(&instance)
         {
-            if let Some(position) = self.by_instance.get(&instance) {
-                return Some(*position);
-            }
+            return Some(*position);
         }
 
         self.resolve_relative(tokens, from, to, current)

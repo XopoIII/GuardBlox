@@ -8,6 +8,7 @@ pub mod gb104;
 pub mod gb105;
 pub mod gb106;
 pub mod gb107;
+pub mod gb109;
 pub mod gb201;
 pub mod gb202;
 pub mod gb203;
@@ -24,9 +25,14 @@ pub mod gb401;
 pub mod gb402;
 pub mod gb403;
 pub mod gb404;
+pub mod gb501;
+pub mod gb502;
+pub mod gb503;
+pub mod gb504;
 pub mod gb901;
 pub mod gb903;
 pub mod gb904;
+pub mod gb905;
 pub mod idl;
 pub mod secrets;
 pub mod tokens;
@@ -127,6 +133,7 @@ static RULES: &[&dyn Rule] = &[
     &gb105::Gb105,
     &gb106::Gb106,
     &gb107::Gb107,
+    &gb109::Gb109,
     &gb201::Gb201,
     &gb202::Gb202,
     &gb203::Gb203,
@@ -143,9 +150,14 @@ static RULES: &[&dyn Rule] = &[
     &gb402::Gb402,
     &gb403::Gb403,
     &gb404::Gb404,
+    &gb501::Gb501,
+    &gb502::Gb502,
+    &gb503::Gb503,
+    &gb504::Gb504,
     &gb901::Gb901,
     &gb903::Gb903,
     &gb904::Gb904,
+    &gb905::Gb905,
 ];
 
 /// The built-in rules, in report order.

@@ -8,7 +8,7 @@ use guardblox_core::{Finding, Severity};
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 static META: RuleMeta = RuleMeta {
     id: "GB102",
@@ -120,8 +120,10 @@ mod tests {
         let source = "Remote:InvokeClient(player)";
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let tokens = crate::tokens::Significant::new(&parsed);
-        assert!(tokens
-            .span(0, 5)
-            .is_some_and(|span| span == Span::new(0, 27)));
+        assert!(
+            tokens
+                .span(0, 5)
+                .is_some_and(|span| span == Span::new(0, 27))
+        );
     }
 }

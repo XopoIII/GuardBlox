@@ -1,8 +1,8 @@
 //! Function boundaries and cyclomatic complexity.
 
 use guardblox_rules::tokens::Significant;
-use guardblox_syntax::full_moon::tokenizer::Symbol;
 use guardblox_syntax::ParsedFile;
+use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 /// One measured function.
 pub(crate) struct Function {
@@ -72,10 +72,11 @@ fn name(tokens: &Significant<'_>, index: usize) -> (String, usize) {
     }
 
     // `local f = function(...)` and `T.f = function(...)`.
-    if index > 0 && tokens.symbol(index - 1, Symbol::Equal) {
-        if let Some(target) = assignment_target(tokens, index - 1) {
-            return (target, line);
-        }
+    if index > 0
+        && tokens.symbol(index - 1, Symbol::Equal)
+        && let Some(target) = assignment_target(tokens, index - 1)
+    {
+        return (target, line);
     }
 
     (format!("<anonymous@{line}>"), line)
@@ -85,10 +86,10 @@ fn name(tokens: &Significant<'_>, index: usize) -> (String, usize) {
 fn assignment_target(tokens: &Significant<'_>, equal: usize) -> Option<String> {
     let start = tokens.statement_start(equal);
 
-    if let Some(local) = (start..equal).find(|token| tokens.symbol(*token, Symbol::Local)) {
-        if let Some(name) = tokens.identifier_at(local + 1) {
-            return Some(name.to_owned());
-        }
+    if let Some(local) = (start..equal).find(|token| tokens.symbol(*token, Symbol::Local))
+        && let Some(name) = tokens.identifier_at(local + 1)
+    {
+        return Some(name.to_owned());
     }
 
     let mut parts = vec![tokens.identifier_at(equal.checked_sub(1)?)?.to_owned()];
@@ -114,11 +115,11 @@ fn complexity(tokens: &Significant<'_>, start: usize, end: usize) -> usize {
     let mut index = start;
 
     while index < end {
-        if tokens.symbol(index, Symbol::Function) {
-            if let Some((_, _, stop)) = body_range(tokens, index) {
-                index = stop + 1;
-                continue;
-            }
+        if tokens.symbol(index, Symbol::Function)
+            && let Some((_, _, stop)) = body_range(tokens, index)
+        {
+            index = stop + 1;
+            continue;
         }
 
         let decision = tokens.symbol(index, Symbol::If)

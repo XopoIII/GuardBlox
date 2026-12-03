@@ -4,7 +4,7 @@
 use guardblox_core::Span;
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
-use super::scan::{call_at, guarded_mask, sanitized, tainted_direct, tainted_in, CallSite};
+use super::scan::{CallSite, call_at, guarded_mask, sanitized, tainted_direct, tainted_in};
 use crate::tokens::Significant;
 
 /// Instance properties that carry authoritative state.
@@ -20,6 +20,23 @@ const HUMANOID: &[&str] = &[
     "JumpHeight",
     "UseJumpPower",
 ];
+
+/// Transform and velocity properties. A client value written into one of these moves a part or a
+/// character: the movement half of the trust boundary, which `GB109` owns.
+const TRANSFORM: &[&str] = &[
+    "CFrame",
+    "Position",
+    "Velocity",
+    "AssemblyLinearVelocity",
+    "AssemblyAngularVelocity",
+    "VectorVelocity",
+    "LinearVelocity",
+    "AngularVelocity",
+];
+
+/// Calls that move a model or a character. The argument is a destination, and a destination from
+/// a client is the same authority as a transform write.
+const TRANSFORM_CALLS: &[&str] = &["PivotTo", "MoveTo", "SetPrimaryPartCFrame"];
 
 /// Methods whose argument is trusted state. Calls that only send data to a client are
 /// deliberately absent: echoing a value back is not authority. `SetAttribute` is absent
@@ -135,10 +152,9 @@ impl Handler {
                 && tokens.symbol(index + 4, Symbol::Dot)
                 && tokens.identifier(index + 5, "new")
                 && tokens.symbol(index + 6, Symbol::LeftParen)
+                && let Some(name) = tokens.identifier_at(index + 1)
             {
-                if let Some(name) = tokens.identifier_at(index + 1) {
-                    created.push(name.to_owned());
-                }
+                created.push(name.to_owned());
             }
         }
 
@@ -162,6 +178,27 @@ impl Handler {
         tainted: &[String],
     ) -> Vec<(Span, String, String)> {
         self.property_sinks(tokens, tainted, HUMANOID)
+    }
+
+    /// Transform and velocity writes, and the calls that move a model or a character. `GB109`
+    /// reports these instead of `GB101`.
+    pub(crate) fn transform_sinks<'a>(
+        &self,
+        tokens: &'a Significant<'a>,
+        tainted: &[String],
+    ) -> Vec<(Span, String, String)> {
+        let mut out = self.property_sinks(tokens, tainted, TRANSFORM);
+        out.extend(self.call_sinks(tokens, tainted, TRANSFORM_CALLS));
+        out
+    }
+
+    /// Writes below a saved profile's `Data` table. `GB905` reports these.
+    pub(crate) fn profile_sinks<'a>(
+        &self,
+        tokens: &'a Significant<'a>,
+        tainted: &[String],
+    ) -> Vec<(Span, String, String)> {
+        super::profile::sinks(self, tokens, tainted)
     }
 
     fn property_sinks<'a>(
@@ -188,11 +225,11 @@ impl Handler {
                     .is_some_and(|base| created.iter().any(|known| known == base))
             {
                 let end = tokens.statement_end(index);
-                if let Some(value) = tainted_in(tokens, index + 3, end, tainted) {
-                    if let Some(span) = tokens.span(tokens.statement_start(index), end) {
-                        let property = tokens.identifier_at(index + 1).unwrap_or("Value");
-                        out.push((span, format!("the write at .{property}"), value));
-                    }
+                if let Some(value) = tainted_in(tokens, index + 3, end, tainted)
+                    && let Some(span) = tokens.span(tokens.statement_start(index), end)
+                {
+                    let property = tokens.identifier_at(index + 1).unwrap_or("Value");
+                    out.push((span, format!("the write at .{property}"), value));
                 }
             }
         }
@@ -205,6 +242,16 @@ impl Handler {
         tokens: &'a Significant<'a>,
         tainted: &[String],
     ) -> Vec<(Span, String, String)> {
+        self.call_sinks(tokens, tainted, PRIVILEGED)
+    }
+
+    /// Method calls whose argument is trusted state, such as `:SetAsync(value)` or `:PivotTo(cf)`.
+    fn call_sinks<'a>(
+        &self,
+        tokens: &'a Significant<'a>,
+        tainted: &[String],
+        methods: &[&str],
+    ) -> Vec<(Span, String, String)> {
         let guarded = guarded_mask(tokens, self.start, self.end, tainted);
         let mut out = Vec::new();
 
@@ -214,7 +261,7 @@ impl Handler {
             }
 
             if tokens.symbol(index, Symbol::Colon)
-                && PRIVILEGED
+                && methods
                     .iter()
                     .any(|method| tokens.identifier(index + 1, method))
                 && tokens.symbol(index + 2, Symbol::LeftParen)
@@ -292,7 +339,7 @@ fn lhs_base<'a>(tokens: &'a Significant<'_>, dot: usize) -> Option<&'a str> {
     }
 }
 
-fn is_assignment(tokens: &Significant<'_>, index: usize) -> bool {
+pub(crate) fn is_assignment(tokens: &Significant<'_>, index: usize) -> bool {
     const OPERATORS: &[Symbol] = &[
         Symbol::Equal,
         Symbol::PlusEqual,

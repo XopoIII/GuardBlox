@@ -5,11 +5,11 @@ pub mod blink;
 
 use std::collections::BTreeSet;
 
-use full_moon::ast::luau::IfExpression;
+use full_moon::LuaVersion;
 use full_moon::ast::Ast;
+use full_moon::ast::luau::IfExpression;
 use full_moon::tokenizer::{Lexer, LexerResult, Token, TokenReference};
 use full_moon::visitors::Visitor;
-use full_moon::LuaVersion;
 
 pub use full_moon;
 

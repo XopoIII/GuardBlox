@@ -1,26 +1,50 @@
-#!/bin/sh
-# Every artefact in this repository is written in English. A single non-English word in a
-# comment is invisible to review and permanent once it lands.
+#!/usr/bin/env sh
+# Every artefact in this repository is written in English.
 #
-# Typographic punctuation (dashes, curly quotes, ellipsis, box drawing, arrows) is allowed:
-# it is punctuation, not letters.
-set -eu
+# Code, comments, documentation, commit bodies, agent instructions, prompts - all of it. The rule is
+# enforced rather than agreed because a stray non-English word is invisible to a reviewer who does
+# not read that language, and it is permanent once it lands.
+#
+# WHAT IT LOOKS FOR: a LETTER outside ASCII - Cyrillic, Greek, CJK, a Latin letter carrying a
+# diacritic. Not "any byte above 127": box-drawing characters and em dashes are punctuation and stay
+# allowed, and `\p{L}` matches neither. `-CSD` is load-bearing: without it perl reads bytes, and every
+# multi-byte character decodes into Latin-1 bytes that ARE letters.
+#
+# Test data that exists to exercise Unicode handling is exempt by path, below.
+#
+# Usage: check-english.sh [<file> ...]   (no arguments: every tracked file)
+set -e
 
-if [ "$#" -gt 0 ]; then
-    files="$*"
-else
-    files=$(find . \( -name '*.rs' -o -name '*.md' -o -name '*.toml' -o -name '*.yml' -o -name '*.yaml' \) \
-        -not -path './target/*' -not -path './.git/*' -not -path './tests/corpus/*' \
-        -not -path './docs/node_modules/*' -not -path './docs/dist/*' -not -path './docs/.astro/*')
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+if [ "$#" -eq 0 ]; then
+    set -- $(git ls-files)
 fi
 
 status=0
-for file in $files; do
+for file in "$@"; do
     [ -f "$file" ] || continue
-    if ! perl -CSD -ne 'exit 1 if /[^\x00-\x7F\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{2026}\x{2190}-\x{21FF}\x{2500}-\x{257F}]/' "$file"; then
-        echo "$file: non-ASCII text" >&2
+    case "$file" in
+        # Corpus and samples are public code, not ours.
+        tests/corpus/* | tests/samples/*) continue ;;
+        # Build artefacts and dependencies.
+        target/* | docs/node_modules/* | docs/dist/* | docs/.astro/*) continue ;;
+        # Lock files and binaries are not prose.
+        *.lock | */package-lock.json | *.png | *.ico | *.rbxl | *.rbxm | *.rbxlx | *.rbxmx) continue ;;
+    esac
+
+    hits=$(perl -CSD -ne 'if (/(?=\P{ASCII})\p{L}/) { print "  $ARGV:$.: $_" }' -- "$file" 2>/dev/null || true)
+    if [ -n "$hits" ]; then
+        echo "check-english: non-English text in $file" >&2
+        echo "$hits" >&2
         status=1
     fi
 done
+
+if [ "$status" -ne 0 ]; then
+    echo "" >&2
+    echo "Everything in this repository is written in English. Rewrite the lines above." >&2
+fi
 
 exit "$status"

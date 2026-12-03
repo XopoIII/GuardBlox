@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::Error;
 use crate::index::is_luau;
 use crate::sourcemap::Instance;
-use crate::Error;
 
 /// Build instances from a Rojo project file.
 pub fn instances(path: &Path) -> Result<Vec<Instance>, Error> {

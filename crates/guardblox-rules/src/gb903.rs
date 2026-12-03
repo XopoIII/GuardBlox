@@ -10,7 +10,7 @@ use guardblox_syntax::full_moon::tokenizer::Symbol;
 use crate::gb101::handler::block_end;
 use crate::gb901::depends_on_keepblox;
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 static META: RuleMeta = RuleMeta {
     id: "GB903",
@@ -63,15 +63,13 @@ impl Rule for Gb903 {
 
             // The assignment is one line, but the handler is a whole block. Scan and span
             // the block, not just the `= function(...)` line.
-            if tokens.symbol(value, Symbol::Function) {
-                if let Some(close) = (value + 1..tokens.len())
+            if tokens.symbol(value, Symbol::Function)
+                && let Some(close) = (value + 1..tokens.len())
                     .find(|token| tokens.symbol(*token, Symbol::LeftParen))
                     .and_then(|open| tokens.closing_paren(open))
-                {
-                    if let Some(stop) = block_end(&tokens, close + 1) {
-                        end = stop;
-                    }
-                }
+                && let Some(stop) = block_end(&tokens, close + 1)
+            {
+                end = stop;
             }
 
             // A wrapper that names KeepBlox or the purchase id is already doing the work;

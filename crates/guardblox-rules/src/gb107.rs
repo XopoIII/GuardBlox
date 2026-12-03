@@ -9,10 +9,10 @@ use guardblox_core::{Finding, Severity};
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use crate::gb101::calls;
-use crate::gb101::handler::{is_handler, Handler};
+use crate::gb101::handler::{Handler, is_handler};
 use crate::gb101::scan::{guarded_mask, tainted_direct};
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 static META: RuleMeta = RuleMeta {
     id: "GB107",

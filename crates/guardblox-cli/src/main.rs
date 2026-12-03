@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use guardblox_core::{Config, Project, Severity};
-use guardblox_report::{baseline, Tally};
+use guardblox_report::{Tally, baseline};
 
 /// Security analysis for Luau and Roblox projects.
 #[derive(Debug, Parser)]

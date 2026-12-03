@@ -11,7 +11,7 @@
 use guardblox_core::{Finding, Severity};
 
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 static META: RuleMeta = RuleMeta {
     id: "GB101",
@@ -87,9 +87,10 @@ impl Rule for Gb101 {
 
 pub(crate) mod calls;
 pub(crate) mod handler;
+pub(crate) mod profile;
 pub(crate) mod scan;
 
-use handler::{is_handler, Handler};
+use handler::{Handler, is_handler};
 
 #[cfg(test)]
 mod tests {

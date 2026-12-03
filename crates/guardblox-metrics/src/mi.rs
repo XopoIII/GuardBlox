@@ -68,7 +68,7 @@ pub(crate) fn compute(
 
 #[cfg(test)]
 mod tests {
-    use super::{compute, MiRank};
+    use super::{MiRank, compute};
 
     #[test]
     fn ranks_follow_radon_thresholds() {

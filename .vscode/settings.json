@@ -1,0 +1,10 @@
+{
+    "rust-analyzer.check.command": "clippy",
+    "editor.formatOnSave": true,
+    "[rust]": {
+        "editor.defaultFormatter": "rust-lang.rust-analyzer"
+    },
+    "[json][jsonc][markdown][yaml][yml]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+    }
+}

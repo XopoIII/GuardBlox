@@ -1,7 +1,7 @@
 //! JSON output. Stable schema, versioned, one object per finding plus a summary.
 
 use guardblox_core::Finding;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// The schema version. Bumped only on a breaking change.
 pub const SCHEMA: u32 = 1;

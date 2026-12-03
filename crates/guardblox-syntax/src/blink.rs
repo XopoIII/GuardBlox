@@ -113,15 +113,15 @@ pub fn parse(source: &str) -> Idl {
 
             if line.starts_with("Data:") && line.contains("struct") {
                 // A struct can be written on one line or spread over several.
-                if let (Some(open), Some(close)) = (line.find('{'), line.rfind('}')) {
-                    if close > open {
-                        for part in line[open + 1..close].split(',') {
-                            if let Some(field) = parse_field(part.trim()) {
-                                current.data.push(field);
-                            }
+                if let (Some(open), Some(close)) = (line.find('{'), line.rfind('}'))
+                    && close > open
+                {
+                    for part in line[open + 1..close].split(',') {
+                        if let Some(field) = parse_field(part.trim()) {
+                            current.data.push(field);
                         }
-                        continue;
                     }
+                    continue;
                 }
 
                 in_data = true;

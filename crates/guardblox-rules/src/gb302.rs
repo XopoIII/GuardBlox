@@ -8,7 +8,7 @@ use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 use crate::secrets::looks_like_secret;
 use crate::tokens::Significant;
-use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
 
 /// Methods that send data to one or more clients.
 const SENDERS: &[&str] = &["FireClient", "FireAllClients", "FireAllClients"];

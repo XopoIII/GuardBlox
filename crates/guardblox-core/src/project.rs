@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::sourcemap::{self, Instance};
-use crate::{generated, index, project_file, Config, Error, RunContext};
+use crate::{Config, Error, RunContext, generated, index, project_file};
 
 /// A package manager dependency, used by the ecosystem rules.
 #[derive(Debug, Clone)]
@@ -211,16 +211,13 @@ fn load_model(
     // A repository can hold several places: `default.project.json` for the game and
     // `hub.project.json` for a second one. Every project contributes, and the first
     // mapping of a file wins, so the default project has priority.
-    if generate {
-        if let Some(first) = project_files.first() {
-            match generate_sourcemaps(root, project_files) {
-                Ok((instances, path)) => {
-                    return Ok((instances, ModelSource::Generated(path)));
-                }
-                Err(error) => {
-                    let _ = first;
-                    notes.push(format!("rojo sourcemap failed, falling back: {error}"));
-                }
+    if generate && !project_files.is_empty() {
+        match generate_sourcemaps(root, project_files) {
+            Ok((instances, path)) => {
+                return Ok((instances, ModelSource::Generated(path)));
+            }
+            Err(error) => {
+                notes.push(format!("rojo sourcemap failed, falling back: {error}"));
             }
         }
     }

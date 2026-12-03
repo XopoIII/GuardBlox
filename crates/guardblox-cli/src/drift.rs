@@ -7,9 +7,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use guardblox_core::{FileKind, Finding, Project, Span};
+use guardblox_syntax::ParsedFile;
 use guardblox_syntax::blink;
 use guardblox_syntax::full_moon::tokenizer::Symbol;
-use guardblox_syntax::ParsedFile;
 
 /// A client event declared in an IDL.
 struct Declared {

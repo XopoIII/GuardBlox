@@ -4,38 +4,43 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+defaults:
+  run:
+    shell: bash
 
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
 
+permissions:
+  contents: read
+
 jobs:
-  check:
-    name: check
+  fmt:
+    name: Check formatting
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
-
-      - uses: Swatinem/rust-cache@v2
-
-      - uses: taiki-e/install-action@nextest
-      - uses: taiki-e/install-action@cargo-deny
+          components: rustfmt
 
       - name: Format
-        run: cargo fmt --all --check
+        run: ./scripts/format-check.sh
 
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-
-      - name: Test
-        run: cargo nextest run --workspace --all-features --locked
-
-      - name: Dependency policy
-        run: cargo deny check
+  analyze:
+    needs: ["fmt"]
+    name: Static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
 
       - name: File size
         run: sh scripts/check-file-size.sh
@@ -46,9 +51,22 @@ jobs:
       - name: Corpus stays out of the repository
         run: sh scripts/check-corpus-clean.sh
 
-  docs:
-    name: docs
+  deny:
+    name: Check dependencies
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: taiki-e/install-action@cargo-deny
+
+      - name: Dependency policy
+        run: cargo deny check
+
+  docs:
+    name: Build the docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -65,3 +83,55 @@ jobs:
       - name: Build
         working-directory: ./docs
         run: npm run build
+
+  ci:
+    needs: ["fmt"]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            runner-os: ubuntu-latest
+            cargo-target: x86_64-unknown-linux-gnu
+
+          - name: Linux aarch64
+            runner-os: ubuntu-22.04-arm
+            cargo-target: aarch64-unknown-linux-gnu
+
+          - name: macOS x86_64
+            runner-os: macos-latest
+            cargo-target: x86_64-apple-darwin
+
+          - name: macOS aarch64
+            runner-os: macos-latest
+            cargo-target: aarch64-apple-darwin
+
+          - name: Windows x86_64
+            runner-os: windows-latest
+            cargo-target: x86_64-pc-windows-msvc
+
+    name: CI - ${{ matrix.name }}
+    runs-on: ${{ matrix.runner-os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: ${{ matrix.cargo-target }}
+
+      - uses: taiki-e/install-action@nextest
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.cargo-target }}
+
+      - name: Build
+        run: cargo build --workspace --locked --all-features --target ${{ matrix.cargo-target }}
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked --all-features --target ${{ matrix.cargo-target }} -- -D warnings
+
+      - name: Test
+        run: cargo nextest run --workspace --no-fail-fast --locked --all-features --target ${{ matrix.cargo-target }}

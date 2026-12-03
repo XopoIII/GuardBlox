@@ -14,6 +14,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB105](/GuardBlox/rules/gb105/) | remote-arg-sets-humanoid-state | error | on |
 | [GB106](/GuardBlox/rules/gb106/) | authorization-by-player-name | warning | off |
 | [GB107](/GuardBlox/rules/gb107/) | remote-arg-indexes-a-write | warning | off |
+| [GB109](/GuardBlox/rules/gb109/) | client-value-sets-transform | error | on |
 | [GB201](/GuardBlox/rules/gb201/) | loadstring-computed-string | error | on |
 | [GB202](/GuardBlox/rules/gb202/) | require-computed-id | warning | on |
 | [GB203](/GuardBlox/rules/gb203/) | obfuscated-loadstring | error | off |
@@ -30,9 +31,14 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB402](/GuardBlox/rules/gb402/) | busy-loop-without-yield | warning | off |
 | [GB403](/GuardBlox/rules/gb403/) | ignored-pcall-result | warning | off |
 | [GB404](/GuardBlox/rules/gb404/) | find-first-child-without-check | warning | off |
+| [GB501](/GuardBlox/rules/gb501/) | client-script-kicks-player | warning | on |
+| [GB502](/GuardBlox/rules/gb502/) | executor-api-in-game-code | warning | on |
+| [GB503](/GuardBlox/rules/gb503/) | fragile-client-detection | warning | off |
+| [GB504](/GuardBlox/rules/gb504/) | client-script-hiding | warning | off |
 | [GB901](/GuardBlox/rules/gb901/) | datastore-bypasses-keepblox | warning | on |
 | [GB903](/GuardBlox/rules/gb903/) | process-receipt-bypasses-keepblox | warning | on |
 | [GB904](/GuardBlox/rules/gb904/) | telemetry-payload-contains-secret | error | off |
+| [GB905](/GuardBlox/rules/gb905/) | client-value-written-to-keepblox-profile | warning | off |
 | [GB910](/GuardBlox/rules/gb910/) | client-event-without-rate | error | on |
 | [GB911](/GuardBlox/rules/gb911/) | idl-validation-disabled | error | on |
 | [GB921](/GuardBlox/rules/gb921/) | idl-and-code-disagree | warning | on |

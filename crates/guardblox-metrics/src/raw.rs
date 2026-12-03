@@ -3,10 +3,10 @@
 use std::collections::BTreeSet;
 
 use guardblox_rules::tokens::Significant;
-use guardblox_syntax::full_moon::tokenizer::{Symbol, Token, TokenType};
 use guardblox_syntax::ParsedFile;
+use guardblox_syntax::full_moon::tokenizer::{Symbol, Token, TokenType};
 
-use super::functions::{body_range, Function};
+use super::functions::{Function, body_range};
 
 /// The raw numbers for one file.
 pub(crate) struct Raw {
