@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use guardblox_core::{FileKind, Finding, ModelSource, Project, RunContext, SourceFile, Span};
-use guardblox_syntax::ParsedFile;
+use guardblox_syntax::{LexedFile, ParsedFile};
 
 use super::{check, enabled, supersedes};
 
@@ -48,6 +48,20 @@ fn source_file() -> SourceFile {
         class_name: "Script".to_owned(),
         run_context: RunContext::Server,
     }
+}
+
+fn module(path: &str, source: &str) -> (SourceFile, LexedFile) {
+    let relative = PathBuf::from(path);
+    let file = SourceFile {
+        path: PathBuf::from("/project").join(&relative),
+        relative,
+        kind: FileKind::Luau,
+        instance_path: String::new(),
+        class_name: "ModuleScript".to_owned(),
+        run_context: RunContext::Server,
+    };
+    let parsed = ParsedFile::parse(source).expect("module fixture must parse");
+    (file, parsed.lexed())
 }
 
 fn check_project(blink: &str, source: &str) -> Vec<Finding> {
@@ -167,6 +181,35 @@ fn follows_a_local_alias() {
     );
     assert_eq!(findings.len(), 1);
     assert!(findings[0].message.contains("Damage"));
+}
+
+#[test]
+fn follows_a_client_field_into_a_required_module() {
+    let project = project_with_blink(HIT);
+    let sources = vec![
+        module(
+            "src/server/Main.server.luau",
+            "local Wallet = require(script.Parent.Wallet)\n\
+             Net.Hit.On(function(player, target, damage)\n\
+             \tWallet.add(player, damage)\n\
+             end)",
+        ),
+        module(
+            "src/server/Wallet.luau",
+            "local Wallet = {}\n\
+             function Wallet.add(player, amount)\n\
+             \tplayer.leaderstats.Coins.Value += amount\n\
+             end\n\
+             return Wallet",
+        ),
+    ];
+
+    let findings = check(&project, &sources, &switches());
+    let _ = std::fs::remove_file(&project.files[0].path);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].rule, "GB902");
+    assert!(findings[0].message.contains("Hit"));
+    assert!(findings[0].message.contains("Wallet.add"));
 }
 
 #[test]

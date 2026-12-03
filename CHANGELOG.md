@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.3.0 - 2026-12-03
+
+### Added
+
+- `GB902` now follows a schema field through a required module as well as through a local
+  function. A module-hop finding names the event and the route (`Wallet.add -> ...`); direct
+  and local findings still name the field. `GB905` keeps the profile sink.
+
 ## v1.2.0 - 2026-12-03
 
 ### Added

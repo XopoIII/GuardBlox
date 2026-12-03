@@ -25,6 +25,7 @@ use crate::blinknet;
 use crate::gb101::calls::{self, LocalFn};
 use crate::gb101::handler::Handler;
 use crate::gb101::scan::{call_at, guarded_mask, sanitized, tainted_in};
+use crate::gb103::flow;
 use crate::tokens::Significant;
 use crate::{ContextMask, RuleMeta};
 
@@ -94,8 +95,9 @@ pub fn check(
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     let mut followed = BTreeSet::new();
+    let mut origins = BTreeMap::new();
 
-    for (file, lexed) in sources {
+    for (file_index, (file, lexed)) in sources.iter().enumerate() {
         if file.run_context != RunContext::Server {
             continue;
         }
@@ -103,6 +105,11 @@ pub fn check(
         let tokens = Significant::from_lexed(lexed);
         let functions = calls::collect(&tokens);
         let mut queue = handlers(&tokens, &schema);
+        for work in &queue {
+            if let Some(label) = work.labels.values().next() {
+                origins.insert((file_index, work.body.start), label.event.clone());
+            }
+        }
 
         while let Some(work) = queue.pop() {
             let tainted = work.body.tainted(&tokens);
@@ -128,7 +135,7 @@ pub fn check(
                 if !seen.insert((file.relative.clone(), span.start)) {
                     continue;
                 }
-                out.push(finding(file, lexed, span, &label, &sink, &schema));
+                out.push(finding(file, lexed, span, &label, &sink, &schema, &[]));
             }
 
             follow(
@@ -142,6 +149,35 @@ pub fn check(
         }
     }
 
+    for hit in flow::walk(project, sources, cross_sinks) {
+        let Some(event) = origins.get(&hit.origin) else {
+            continue;
+        };
+        let (file, lexed) = &sources[hit.file];
+        if !seen.insert((file.relative.clone(), hit.span.start)) {
+            continue;
+        }
+        let label = Label {
+            event: event.clone(),
+            field: None,
+        };
+        out.push(finding(
+            file, lexed, hit.span, &label, &hit.sink, &schema, &hit.via,
+        ));
+    }
+
+    out
+}
+
+/// Sinks followed across a `require` for `GB902`. Profile writes stay with `GB905`.
+fn cross_sinks(
+    body: &Handler,
+    tokens: &Significant<'_>,
+    tainted: &[String],
+) -> Vec<(Span, String, String)> {
+    let mut out = body.sinks(tokens, tainted);
+    out.extend(body.humanoid_sinks(tokens, tainted));
+    out.extend(body.transform_sinks(tokens, tainted));
     out
 }
 
@@ -386,11 +422,17 @@ fn finding(
     label: &Label,
     sink: &str,
     schema: &Schema,
+    via: &[String],
 ) -> Finding {
     let (line, column) = lexed.line_index.line_col(span.start);
     let subject = match &label.field {
         Some(field) => format!("the client field '{field}' from event '{}'", label.event),
         None => format!("the client payload of event '{}'", label.event),
+    };
+    let route = if via.is_empty() {
+        String::new()
+    } else {
+        format!(" through {}", via.join(" -> "))
     };
     let declaration = schema.get(&label.event).map_or_else(String::new, |event| {
         format!(
@@ -407,7 +449,7 @@ fn finding(
         line,
         column,
         span,
-        message: format!("{subject} reaches {sink}"),
+        message: format!("{subject} reaches {sink}{route}"),
         help: Some(format!(
             "The schema proves the type and range, not that the value is legitimate.{declaration} \
              Derive the value from server state, or clamp it against the game's rules, before \

@@ -22,6 +22,8 @@ pub(crate) struct Hit {
     pub value: String,
     /// The module calls that led here, such as `Purchases.buy`.
     pub via: Vec<String>,
+    /// The handler that started this walk: file index and body start.
+    pub origin: (usize, usize),
 }
 
 /// The sink extractor a walk uses: `Handler::sinks` or `Handler::profile_sinks`.
@@ -34,6 +36,7 @@ struct Work {
     end: usize,
     params: Vec<String>,
     via: Vec<String>,
+    origin: (usize, usize),
 }
 
 /// Follow each handler through the module graph.
@@ -88,6 +91,7 @@ pub(crate) fn walk(
                     sink,
                     value,
                     via: work.via.clone(),
+                    origin: work.origin,
                 });
             }
         }
@@ -104,6 +108,7 @@ pub(crate) fn walk(
                         end: target.end,
                         params: vec![param.clone()],
                         via: work.via.clone(),
+                        origin: work.origin,
                     },
                 );
             }
@@ -141,6 +146,7 @@ pub(crate) fn walk(
                         end: definition.end,
                         params: vec![param.clone()],
                         via,
+                        origin: work.origin,
                     },
                 );
             }
@@ -166,6 +172,7 @@ fn handlers(significant: &[Significant<'_>]) -> VecDeque<Work> {
                     end: handler.end,
                     params: handler.params.clone(),
                     via: Vec::new(),
+                    origin: (position, handler.start),
                 });
             }
         }
@@ -193,15 +200,20 @@ fn requires(
     out
 }
 
-fn push(queue: &mut VecDeque<Work>, seen: &mut HashSet<(usize, usize, String)>, work: Work) {
+fn push(
+    queue: &mut VecDeque<Work>,
+    seen: &mut HashSet<(usize, usize, String, (usize, usize))>,
+    work: Work,
+) {
     for param in &work.params {
-        if seen.insert((work.file, work.start, param.clone())) {
+        if seen.insert((work.file, work.start, param.clone(), work.origin)) {
             queue.push_back(Work {
                 file: work.file,
                 start: work.start,
                 end: work.end,
                 params: vec![param.clone()],
                 via: work.via.clone(),
+                origin: work.origin,
             });
         }
     }
