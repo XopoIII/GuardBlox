@@ -1,8 +1,10 @@
 //! The `guardblox` command line.
 
 mod analyze;
+mod drift;
 mod mcp;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -139,8 +141,10 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
         }
 
         files += project.files.len();
-        let rules = guardblox_rules::enabled(&config.rules);
-        findings.extend(analyze::project(&project, &rules, &config.rules));
+        let switches = switches(&config);
+        let rules = guardblox_rules::enabled(&switches);
+        findings.extend(analyze::project(&project, &rules, &switches));
+        findings.extend(drift::check(&project, &switches));
     }
 
     if cli.write_baseline {
@@ -217,6 +221,19 @@ fn emit(
                 println!("{text}");
             }
         }
+    }
+}
+
+/// Rule switches, with `GUARDBLOX_ALL_RULES=1` turning every rule on. Development mode
+/// shows what the scanner has before a rule's default is decided.
+fn switches(config: &Config) -> BTreeMap<String, String> {
+    let all =
+        std::env::var("GUARDBLOX_ALL_RULES").is_ok_and(|value| value == "1" || value == "true");
+
+    if all {
+        guardblox_rules::all_on()
+    } else {
+        config.rules.clone()
     }
 }
 

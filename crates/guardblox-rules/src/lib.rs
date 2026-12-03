@@ -12,6 +12,10 @@ pub mod gb302;
 pub mod gb303;
 pub mod gb304;
 pub mod gb306;
+pub mod gb401;
+pub mod gb402;
+pub mod gb403;
+pub mod gb404;
 pub mod gb901;
 pub mod idl;
 pub mod secrets;
@@ -118,6 +122,10 @@ static RULES: &[&dyn Rule] = &[
     &gb303::Gb303,
     &gb304::Gb304,
     &gb306::Gb306,
+    &gb401::Gb401,
+    &gb402::Gb402,
+    &gb403::Gb403,
+    &gb404::Gb404,
     &gb901::Gb901,
 ];
 
@@ -125,6 +133,25 @@ static RULES: &[&dyn Rule] = &[
 #[must_use]
 pub fn registry() -> &'static [&'static dyn Rule] {
     RULES
+}
+
+/// Every rule switched on, including the ones that are off by default.
+///
+/// Development mode: `GUARDBLOX_ALL_RULES=1` makes the scanner show everything it has, so a
+/// rule can be measured on a real project before its default is decided.
+#[must_use]
+pub fn all_on() -> std::collections::BTreeMap<String, String> {
+    let mut switches = std::collections::BTreeMap::new();
+
+    for rule in registry() {
+        switches.insert(rule.meta().id.to_owned(), "on".to_owned());
+    }
+    for rule in idl::rules() {
+        switches.insert(rule.meta.id.to_owned(), "on".to_owned());
+    }
+    switches.insert(idl::GB921.id.to_owned(), "on".to_owned());
+
+    switches
 }
 
 /// The rules that should run, given per-rule switches such as `[rules] GB204 = "off"`.

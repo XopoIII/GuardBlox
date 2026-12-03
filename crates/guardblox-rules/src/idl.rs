@@ -30,6 +30,16 @@ static GB911: RuleMeta = RuleMeta {
     default_enabled: true,
 };
 
+/// `GB921` is checked across the whole project: the IDL and the handlers in code.
+pub static GB921: RuleMeta = RuleMeta {
+    id: "GB921",
+    name: "idl-and-code-disagree",
+    severity: Severity::Warning,
+    contexts: ContextMask::SERVER,
+    summary: "a client event is declared but not handled, or handled but not declared",
+    default_enabled: true,
+};
+
 /// One rule over an IDL file.
 pub struct IdlRule {
     pub meta: &'static RuleMeta,

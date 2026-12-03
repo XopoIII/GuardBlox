@@ -129,6 +129,30 @@ mod tests {
     }
 
     #[test]
+    fn fires_on_a_net_event_handler() {
+        assert_eq!(
+            findings(
+                "Net.Intent.On(Profile.wrap(\"Fish.FishingIntent\", function(player, intent)\n\
+                 \tplayer.leaderstats.Coins.Value += intent.amount\n\
+                 end))"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn ignores_a_plain_on_callback_without_a_player() {
+        assert_eq!(
+            findings(
+                "Queue.On(function(job)\n\
+                 \tprint(job.name)\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
     fn follows_a_call_into_a_local_function() {
         assert_eq!(
             findings(

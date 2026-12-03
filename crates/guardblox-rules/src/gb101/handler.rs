@@ -47,16 +47,26 @@ impl Handler {
         }
 
         let close = tokens.closing_paren(function + 1)?;
-        let params = parameters(tokens, function + 1, close, true);
+        let all = parameters(tokens, function + 1, close, false);
+        let (player, params) = all.split_first()?;
 
-        if params.is_empty() {
+        // `Remote.OnServerEvent` names the boundary. A `.On(...)` handler names it by
+        // shape: a first parameter that is the player the server already owns.
+        let event_named =
+            tokens.identifier(index, "OnServerEvent") || tokens.identifier(index, "OnServerInvoke");
+
+        if !event_named && !PLAYER_NAMES.contains(&player.as_str()) {
             return None;
         }
 
         let start = close + 1;
         let end = block_end(tokens, start)?;
 
-        Some(Self { params, start, end })
+        Some(Self {
+            params: params.to_vec(),
+            start,
+            end,
+        })
     }
 
     pub(super) fn tainted(&self, tokens: &Significant<'_>) -> Vec<String> {
@@ -325,8 +335,15 @@ pub(super) fn is_handler(tokens: &Significant<'_>, index: usize) -> bool {
     let invoke =
         tokens.identifier(index, "OnServerInvoke") && tokens.symbol(index + 1, Symbol::Equal);
 
-    event || invoke
+    // A networking library such as BlinkBlox connects with `Net.Event.On(function(player, ..))`.
+    let on = tokens.identifier(index, "On") && tokens.symbol(index + 1, Symbol::LeftParen);
+
+    event || invoke || on
 }
+
+/// Names a handler gives the player parameter. Used to tell a remote from an ordinary
+/// callback named `On`.
+const PLAYER_NAMES: &[&str] = &["player", "Player", "plr", "sender", "who"];
 
 pub(super) fn parameters(
     tokens: &Significant<'_>,

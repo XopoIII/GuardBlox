@@ -92,6 +92,39 @@ impl<'a> Significant<'a> {
         Some(Span::new(start, end))
     }
 
+    /// The index of the `end` that closes the block opened at `open`.
+    pub fn block_end(&self, open: usize) -> Option<usize> {
+        let mut depth = 1usize;
+
+        // `while` and `for` open their block with a `do` that must not count twice.
+        let mut pending_do = self.symbol(open, Symbol::While) || self.symbol(open, Symbol::For);
+
+        for index in open + 1..self.tokens.len() {
+            if self.symbol(index, Symbol::While) || self.symbol(index, Symbol::For) {
+                depth += 1;
+                pending_do = true;
+            } else if self.symbol(index, Symbol::Do) {
+                if pending_do {
+                    pending_do = false;
+                } else {
+                    depth += 1;
+                }
+            } else if self.symbol(index, Symbol::If)
+                || self.symbol(index, Symbol::Function)
+                || self.symbol(index, Symbol::Repeat)
+            {
+                depth += 1;
+            } else if self.symbol(index, Symbol::End) || self.symbol(index, Symbol::Until) {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+        }
+
+        None
+    }
+
     /// The index of the parenthesis that closes the one at `open`.
     pub fn closing_paren(&self, open: usize) -> Option<usize> {
         let mut depth = 0usize;

@@ -50,7 +50,7 @@ measured precision.
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | `GB101`, `GB102`, `GB104`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB901`, `GB910`, `GB911`; `GB204`, `GB303`, `GB306` opt-in |
+| Rules | security: `GB101`, `GB102`, `GB104`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB901`, `GB910`, `GB911`, `GB921`; hygiene, opt-in: `GB204`, `GB303`, `GB306`, `GB401`-`GB404` |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
 | BlinkBlox IDL rules | done |
@@ -89,6 +89,17 @@ guardblox mcp
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
 `.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
 then falls back to filename suffixes (`.server.luau`, `.client.luau`).
+
+## Development mode
+
+A rule that is off by default is still worth running while the tool is being built:
+
+```sh
+GUARDBLOX_ALL_RULES=1 guardblox ../fish
+```
+
+Every rule switches on, including the opt-in ones, so a new rule can be measured on a
+real project before anyone decides its default.
 
 ## Coding agents
 
