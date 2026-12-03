@@ -11,6 +11,7 @@
 [![License](https://img.shields.io/github/license/XopoIII/GuardBlox?style=flat-square&color=informational)](LICENSE-MIT)
 [![Release](https://img.shields.io/github/v/release/XopoIII/GuardBlox?style=flat-square)](https://github.com/XopoIII/GuardBlox/releases/latest)
 [![Docs](https://img.shields.io/badge/docs-xopoiii.github.io-4f8fc0?style=flat-square)](https://xopoiii.github.io/GuardBlox/)
+[![crates.io](https://img.shields.io/crates/v/guardblox-core?style=flat-square&label=crates.io)](https://crates.io/crates/guardblox-core)
 
 </div>
 
@@ -76,6 +77,14 @@ From source:
 
 ```sh
 cargo install --git https://github.com/XopoIII/GuardBlox
+```
+
+## Embedding
+
+The project model is a library on crates.io:
+
+```sh
+cargo add guardblox-core
 ```
 
 ## Use
