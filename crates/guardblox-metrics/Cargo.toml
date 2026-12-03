@@ -1,0 +1,20 @@
+[package]
+name = "guardblox-metrics"
+description = "Radon-style maintainability metrics for Luau and Roblox projects"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+guardblox-core.workspace = true
+guardblox-rules.workspace = true
+guardblox-syntax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

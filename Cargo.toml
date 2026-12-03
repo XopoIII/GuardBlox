@@ -4,6 +4,7 @@ default-members = ["crates/guardblox-cli"]
 members = [
     "crates/guardblox-cli",
     "crates/guardblox-core",
+    "crates/guardblox-metrics",
     "crates/guardblox-rules",
     "crates/guardblox-syntax",
     "crates/guardblox-taint",
@@ -21,6 +22,7 @@ categories = ["development-tools", "command-line-utilities"]
 
 [workspace.dependencies]
 guardblox-core = { version = "0.1.0", path = "crates/guardblox-core" }
+guardblox-metrics = { version = "0.1.0", path = "crates/guardblox-metrics" }
 guardblox-report = { version = "0.1.0", path = "crates/guardblox-report" }
 guardblox-rules = { version = "0.1.0", path = "crates/guardblox-rules" }
 guardblox-syntax = { version = "0.1.0", path = "crates/guardblox-syntax" }

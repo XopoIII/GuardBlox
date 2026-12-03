@@ -55,6 +55,8 @@ measured precision.
 | Baseline | done |
 | BlinkBlox IDL rules | done |
 | MCP server | done |
+| Metrics (raw + cyclomatic complexity) | done |
+| Maintainability index | next |
 
 ## Install
 
@@ -84,11 +86,30 @@ guardblox ../BlinkBlox
 
 # speak MCP on stdio, for a coding agent
 guardblox mcp
+
+# maintainability numbers: raw lines and cyclomatic complexity
+guardblox metrics ../fish --top 5
+
+# fail CI when a function is more complex than 20
+guardblox metrics . --max-cc 20
 ```
 
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
 `.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
 then falls back to filename suffixes (`.server.luau`, `.client.luau`).
+
+## Development mode
+
+## Metrics
+
+`guardblox metrics` is a maintainability report, not a security scan. It prints raw line
+counts (LOC, SLOC, comments, blanks, approximate logical lines) and cyclomatic complexity
+per function with Radon's A–F ranks. `--format json` is a versioned document, and
+`--max-cc N` exits 1 when a function crosses the threshold. Nothing is enabled by default
+except the report itself; the normal `guardblox` command is unchanged.
+
+The metric definitions live in `guardblox-metrics` and are ported from Radon. The report
+is advisory: a complex function is a place to review, not a defect.
 
 ## Development mode
 
@@ -138,6 +159,7 @@ crates/
   guardblox-rules/    rule trait, registry, built-in rules
   guardblox-taint/    dataflow analysis
   guardblox-report/   human, JSON, SARIF, baseline
+  guardblox-metrics/  raw lines and cyclomatic complexity (Radon-style)
 ```
 
 ## License

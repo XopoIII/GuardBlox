@@ -255,6 +255,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "guardblox-core",
+ "guardblox-metrics",
  "guardblox-report",
  "guardblox-rules",
  "guardblox-syntax",
@@ -272,6 +273,17 @@ dependencies = [
  "serde_json",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "guardblox-metrics"
+version = "0.1.0"
+dependencies = [
+ "guardblox-core",
+ "guardblox-rules",
+ "guardblox-syntax",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

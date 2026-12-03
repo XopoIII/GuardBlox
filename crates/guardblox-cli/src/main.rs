@@ -3,6 +3,7 @@
 mod analyze;
 mod drift;
 mod mcp;
+mod metrics;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -66,6 +67,8 @@ struct Cli {
 enum Command {
     /// Speak the Model Context Protocol on stdio, for coding agents.
     Mcp,
+    /// Measure raw lines and cyclomatic complexity, like Radon.
+    Metrics(metrics::Args),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -105,8 +108,10 @@ impl From<Level> for Severity {
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
-    if let Some(Command::Mcp) = cli.command {
-        return mcp::serve();
+    match &cli.command {
+        Some(Command::Mcp) => return mcp::serve(),
+        Some(Command::Metrics(args)) => return metrics::run(args),
+        None => {}
     }
 
     match run(&cli) {
