@@ -397,6 +397,34 @@ mod tests {
     }
 
     #[test]
+    fn fires_on_a_server_table_round_trip() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tlocal state = {}\n\
+                 \tstate.pending = amount\n\
+                 \tplayer.leaderstats.Coins.Value += state.pending\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn ignores_a_server_table_constant() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tlocal state = {}\n\
+                 \tstate.pending = 5\n\
+                 \tplayer.leaderstats.Coins.Value += state.pending\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
     fn ignores_a_validated_payload() {
         assert_eq!(
             findings(

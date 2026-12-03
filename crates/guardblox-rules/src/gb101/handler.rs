@@ -4,8 +4,10 @@
 use guardblox_core::Span;
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
-use super::scan::{CallSite, call_at, guarded_mask, sanitized, tainted_direct, tainted_in};
+use super::scan::{CallSite, call_at, guarded_mask, tainted_direct, tainted_in};
 use crate::tokens::Significant;
+
+mod taint;
 
 /// Instance properties that carry authoritative state.
 const STATE: &[&str] = &["Value"];
@@ -100,51 +102,7 @@ impl Handler {
     }
 
     pub(crate) fn tainted(&self, tokens: &Significant<'_>) -> Vec<String> {
-        let mut tainted = self.params.clone();
-
-        // A local assigned from a tainted name is tainted too, unless the name only picks
-        // an entry out of a server table (`catalog[choice]`): that lookup selects a value
-        // the server owns, it does not carry the client's value forward.
-        for _ in 0..3 {
-            let before = tainted.len();
-
-            for index in self.start..self.end {
-                if !tokens.symbol(index, Symbol::Local) {
-                    continue;
-                }
-                let Some(name) = tokens.identifier_at(index + 1) else {
-                    continue;
-                };
-
-                let end = tokens.statement_end(index);
-
-                // `local amount = math.clamp(amount, 1, 100)` bounds the value: the write
-                // below it is no longer the client's number. The same is true of a named
-                // validator, so the name stops being tainted when it is shadowed.
-                //
-                // Only a top-level shadow bounds the whole body. A sanitizer inside an
-                // `if`, a loop or a local function shadows one branch, not the value used
-                // after it.
-                if sanitized(tokens, index, end) {
-                    if top_level(tokens, self.start, index) {
-                        tainted.retain(|known| known != name);
-                    }
-                    continue;
-                }
-
-                if tainted_direct(tokens, index, end, &tainted)
-                    && !tainted.iter().any(|known| known == name)
-                {
-                    tainted.push(name.to_owned());
-                }
-            }
-
-            if tainted.len() == before {
-                break;
-            }
-        }
-
-        tainted
+        taint::tainted(self, tokens)
     }
 
     /// Names bound to a fresh instance in this handler. Writing a client value into an
@@ -416,37 +374,6 @@ pub(crate) fn parameters(
     }
 
     params
-}
-
-/// Whether `index` sits at the top level of the body that starts at `from`.
-///
-/// A sanitizer inside an `if`, a loop or a local function shadows one branch, not the
-/// value used after it. Walking the openers is enough: the body is small and the scan is
-/// linear per sanitizer.
-fn top_level(tokens: &Significant<'_>, from: usize, index: usize) -> bool {
-    for open in from..index {
-        if !opens_block(tokens, open) {
-            continue;
-        }
-        if block_end(tokens, open).is_some_and(|end| end > index) {
-            return false;
-        }
-    }
-
-    true
-}
-
-fn opens_block(tokens: &Significant<'_>, index: usize) -> bool {
-    if tokens.symbol(index, Symbol::If) && tokens.expression_token(index) {
-        return false;
-    }
-
-    tokens.symbol(index, Symbol::If)
-        || tokens.symbol(index, Symbol::Function)
-        || tokens.symbol(index, Symbol::While)
-        || tokens.symbol(index, Symbol::For)
-        || tokens.symbol(index, Symbol::Do)
-        || tokens.symbol(index, Symbol::Repeat)
 }
 
 pub(crate) fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> {

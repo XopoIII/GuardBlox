@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.6.0 - 2026-12-04
+
+### Fixed
+
+- A table field written from a client value now taints the table for the rest of the same
+  handler. `state.pending[player] = amount` followed by a read of
+  `state.pending[player]` is no longer a silent round trip. This is name-based and closes
+  the same-handler server-table hop; a value stored in one function or module and read in
+  another is still outside the engine.
+
 ## v1.5.0 - 2026-12-04
 
 ### Fixed
