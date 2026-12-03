@@ -1,6 +1,8 @@
 //! Luau parsing. One entry point, one failure mode: a file either becomes an AST or a
 //! `GB000` finding. There is no third option (ADR-006).
 
+pub mod blink;
+
 use full_moon::tokenizer::{Lexer, LexerResult, Token};
 use full_moon::{ast::Ast, LuaVersion};
 

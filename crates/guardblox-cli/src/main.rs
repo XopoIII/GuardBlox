@@ -1,19 +1,24 @@
 //! The `guardblox` command line.
 
 mod analyze;
+mod mcp;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use clap::{Parser, ValueEnum};
+use clap::{Parser, Subcommand, ValueEnum};
 use guardblox_core::{Config, Project, Severity};
 use guardblox_report::{baseline, Tally};
 
 /// Security analysis for Luau and Roblox projects.
 #[derive(Debug, Parser)]
 #[command(name = "guardblox", version, about, long_about = None)]
+#[command(args_conflicts_with_subcommands = true)]
 struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+
     /// Files or directories to analyze. Defaults to the current directory.
     #[arg(value_name = "PATH")]
     paths: Vec<PathBuf>,
@@ -55,6 +60,12 @@ struct Cli {
     verbose: bool,
 }
 
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Speak the Model Context Protocol on stdio, for coding agents.
+    Mcp,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum OutputFormat {
     Human,
@@ -92,6 +103,10 @@ impl From<Level> for Severity {
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
+    if let Some(Command::Mcp) = cli.command {
+        return mcp::serve();
+    }
+
     match run(&cli) {
         Ok(code) => code,
         Err(error) => {
@@ -125,7 +140,7 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
 
         files += project.files.len();
         let rules = guardblox_rules::enabled(&config.rules);
-        findings.extend(analyze::project(&project, &rules));
+        findings.extend(analyze::project(&project, &rules, &config.rules));
     }
 
     if cli.write_baseline {

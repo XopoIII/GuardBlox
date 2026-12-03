@@ -68,7 +68,7 @@ impl Rule for Gb102 {
 
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{RunContext, SourceFile, Span};
+    use guardblox_core::{FileKind, RunContext, SourceFile, Span};
     use guardblox_syntax::ParsedFile;
 
     use super::Gb102;
@@ -78,6 +78,7 @@ mod tests {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let file = SourceFile {
             path: "Admin.server.luau".into(),
+            kind: FileKind::Luau,
             relative: "Admin.server.luau".into(),
             instance_path: "ServerScriptService/Admin".to_owned(),
             class_name: "Script".to_owned(),

@@ -67,7 +67,7 @@ impl Rule for Gb301 {
 
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{RunContext, SourceFile};
+    use guardblox_core::{FileKind, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
 
     use super::Gb301;
@@ -77,6 +77,7 @@ mod tests {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let file = SourceFile {
             path: "Config.luau".into(),
+            kind: FileKind::Luau,
             relative: "Config.luau".into(),
             instance_path: "ReplicatedStorage/Config".to_owned(),
             class_name: "ModuleScript".to_owned(),

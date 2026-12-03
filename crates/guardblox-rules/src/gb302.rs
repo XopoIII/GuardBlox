@@ -84,7 +84,7 @@ impl Rule for Gb302 {
 
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{RunContext, SourceFile};
+    use guardblox_core::{FileKind, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
 
     use super::Gb302;
@@ -94,6 +94,7 @@ mod tests {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let file = SourceFile {
             path: "Shop.server.luau".into(),
+            kind: FileKind::Luau,
             relative: "Shop.server.luau".into(),
             instance_path: "ServerScriptService/Shop".to_owned(),
             class_name: "Script".to_owned(),

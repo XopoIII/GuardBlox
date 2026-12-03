@@ -86,7 +86,7 @@ fn is_data_store_service(tokens: &Significant<'_>, index: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{Dependency, RunContext, SourceFile};
+    use guardblox_core::{Dependency, FileKind, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
 
     use super::Gb901;
@@ -96,6 +96,7 @@ mod tests {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let file = SourceFile {
             path: "Save.server.luau".into(),
+            kind: FileKind::Luau,
             relative: "Save.server.luau".into(),
             instance_path: "ServerScriptService/Save".to_owned(),
             class_name: "Script".to_owned(),

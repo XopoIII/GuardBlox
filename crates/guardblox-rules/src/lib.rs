@@ -10,7 +10,10 @@ pub mod gb204;
 pub mod gb301;
 pub mod gb302;
 pub mod gb303;
+pub mod gb304;
+pub mod gb306;
 pub mod gb901;
+pub mod idl;
 pub mod secrets;
 pub mod tokens;
 
@@ -113,6 +116,8 @@ static RULES: &[&dyn Rule] = &[
     &gb301::Gb301,
     &gb302::Gb302,
     &gb303::Gb303,
+    &gb304::Gb304,
+    &gb306::Gb306,
     &gb901::Gb901,
 ];
 

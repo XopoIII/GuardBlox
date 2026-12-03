@@ -28,6 +28,7 @@ impl Rule for Gb202 {
 
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
         let tokens = Significant::new(ctx.parsed);
+        let constants = string_constants(&tokens);
         let mut out = Vec::new();
 
         for index in 0..tokens.len() {
@@ -40,12 +41,18 @@ impl Rule for Gb202 {
                 continue;
             };
 
-            // A path (`require(script.Parent.Foo)`), a literal id and a wrapper forwarding
-            // its own arguments (`require(...)`) are all fine. An id assembled from parts
-            // is not: nothing can say what it loads.
-            let computed = (index + 2..close).any(|token| tokens.symbol(token, Symbol::TwoDots));
+            // A path (`require(script.Parent.Foo)`), a literal id, a wrapper forwarding its
+            // own arguments (`require(...)`) and a path assembled from string constants are
+            // all reviewable. What is not reviewable is a part that is not a constant.
+            let concatenated =
+                (index + 2..close).any(|token| tokens.symbol(token, Symbol::TwoDots));
+            let dynamic = (index + 2..close).any(|token| {
+                tokens
+                    .identifier_at(token)
+                    .is_some_and(|name| !constants.contains(name))
+            });
 
-            if !computed {
+            if !concatenated || !dynamic {
                 continue;
             }
 
@@ -70,9 +77,28 @@ impl Rule for Gb202 {
     }
 }
 
+/// Names bound to a single string literal in this file.
+fn string_constants<'a>(tokens: &'a Significant<'a>) -> std::collections::HashSet<&'a str> {
+    let mut constants = std::collections::HashSet::new();
+
+    for index in 0..tokens.len() {
+        if !tokens.symbol(index, Symbol::Local)
+            || !tokens.symbol(index + 2, Symbol::Equal)
+            || !tokens.string_literal(index + 3)
+        {
+            continue;
+        }
+        if let Some(name) = tokens.identifier_at(index + 1) {
+            constants.insert(name);
+        }
+    }
+
+    constants
+}
+
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{RunContext, SourceFile};
+    use guardblox_core::{FileKind, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
 
     use super::Gb202;
@@ -82,6 +108,7 @@ mod tests {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let file = SourceFile {
             path: "Module.luau".into(),
+            kind: FileKind::Luau,
             relative: "Module.luau".into(),
             instance_path: "ReplicatedStorage/Module".to_owned(),
             class_name: "ModuleScript".to_owned(),
@@ -116,6 +143,17 @@ mod tests {
     #[test]
     fn ignores_a_script_path() {
         assert_eq!(check("local m = require(script.Parent.Module)"), 0);
+    }
+
+    #[test]
+    fn ignores_a_path_built_from_a_constant() {
+        assert_eq!(
+            check(
+                "local PACKAGE = \"../packages/lib\"\n\
+                 local Lint = require(PACKAGE .. \"/Lint\")"
+            ),
+            0
+        );
     }
 
     #[test]

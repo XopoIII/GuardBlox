@@ -101,7 +101,7 @@ impl Rule for Gb104 {
 
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{RunContext, SourceFile};
+    use guardblox_core::{FileKind, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
 
     use super::Gb104;
@@ -111,6 +111,7 @@ mod tests {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let file = SourceFile {
             path: "Save.server.luau".into(),
+            kind: FileKind::Luau,
             relative: "Save.server.luau".into(),
             instance_path: "ServerScriptService/Save".to_owned(),
             class_name: "Script".to_owned(),

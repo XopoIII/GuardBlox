@@ -259,6 +259,7 @@ dependencies = [
  "guardblox-rules",
  "guardblox-syntax",
  "guardblox-taint",
+ "serde_json",
 ]
 
 [[package]]

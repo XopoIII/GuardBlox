@@ -69,7 +69,7 @@ impl Rule for Gb204 {
 
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{RunContext, SourceFile};
+    use guardblox_core::{FileKind, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
 
     use super::Gb204;
@@ -79,6 +79,7 @@ mod tests {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
         let file = SourceFile {
             path: "Module.luau".into(),
+            kind: FileKind::Luau,
             relative: "Module.luau".into(),
             instance_path: "ReplicatedStorage/Module".to_owned(),
             class_name: "ModuleScript".to_owned(),

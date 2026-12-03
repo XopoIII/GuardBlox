@@ -12,11 +12,19 @@ pub struct Dependency {
     pub version: Option<String>,
 }
 
-/// A Luau file, mapped onto the project model.
+/// What a source file is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKind {
+    Luau,
+    Blink,
+}
+
+/// A source file, mapped onto the project model.
 #[derive(Debug, Clone)]
 pub struct SourceFile {
     pub path: PathBuf,
     pub relative: PathBuf,
+    pub kind: FileKind,
     /// Instance path in the sourcemap, such as `ServerScriptService/Admin`.
     pub instance_path: String,
     pub class_name: String,
@@ -97,23 +105,34 @@ impl Project {
             let (instance_path, class_name) = by_file.get(&key).cloned().unwrap_or_default();
             let run_context = RunContext::resolve(&file.relative, &instance_path);
 
+            let kind =
+                if file.relative.extension().and_then(|value| value.to_str()) == Some("blink") {
+                    FileKind::Blink
+                } else {
+                    FileKind::Luau
+                };
+
             files.push(SourceFile {
                 path: file.absolute,
                 relative: file.relative,
+                kind,
                 instance_path,
                 class_name,
                 run_context,
             });
         }
 
+        let luau = files
+            .iter()
+            .filter(|file| file.kind == FileKind::Luau)
+            .count();
         let unknown = files
             .iter()
-            .filter(|file| file.run_context == RunContext::Unknown)
+            .filter(|file| file.kind == FileKind::Luau && file.run_context == RunContext::Unknown)
             .count();
-        if unknown * 2 > files.len() {
+        if unknown * 2 > luau {
             notes.push(format!(
-                "{unknown} of {} files have no run context; check the Rojo project file or pass --sourcemap",
-                files.len()
+                "{unknown} of {luau} files have no run context; check the Rojo project file or pass --sourcemap"
             ));
         }
 

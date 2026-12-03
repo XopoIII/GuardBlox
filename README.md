@@ -50,9 +50,11 @@ measured precision.
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | `GB101`, `GB102`, `GB104`, `GB201`, `GB301`, `GB901`; `GB204`, `GB303` opt-in |
+| Rules | `GB101`, `GB102`, `GB104`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB901`, `GB910`, `GB911`; `GB204`, `GB303`, `GB306` opt-in |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
+| BlinkBlox IDL rules | done |
+| MCP server | done |
 
 ## Install
 
@@ -79,11 +81,31 @@ guardblox
 
 # analyze another project
 guardblox ../BlinkBlox
+
+# speak MCP on stdio, for a coding agent
+guardblox mcp
 ```
 
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
 `.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
 then falls back to filename suffixes (`.server.luau`, `.client.luau`).
+
+## Coding agents
+
+`guardblox mcp` is a Model Context Protocol server on stdio. It exposes one tool,
+`guardblox_scan`, that takes a project path and returns the findings as JSON. An agent can
+scan, read a finding, apply a fix and scan again.
+
+```json
+{
+  "mcpServers": {
+    "guardblox": { "command": "guardblox", "args": ["mcp"] }
+  }
+}
+```
+
+The analysis is deterministic: the agent receives findings the scanner already decided,
+not a model's opinion about the code.
 
 ## Design
 

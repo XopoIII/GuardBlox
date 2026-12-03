@@ -59,6 +59,11 @@ impl Default for RunConfig {
                 "**/spec/**".to_owned(),
                 "**/*.spec.luau".to_owned(),
                 "**/*.test.luau".to_owned(),
+                // Benchmarks and examples are not shipped either.
+                "**/benchmark/**".to_owned(),
+                "**/benchmarks/**".to_owned(),
+                "**/example/**".to_owned(),
+                "**/examples/**".to_owned(),
                 // Typedefs for the editor, not code that runs.
                 "**/*.d.luau".to_owned(),
             ],

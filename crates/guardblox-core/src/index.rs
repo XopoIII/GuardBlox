@@ -68,7 +68,7 @@ pub(crate) fn is_luau(path: &Path) -> bool {
         return false;
     };
 
-    if extension != "luau" && extension != "lua" {
+    if extension != "luau" && extension != "lua" && extension != "blink" {
         return false;
     }
 
