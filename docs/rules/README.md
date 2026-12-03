@@ -17,17 +17,17 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB303](GB303.md) | shared-module-touches-server-api | warning | off |
 | [GB304](GB304.md) | plaintext-http-request | warning | on |
 | [GB306](GB306.md) | get-service-computed-name | warning | off |
+| [GB307](GB307.md) | data-model-destroyed | warning | on |
+| [GB308](GB308.md) | string-growth-in-unbounded-loop | warning | off |
+| [GB309](GB309.md) | process-receipt-not-idempotent | warning | off |
 | [GB401](GB401.md) | connection-without-disconnect | warning | off |
 | [GB402](GB402.md) | busy-loop-without-yield | warning | off |
 | [GB403](GB403.md) | ignored-pcall-result | warning | off |
 | [GB404](GB404.md) | find-first-child-without-check | warning | off |
 | [GB901](GB901.md) | datastore-bypasses-keepblox | warning | on |
+| [GB903](GB903.md) | process-receipt-bypasses-keepblox | warning | on |
 | [GB910](GB910.md) | client-event-without-rate | error | on |
 | [GB911](GB911.md) | idl-validation-disabled | error | on |
 | [GB921](GB921.md) | idl-and-code-disagree | warning | on |
-| [GB307](GB307.md) | data-model-destroyed | warning | on |
-| [GB308](GB308.md) | string-growth-in-unbounded-loop | warning | off |
-| [GB309](GB309.md) | process-receipt-not-idempotent | warning | off |
-| [GB903](GB903.md) | process-receipt-bypasses-keepblox | warning | on |
 
 `GUARDBLOX_ALL_RULES=1 guardblox .` runs every rule, including the opt-in ones.
