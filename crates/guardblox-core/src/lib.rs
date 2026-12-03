@@ -1,0 +1,19 @@
+//! Project model, run context and diagnostics shared by every `GuardBlox` crate.
+//!
+//! This crate has no knowledge of rules or output formats. It answers one question: what
+//! files exist in this project, and where does each of them run?
+
+pub mod config;
+pub mod error;
+pub mod finding;
+pub mod index;
+pub mod project;
+mod project_file;
+pub mod run_context;
+pub mod sourcemap;
+
+pub use config::Config;
+pub use error::Error;
+pub use finding::{Finding, Severity, Span};
+pub use project::{Dependency, ModelSource, Project, SourceFile};
+pub use run_context::RunContext;

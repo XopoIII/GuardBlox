@@ -1,0 +1,65 @@
+[workspace]
+resolver = "2"
+default-members = ["crates/guardblox-cli"]
+members = [
+    "crates/guardblox-cli",
+    "crates/guardblox-core",
+    "crates/guardblox-rules",
+    "crates/guardblox-syntax",
+    "crates/guardblox-taint",
+    "crates/guardblox-report",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/XopoIII/GuardBlox"
+rust-version = "1.100"
+keywords = ["roblox", "luau", "security", "static-analysis", "linter"]
+categories = ["development-tools", "command-line-utilities"]
+
+[workspace.dependencies]
+guardblox-core = { version = "0.1.0", path = "crates/guardblox-core" }
+guardblox-report = { version = "0.1.0", path = "crates/guardblox-report" }
+guardblox-rules = { version = "0.1.0", path = "crates/guardblox-rules" }
+guardblox-syntax = { version = "0.1.0", path = "crates/guardblox-syntax" }
+guardblox-taint = { version = "0.1.0", path = "crates/guardblox-taint" }
+
+clap = { version = "4.5", features = ["derive"] }
+full_moon = { version = "3.1", features = ["luau"] }
+globset = "0.4"
+ignore = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+toml = "1.2"
+
+# Lints for all crates in the workspace
+#
+# 1. Error on all lints by default, then make cargo + clippy pedantic lints just warn
+# 2. Selectively allow some lints that are _too_ pedantic, such as:
+#    - Casts between number types
+#    - Module naming conventions
+#    - Imports and multiple dependency versions
+[workspace.lints.clippy]
+all = { level = "deny", priority = -3 }
+cargo = { level = "warn", priority = -2 }
+pedantic = { level = "warn", priority = -1 }
+
+cast_lossless = { level = "allow", priority = 1 }
+cast_possible_truncation = { level = "allow", priority = 1 }
+cast_possible_wrap = { level = "allow", priority = 1 }
+cast_precision_loss = { level = "allow", priority = 1 }
+cast_sign_loss = { level = "allow", priority = 1 }
+
+missing_errors_doc = { level = "allow", priority = 1 }
+missing_panics_doc = { level = "allow", priority = 1 }
+must_use_candidate = { level = "allow", priority = 1 }
+module_name_repetitions = { level = "allow", priority = 1 }
+multiple_crate_versions = { level = "allow", priority = 1 }
+needless_pass_by_value = { level = "allow", priority = 1 }
+similar_names = { level = "allow", priority = 1 }
+struct_excessive_bools = { level = "allow", priority = 1 }
+unnecessary_wraps = { level = "allow", priority = 1 }
+wildcard_imports = { level = "allow", priority = 1 }

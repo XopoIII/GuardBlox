@@ -1,0 +1,226 @@
+//! The `guardblox` command line.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Instant;
+
+use clap::{Parser, ValueEnum};
+use guardblox_core::{Config, Project, Severity};
+use guardblox_report::{baseline, Tally};
+
+/// Security analysis for Luau and Roblox projects.
+#[derive(Debug, Parser)]
+#[command(name = "guardblox", version, about, long_about = None)]
+struct Cli {
+    /// Files or directories to analyze. Defaults to the current directory.
+    #[arg(value_name = "PATH")]
+    paths: Vec<PathBuf>,
+
+    /// Output format.
+    #[arg(long, value_enum, default_value_t = OutputFormat::Human)]
+    format: OutputFormat,
+
+    /// Use this configuration file instead of `guardblox.toml`.
+    #[arg(long, value_name = "FILE")]
+    config: Option<PathBuf>,
+
+    /// Use this sourcemap instead of looking for one.
+    #[arg(long, value_name = "FILE")]
+    sourcemap: Option<PathBuf>,
+
+    /// Baseline file, relative to the working directory.
+    #[arg(long, value_name = "FILE")]
+    baseline: Option<PathBuf>,
+
+    /// Write a baseline from the current findings and exit.
+    #[arg(long)]
+    write_baseline: bool,
+
+    /// Never run `rojo sourcemap`; use only what is on disk.
+    #[arg(long)]
+    no_generate: bool,
+
+    /// Print each file's run context and exit.
+    #[arg(long)]
+    print_context: bool,
+
+    /// Severity at which findings fail the run.
+    #[arg(long, value_enum, default_value_t = Level::Warning)]
+    deny: Level,
+
+    /// Print where the project model came from.
+    #[arg(short, long)]
+    verbose: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum OutputFormat {
+    Human,
+    Json,
+    Sarif,
+}
+
+impl From<OutputFormat> for guardblox_report::Format {
+    fn from(format: OutputFormat) -> Self {
+        match format {
+            OutputFormat::Human => Self::Human,
+            OutputFormat::Json => Self::Json,
+            OutputFormat::Sarif => Self::Sarif,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Level {
+    Info,
+    Warning,
+    Error,
+}
+
+impl From<Level> for Severity {
+    fn from(level: Level) -> Self {
+        match level {
+            Level::Info => Self::Info,
+            Level::Warning => Self::Warning,
+            Level::Error => Self::Error,
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+
+    match run(&cli) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("guardblox: {error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
+    let started = Instant::now();
+    let roots = roots(cli);
+    let findings: Vec<guardblox_core::Finding> = Vec::new();
+    let mut files = 0;
+
+    for root in &roots {
+        let config = Config::load(cli.config.as_deref(), root)?;
+        let project = Project::load(root, &config, cli.sourcemap.as_deref(), !cli.no_generate)?;
+
+        for note in &project.notes {
+            eprintln!("guardblox: {note}");
+        }
+
+        if cli.verbose {
+            print_model(&project);
+        }
+
+        if cli.print_context {
+            print_context(&project);
+        }
+
+        files += project.files.len();
+    }
+
+    if cli.write_baseline {
+        let path = cli
+            .baseline
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("guardblox-baseline.json"));
+        let document = baseline::Baseline::from_findings(&findings);
+        document
+            .write(&path)
+            .map_err(|source| guardblox_core::Error::Write {
+                path: path.clone(),
+                source,
+            })?;
+        println!("wrote {} findings to {}", findings.len(), path.display());
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let tally = Tally::new(files, &findings);
+    emit(
+        cli.format.into(),
+        files,
+        &findings,
+        &tally,
+        started.elapsed(),
+    );
+
+    if tally.at_least(cli.deny.into()) > 0 {
+        Ok(ExitCode::from(1))
+    } else {
+        Ok(ExitCode::SUCCESS)
+    }
+}
+
+fn emit(
+    format: guardblox_report::Format,
+    files: usize,
+    findings: &[guardblox_core::Finding],
+    tally: &Tally,
+    elapsed: std::time::Duration,
+) {
+    let rendered = match format {
+        guardblox_report::Format::Human => Some(tally.summary_line(elapsed)),
+        guardblox_report::Format::Json => guardblox_report::json::render(files, findings).ok(),
+        guardblox_report::Format::Sarif => guardblox_report::sarif::render(findings).ok(),
+    };
+
+    if let Some(rendered) = rendered {
+        println!("{rendered}");
+    }
+}
+
+fn roots(cli: &Cli) -> Vec<PathBuf> {
+    let paths = if cli.paths.is_empty() {
+        vec![PathBuf::from(".")]
+    } else {
+        cli.paths.clone()
+    };
+
+    paths
+        .into_iter()
+        .map(|path| std::fs::canonicalize(&path).unwrap_or(path))
+        .collect()
+}
+
+fn print_model(project: &Project) {
+    let counts = project.context_counts();
+    println!("model: {}", project.model.describe());
+    println!(
+        "contexts: server {}, client {}, shared {}, unknown {}",
+        counts[0], counts[1], counts[2], counts[3]
+    );
+    println!(
+        "rules: {} (engine {}), taint {}",
+        guardblox_rules::registry().len(),
+        env!("CARGO_PKG_VERSION"),
+        guardblox_taint::VERSION
+    );
+}
+
+fn print_context(project: &Project) {
+    let width = project
+        .files
+        .iter()
+        .map(|file| file.relative.to_string_lossy().chars().count())
+        .max()
+        .unwrap_or(0);
+
+    for file in &project.files {
+        let relative = file.relative.to_string_lossy();
+        let instance = if file.instance_path.is_empty() {
+            "-"
+        } else {
+            file.instance_path.as_str()
+        };
+        println!(
+            "{:<7} {relative:<width$}  {instance}",
+            file.run_context.as_str(),
+            width = width
+        );
+    }
+}

@@ -1,0 +1,66 @@
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use crate::Error;
+
+/// Project-level configuration, read from `guardblox.toml` at the project root.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub project: ProjectConfig,
+    pub run: RunConfig,
+}
+
+/// How the project model is obtained.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct ProjectConfig {
+    /// `auto` generates a sourcemap with Rojo when one is missing (ADR-004).
+    /// Any other value is treated as a path relative to the project root.
+    pub sourcemap: String,
+}
+
+impl Default for ProjectConfig {
+    fn default() -> Self {
+        Self {
+            sourcemap: "auto".to_owned(),
+        }
+    }
+}
+
+/// What to analyze.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct RunConfig {
+    /// Glob patterns, relative to the project root, that are never analyzed.
+    pub exclude: Vec<String>,
+}
+
+impl Default for RunConfig {
+    fn default() -> Self {
+        Self {
+            exclude: vec!["**/vendor/**".to_owned(), "**/*.d.luau".to_owned()],
+        }
+    }
+}
+
+impl Config {
+    /// Load configuration, falling back to defaults when no file exists.
+    ///
+    /// `explicit` is the `--config` path; otherwise `guardblox.toml` under `root` is used.
+    pub fn load(explicit: Option<&Path>, root: &Path) -> Result<Self, Error> {
+        let path: PathBuf = explicit.map_or_else(|| root.join("guardblox.toml"), Path::to_path_buf);
+
+        if !path.is_file() {
+            return Ok(Self::default());
+        }
+
+        let text = std::fs::read_to_string(&path).map_err(|source| Error::Read {
+            path: path.clone(),
+            source,
+        })?;
+
+        toml::from_str(&text).map_err(|source| Error::ParseToml { path, source })
+    }
+}

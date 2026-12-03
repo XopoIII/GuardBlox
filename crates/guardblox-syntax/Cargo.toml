@@ -1,0 +1,16 @@
+[package]
+name = "guardblox-syntax"
+description = "Luau parsing and source spans for GuardBlox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+full_moon.workspace = true
+
+[lints]
+workspace = true

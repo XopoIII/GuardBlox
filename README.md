@@ -1,0 +1,121 @@
+<!-- markdownlint-disable MD033 -->
+<!-- markdownlint-disable MD041 -->
+
+<div align="center">
+
+# GuardBlox
+
+**Security analysis for Luau and Roblox projects.**
+
+[![CI](https://img.shields.io/github/actions/workflow/status/XopoIII/GuardBlox/ci.yaml?branch=main&style=flat-square&label=CI)](https://github.com/XopoIII/GuardBlox/actions)
+[![License](https://img.shields.io/github/license/XopoIII/GuardBlox?style=flat-square&color=informational)](LICENSE-MIT)
+[![Release](https://img.shields.io/github/v/release/XopoIII/GuardBlox?style=flat-square)](https://github.com/XopoIII/GuardBlox/releases/latest)
+
+</div>
+
+GuardBlox reads a Rojo project, works out which script runs on the server, which on the
+client, and which is shared - then reports where a value the client controls reaches an
+operation the server trusts.
+
+It replaces none of your tools. `stylua` formats, `selene` lints style, `luau-lsp` checks
+types. GuardBlox owns the trust boundary.
+
+## Why
+
+Luau ships 28 lints. All of them are about style and correctness. Not one is about
+security. The Roblox exploit surface is not memory safety; it is a `RemoteEvent` handler
+that trusts its arguments.
+
+```lua
+-- ServerScriptService/Shop.server.luau
+ShopRemote.OnServerEvent:Connect(function(player, itemId, price)
+    player.leaderstats.Coins.Value -= price   -- price came from the client
+    player.Inventory[itemId] = true           -- so did itemId
+end)
+```
+
+Nothing in the existing toolchain says a word about this file. GuardBlox does.
+
+## Status
+
+**v0.1.0, in progress.** The project model, run-context resolution, file discovery and
+CLI are implemented. Rules are arriving one at a time, each with a measured precision.
+Nothing here is a promise about what a rule will find yet.
+
+| Piece | State |
+| --- | --- |
+| Rojo / sourcemap project model | done |
+| Run context (`server` / `client` / `shared`) | done |
+| File discovery and exclusion | done |
+| Parser (`full_moon`, Luau) | done |
+| Rule engine | in progress |
+| Human / JSON / SARIF output | planned |
+| Baseline | planned |
+
+## Install
+
+With [Rokit](https://github.com/rojo-rbx/rokit):
+
+```sh
+rokit add XopoIII/GuardBlox guardblox
+```
+
+From source:
+
+```sh
+cargo install --git https://github.com/XopoIII/GuardBlox
+```
+
+## Use
+
+```sh
+# what will be analyzed, and where each file runs
+guardblox --print-context
+
+# analyze the current directory
+guardblox
+
+# analyze another project
+guardblox ../BlinkBlox
+```
+
+The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
+`.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
+then falls back to filename suffixes (`.server.luau`, `.client.luau`).
+
+## Design
+
+Three principles, in order:
+
+1. **Run context first.** A rule that fires in the wrong context is noise. GuardBlox
+   resolves context from the instance tree before any rule runs.
+2. **Precision over recall.** A rule ships only if every finding on real code is worth
+   reading. A rule that needs exceptions to stay quiet is narrowed or removed.
+3. **Never silently skip a file.** A parse failure is a finding (`GB000`), not a warning.
+
+## Layout
+
+```
+crates/
+  guardblox-cli/      command line, exit codes, output selection
+  guardblox-core/     project model, sourcemap, run context, config
+  guardblox-syntax/   full_moon wrapper: parse, spans, line index
+  guardblox-rules/    rule trait, registry, built-in rules
+  guardblox-taint/    dataflow analysis
+  guardblox-report/   human, JSON, SARIF, baseline
+```
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for
+inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed
+as above, without any additional terms or conditions.

@@ -1,0 +1,24 @@
+[package]
+name = "guardblox-cli"
+description = "The guardblox command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "guardblox"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+guardblox-core.workspace = true
+guardblox-report.workspace = true
+guardblox-rules.workspace = true
+guardblox-taint.workspace = true
+
+[lints]
+workspace = true

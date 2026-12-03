@@ -1,0 +1,34 @@
+# Git hooks. Install once with `lefthook install`.
+#
+# These are the same gates CI runs (.github/workflows/ci.yaml); running them here means a
+# red build is found before the push rather than after it. The tree is at zero: keep it
+# there.
+pre-commit:
+  parallel: true
+  commands:
+    rustfmt:
+      glob: "*.rs"
+      run: cargo fmt --all --check
+
+    clippy:
+      glob: "*.{rs,toml}"
+      # Whole workspace: a change in one crate can break a lint in another that uses it.
+      run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+    file-size:
+      glob: "*.rs"
+      # 500 lines, no exceptions: a file that reaches it is split into modules, not listed.
+      run: sh scripts/check-file-size.sh {staged_files}
+
+    english-only:
+      # Every artefact in this repository is written in English.
+      run: sh scripts/check-english.sh {staged_files}
+
+    cargo-deny:
+      glob: "{Cargo.lock,deny.toml,*Cargo.toml}"
+      run: cargo deny check
+
+pre-push:
+  commands:
+    tests:
+      run: cargo nextest run --workspace --all-features --locked
