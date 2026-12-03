@@ -16,8 +16,8 @@ guardblox ../fish
 guardblox ../fish ../cn
 ```
 
-Each run prints how many files were analyzed, the findings, and the run context counts.
-A file that cannot be read or parsed is a `GB000` finding, never a silent skip.
+Each run prints how many files were analyzed and a summary by severity. A file that cannot
+be read or parsed is a `GB000` finding, never a silent skip.
 
 ## See the project model
 
