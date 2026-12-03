@@ -9,7 +9,9 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB102](GB102.md) | invoke-client | error | on |
 | [GB103](GB103.md) | client-value-crosses-a-module | warning | on |
 | [GB104](GB104.md) | datastore-key-from-instance-name | warning | on |
+| [GB105](GB105.md) | remote-arg-sets-humanoid-state | error | on |
 | [GB106](GB106.md) | authorization-by-player-name | warning | off |
+| [GB107](GB107.md) | remote-arg-indexes-a-write | warning | off |
 | [GB201](GB201.md) | loadstring-computed-string | error | on |
 | [GB202](GB202.md) | require-computed-id | warning | on |
 | [GB203](GB203.md) | obfuscated-loadstring | error | off |
@@ -28,6 +30,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB404](GB404.md) | find-first-child-without-check | warning | off |
 | [GB901](GB901.md) | datastore-bypasses-keepblox | warning | on |
 | [GB903](GB903.md) | process-receipt-bypasses-keepblox | warning | on |
+| [GB904](GB904.md) | telemetry-payload-contains-secret | error | off |
 | [GB910](GB910.md) | client-event-without-rate | error | on |
 | [GB911](GB911.md) | idl-validation-disabled | error | on |
 | [GB921](GB921.md) | idl-and-code-disagree | warning | on |

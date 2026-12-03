@@ -8,7 +8,18 @@ use super::scan::{call_at, guarded_mask, sanitized, tainted_direct, tainted_in, 
 use crate::tokens::Significant;
 
 /// Instance properties that carry authoritative state.
-const STATE: &[&str] = &["Value", "Health", "MaxHealth", "WalkSpeed", "JumpPower"];
+const STATE: &[&str] = &["Value"];
+
+/// Humanoid properties whose value is gameplay state. GB105 owns these; keeping them out of
+/// GB101 means one exploit produces one finding, with the specific message.
+const HUMANOID: &[&str] = &[
+    "Health",
+    "MaxHealth",
+    "WalkSpeed",
+    "JumpPower",
+    "JumpHeight",
+    "UseJumpPower",
+];
 
 /// Methods whose argument is trusted state. Calls that only send data to a client are
 /// deliberately absent: echoing a value back is not authority. `SetAttribute` is absent
@@ -139,6 +150,26 @@ impl Handler {
         tokens: &'a Significant<'a>,
         tainted: &[String],
     ) -> Vec<(Span, String, String)> {
+        let mut out = self.property_sinks(tokens, tainted, STATE);
+        out.extend(self.privileged_sinks(tokens, tainted));
+        out
+    }
+
+    /// Humanoid state writes; GB105 reports these instead of GB101.
+    pub(crate) fn humanoid_sinks<'a>(
+        &self,
+        tokens: &'a Significant<'a>,
+        tainted: &[String],
+    ) -> Vec<(Span, String, String)> {
+        self.property_sinks(tokens, tainted, HUMANOID)
+    }
+
+    fn property_sinks<'a>(
+        &self,
+        tokens: &'a Significant<'a>,
+        tainted: &[String],
+        properties: &[&str],
+    ) -> Vec<(Span, String, String)> {
         let mut out = Vec::new();
         let created = self.created(tokens);
         let guarded = guarded_mask(tokens, self.start, self.end, tainted);
@@ -149,9 +180,9 @@ impl Handler {
             }
 
             if tokens.symbol(index, Symbol::Dot)
-                && STATE
+                && properties
                     .iter()
-                    .any(|state| tokens.identifier(index + 1, state))
+                    .any(|property| tokens.identifier(index + 1, property))
                 && is_assignment(tokens, index + 2)
                 && !lhs_base(tokens, index)
                     .is_some_and(|base| created.iter().any(|known| known == base))
@@ -159,10 +190,27 @@ impl Handler {
                 let end = tokens.statement_end(index);
                 if let Some(value) = tainted_in(tokens, index + 3, end, tainted) {
                     if let Some(span) = tokens.span(tokens.statement_start(index), end) {
-                        let state = tokens.identifier_at(index + 1).unwrap_or("Value");
-                        out.push((span, format!("the write at .{state}"), value));
+                        let property = tokens.identifier_at(index + 1).unwrap_or("Value");
+                        out.push((span, format!("the write at .{property}"), value));
                     }
                 }
+            }
+        }
+
+        out
+    }
+
+    fn privileged_sinks<'a>(
+        &self,
+        tokens: &'a Significant<'a>,
+        tainted: &[String],
+    ) -> Vec<(Span, String, String)> {
+        let guarded = guarded_mask(tokens, self.start, self.end, tainted);
+        let mut out = Vec::new();
+
+        for index in self.start..self.end {
+            if guarded[index - self.start] {
+                continue;
             }
 
             if tokens.symbol(index, Symbol::Colon)
