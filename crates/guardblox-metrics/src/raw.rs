@@ -6,6 +6,8 @@ use guardblox_rules::tokens::Significant;
 use guardblox_syntax::full_moon::tokenizer::{Symbol, Token, TokenType};
 use guardblox_syntax::ParsedFile;
 
+use super::functions::{body_range, Function};
+
 /// The raw numbers for one file.
 pub(crate) struct Raw {
     pub loc: usize,
@@ -15,7 +17,7 @@ pub(crate) struct Raw {
     pub lloc: usize,
 }
 
-pub(crate) fn measure(source: &str, parsed: &ParsedFile) -> Raw {
+pub(crate) fn measure(source: &str, parsed: &ParsedFile, lloc: usize) -> Raw {
     let loc = source.lines().count();
     let mut code = BTreeSet::new();
     let mut comments = BTreeSet::new();
@@ -47,7 +49,7 @@ pub(crate) fn measure(source: &str, parsed: &ParsedFile) -> Raw {
         sloc,
         comments: comment_only,
         blank: loc.saturating_sub(used),
-        lloc: logical_lines(parsed),
+        lloc,
     }
 }
 
@@ -58,21 +60,44 @@ fn is_comment(token: &Token) -> bool {
     )
 }
 
-/// A logical line is a statement at bracket depth zero. The approximation is deliberate:
-/// a table constructor spanning ten lines is one logical line, and a statement continued
-/// with an operator at the start of the next line is one as well for the common cases.
-fn logical_lines(parsed: &ParsedFile) -> usize {
+/// A logical line is a statement at bracket depth zero inside a function body, plus the
+/// statements at module level. A function callback is still a statement in its caller, and
+/// its body is counted on its own, so `Connect(function() ... end)` does not hide the body.
+pub(crate) fn logical_lines(parsed: &ParsedFile, functions: &[Function]) -> usize {
     let tokens = Significant::new(parsed);
+    let mut count = count_range(&tokens, 0, tokens.len());
+
+    for function in functions {
+        count += count_range(&tokens, function.start, function.end);
+    }
+
+    count
+}
+
+fn count_range(tokens: &Significant<'_>, start: usize, end: usize) -> usize {
     let mut count = 0usize;
     let mut depth = 0usize;
     let mut previous_line = 0usize;
     let mut after_semicolon = false;
+    let mut index = start;
 
-    for index in 0..tokens.len() {
+    while index < end {
         let line = tokens.line(index).unwrap_or(0);
-        let starts = index == 0 || line != previous_line || after_semicolon;
+        let starts = index == start || line != previous_line || after_semicolon;
 
-        if depth == 0 && starts && !is_closer(&tokens, index) {
+        if tokens.symbol(index, Symbol::Function) {
+            if starts && depth == 0 && !is_closer(tokens, index) {
+                count += 1;
+            }
+            if let Some((_, _, stop)) = body_range(tokens, index) {
+                previous_line = tokens.line(stop).unwrap_or(line);
+                after_semicolon = false;
+                index = stop + 1;
+                continue;
+            }
+        }
+
+        if depth == 0 && starts && !is_closer(tokens, index) {
             count += 1;
         }
 
@@ -90,6 +115,7 @@ fn logical_lines(parsed: &ParsedFile) -> usize {
 
         after_semicolon = tokens.symbol(index, Symbol::Semicolon);
         previous_line = line;
+        index += 1;
     }
 
     count
@@ -109,11 +135,12 @@ fn is_closer(tokens: &Significant<'_>, index: usize) -> bool {
 mod tests {
     use guardblox_syntax::ParsedFile;
 
-    use super::measure;
+    use super::{logical_lines, measure};
 
     fn numbers(source: &str) -> (usize, usize, usize, usize, usize) {
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
-        let raw = measure(source, &parsed);
+        let functions = crate::functions::collect(&parsed);
+        let raw = measure(source, &parsed, logical_lines(&parsed, &functions));
         (raw.loc, raw.sloc, raw.comments, raw.blank, raw.lloc)
     }
 
@@ -160,6 +187,17 @@ mod tests {
              print(t)",
         );
         assert_eq!(lloc, 2);
+    }
+
+    #[test]
+    fn a_callback_body_is_counted_inside_the_call() {
+        let (_, _, _, _, lloc) = numbers(
+            "Remote.OnServerEvent:Connect(function(player, payload)\n\
+             \tlocal amount = if payload then 10 else 20\n\
+             \tplayer.leaderstats.Coins.Value += amount\n\
+             end)",
+        );
+        assert_eq!(lloc, 3);
     }
 
     #[test]

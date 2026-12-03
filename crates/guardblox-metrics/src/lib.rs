@@ -122,8 +122,9 @@ pub struct Summary {
 impl Report {
     /// Measure one parsed file and add it to the report.
     pub fn add(&mut self, file: &SourceFile, source: &str, parsed: &ParsedFile) {
-        let raw = raw::measure(source, parsed);
         let units = functions::collect(parsed);
+        let lloc = raw::logical_lines(parsed, &units);
+        let raw = raw::measure(source, parsed, lloc);
         let total_complexity = units
             .iter()
             .map(|function| function.complexity)

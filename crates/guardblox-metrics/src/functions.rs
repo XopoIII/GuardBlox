@@ -9,6 +9,8 @@ pub(crate) struct Function {
     pub name: String,
     pub line: usize,
     pub complexity: usize,
+    pub start: usize,
+    pub end: usize,
 }
 
 /// Every function in the file, including nested callbacks.
@@ -29,6 +31,8 @@ pub(crate) fn collect(parsed: &ParsedFile) -> Vec<Function> {
             name,
             line,
             complexity: complexity(&tokens, close + 1, end),
+            start: close + 1,
+            end,
         });
     }
 
@@ -36,7 +40,7 @@ pub(crate) fn collect(parsed: &ParsedFile) -> Vec<Function> {
 }
 
 /// The parameters' parentheses and the closing `end` of a function at `index`.
-fn body_range(tokens: &Significant<'_>, index: usize) -> Option<(usize, usize, usize)> {
+pub(crate) fn body_range(tokens: &Significant<'_>, index: usize) -> Option<(usize, usize, usize)> {
     let open = (index + 1..tokens.len()).find(|token| tokens.symbol(*token, Symbol::LeftParen))?;
     let close = tokens.closing_paren(open)?;
     // `Significant::block_end` scans from `open + 1`, so passing the closing parenthesis
