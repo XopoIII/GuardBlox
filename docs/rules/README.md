@@ -9,6 +9,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB102](GB102.md) | invoke-client | error | on |
 | [GB103](GB103.md) | client-value-crosses-a-module | warning | on |
 | [GB104](GB104.md) | datastore-key-from-instance-name | warning | on |
+| [GB106](GB106.md) | authorization-by-player-name | warning | off |
 | [GB201](GB201.md) | loadstring-computed-string | error | on |
 | [GB202](GB202.md) | require-computed-id | warning | on |
 | [GB204](GB204.md) | environment-access | warning | off |

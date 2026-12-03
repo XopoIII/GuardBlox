@@ -50,7 +50,7 @@ measured precision.
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404` |
+| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404` |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
 | BlinkBlox IDL rules | done |
