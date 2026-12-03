@@ -42,7 +42,7 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 
 ## Status
 
-**v1.8.0.** The pipeline is complete: project model, run context, parsing,
+**v1.8.1.** The pipeline is complete: project model, run context, parsing,
 rules, all three output formats and the baseline. Thirty-eight built-in analysis rules plus
 `GB000` have shipped, each with tests and a stated false-positive boundary. A project can
 also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
@@ -166,7 +166,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.8.0
+      - uses: XopoIII/GuardBlox@v1.8.1
         with:
           path: .
           args: --format sarif
@@ -176,6 +176,8 @@ Inputs: `path` (project directory, default `.`), `args` (flags passed before the
 such as `--baseline guardblox-baseline.json` or `--deny error`), and `version`
 (release tag to download, default `latest`; pin it for reproducibility). Supported
 runners: Linux x86_64, macOS arm64 and x86_64, Windows x86_64.
+
+Tags: `luau`, `roblox`, `security`, `static-analysis`, `code-quality`, `client-to-server`.
 
 See the [GitHub Action guide](https://xopoiii.github.io/GuardBlox/guides/github-action/)
 for SARIF upload and baseline usage.
@@ -274,7 +276,7 @@ for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.8.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.8.1`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

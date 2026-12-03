@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.1 - 2026-12-04
+
+- Refresh the GitHub Action listing: update the README, description and tags so the action is discoverable by "luau".
+- Add repository topics for the action.
+
 ## v1.8.0 - 2026-12-04
 
 ### Added
