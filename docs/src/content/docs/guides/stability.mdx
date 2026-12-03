@@ -55,7 +55,10 @@ must be justified on every finding. An opt-in rule is measured and recorded in
 
 The exact numbers for 1.0 are in the repository's `08-metrics.md` and in the changelog.
 
-## What is not in 1.0
+## Custom rules
 
-Custom rules in Luau are a post-1.0 feature. They are additive and do not change the rule
-catalog, the output schema or the exit codes above.
+Custom rules in Luau are additive: they do not change the built-in catalog, the output
+schema or the exit codes above. Their IDs belong to the project, so the stability promises
+for `GB` IDs do not apply to them. The rule file format and the `[custom]` keys follow the
+same deprecation rule as every other configuration key; a breaking change to the rule file
+format is a major release.

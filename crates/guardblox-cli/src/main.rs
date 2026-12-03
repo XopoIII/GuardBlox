@@ -1,6 +1,7 @@
 //! The `guardblox` command line.
 
 mod analyze;
+mod custom;
 mod drift;
 mod mcp;
 mod metrics;
@@ -150,7 +151,15 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
         let rules = guardblox_rules::enabled(&switches);
         findings.extend(analyze::project(&project, &rules, &switches));
         findings.extend(drift::check(&project, &switches));
+        findings.extend(custom::check(&project, &config, &switches));
     }
+
+    findings.sort_by(|left, right| {
+        left.path
+            .cmp(&right.path)
+            .then(left.span.start.cmp(&right.span.start))
+            .then(left.line.cmp(&right.line))
+    });
 
     if cli.write_baseline {
         let path = cli

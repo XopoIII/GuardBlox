@@ -185,7 +185,8 @@ fn scan(path: &Path) -> Result<Value, String> {
     let project = guardblox_core::Project::load(&root, &config, None, true)
         .map_err(|error| error.to_string())?;
     let rules = guardblox_rules::enabled(&config.rules);
-    let findings = analyze::project(&project, &rules, &config.rules);
+    let mut findings = analyze::project(&project, &rules, &config.rules);
+    findings.extend(crate::custom::check(&project, &config, &config.rules));
 
     Ok(json!({
         "root": root.to_string_lossy(),

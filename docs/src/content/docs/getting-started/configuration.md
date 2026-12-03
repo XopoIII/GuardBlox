@@ -15,10 +15,19 @@ sourcemap = "auto"
 # Extra globs that are never analyzed.
 exclude = ["**/third_party/**"]
 
+[custom]
+# Luau rules executed by luneblox.
+dir = ".guardblox/rules"
+runtime = "luneblox"
+timeout = 60
+
 [rules]
 GB204 = "off"
 GB303 = "on"
 ```
+
+`[custom]` is optional. A project without a rules directory never starts the runtime; see
+[Custom rules](/GuardBlox/guides/custom-rules/).
 
 ## Rule switches
 

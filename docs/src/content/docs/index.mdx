@@ -49,6 +49,7 @@ boundary. It reports a value that crossed it, not the word "vulnerable".
 	<LinkCard title="Cross-module taint" href="/GuardBlox/rules/gb103/" description="A handler, a require, and the module that writes the state." />
 	<LinkCard title="BlinkBlox IDL" href="/GuardBlox/rules/gb910/" description="Rate limits, validations and the contract between the IDL and the code." />
 	<LinkCard title="Maintainability metrics" href="/GuardBlox/guides/metrics/" description="Radon-style raw lines, complexity and MI, as a separate report." />
+	<LinkCard title="Custom rules in Luau" href="/GuardBlox/guides/custom-rules/" description="Project-specific checks written in Luau and run with the same scan." />
 </CardGrid>
 
 ## Frequently asked questions
@@ -65,7 +66,7 @@ server trusts.
 follows a remote argument across modules until it reaches a write, a DataStore, a Kick,
 or another module.
 
-**How do I run it in CI?** Use the composite action `XopoIII/GuardBlox@v1.7.0`, or run
+**How do I run it in CI?** Use the composite action `XopoIII/GuardBlox@v1.8.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

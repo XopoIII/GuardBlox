@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.8.0 - 2026-12-04
+
+### Added
+
+- Custom rules in Luau. A project can keep `*.luau` files in `.guardblox/rules/`; each
+  returns a rule table and runs through LuneBlox with the normal scan. Findings use the
+  same human, JSON, SARIF and baseline paths as the built-in catalog, and `[rules]` can
+  switch a custom ID off. See the custom-rules guide.
+- `[custom]` configuration: `dir`, `runtime` and `timeout`.
+- `luneblox` is part of `rokit.toml`, so the runtime the rules need comes with the toolchain.
+
 ## v1.7.0 - 2026-12-04
 
 ### Added

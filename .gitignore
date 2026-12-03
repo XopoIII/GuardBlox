@@ -1,5 +1,5 @@
 /target
-/.guardblox
+/.guardblox/*.sourcemap.json
 /tests/corpus
 /tests/samples
 

@@ -11,8 +11,32 @@ use crate::Error;
 pub struct Config {
     pub project: ProjectConfig,
     pub run: RunConfig,
+    /// Custom Luau rules and the runtime that executes them.
+    pub custom: CustomConfig,
     /// Per-rule switches: `[rules] GB204 = "off"`. A rule not listed uses its default.
     pub rules: BTreeMap<String, String>,
+}
+
+/// Custom rules written in Luau, executed by a `LuneBlox` runtime.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct CustomConfig {
+    /// Directory of `*.luau` rule files, relative to the project root.
+    pub dir: String,
+    /// The Luau runtime binary used to execute the rules.
+    pub runtime: String,
+    /// Seconds a custom-rule run may take before it is stopped.
+    pub timeout: u64,
+}
+
+impl Default for CustomConfig {
+    fn default() -> Self {
+        Self {
+            dir: ".guardblox/rules".to_owned(),
+            runtime: "luneblox".to_owned(),
+            timeout: 60,
+        }
+    }
 }
 
 /// How the project model is obtained.
@@ -88,5 +112,28 @@ impl Config {
         })?;
 
         toml::from_str(&text).map_err(|source| Error::ParseToml { path, source })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Config;
+
+    #[test]
+    fn custom_rules_have_defaults() {
+        let config: Config = toml::from_str("").expect("empty config");
+        assert_eq!(config.custom.dir, ".guardblox/rules");
+        assert_eq!(config.custom.runtime, "luneblox");
+        assert_eq!(config.custom.timeout, 60);
+    }
+
+    #[test]
+    fn custom_rules_read_their_section() {
+        let config: Config =
+            toml::from_str("[custom]\ndir = \"rules\"\nruntime = \"lune\"\ntimeout = 5\n")
+                .expect("config");
+        assert_eq!(config.custom.dir, "rules");
+        assert_eq!(config.custom.runtime, "lune");
+        assert_eq!(config.custom.timeout, 5);
     }
 }

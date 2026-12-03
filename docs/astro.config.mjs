@@ -73,7 +73,14 @@ const sidebar = [
 	},
 	{
 		label: 'Guides',
-		items: ['guides/metrics', 'guides/mcp', 'guides/github-action', 'guides/stability', 'changelog'],
+		items: [
+			'guides/metrics',
+			'guides/mcp',
+			'guides/github-action',
+			'guides/custom-rules',
+			'guides/stability',
+			'changelog',
+		],
 	},
 ];
 
