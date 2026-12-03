@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.0 - 2026-12-03
+
+### Added
+
+- `guardblox metrics --hotspots` ranks files by the security findings attached to them and
+  their maximum cyclomatic complexity. The score is
+  `errors * 20 + warnings * 5 + info + max_complexity`; it is a review order, not a defect
+  count. The list is included in the JSON report and limited by `--hotspot-limit`.
+
 ## v1.1.0 - 2026-12-03
 
 ### Added

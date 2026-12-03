@@ -31,6 +31,14 @@ pub(crate) struct Args {
     #[arg(long, value_name = "N")]
     pub top: Option<usize>,
 
+    /// Rank files by security findings and complexity.
+    #[arg(long)]
+    pub hotspots: bool,
+
+    /// Maximum number of hotspots in the report.
+    #[arg(long, value_name = "N", default_value_t = 20)]
+    pub hotspot_limit: usize,
+
     /// Use this configuration file instead of `guardblox.toml`.
     #[arg(long, value_name = "FILE")]
     pub config: Option<PathBuf>,
@@ -116,6 +124,18 @@ fn inner(args: &Args) -> Result<ExitCode, Error> {
         }
 
         measure(&project, &mut report);
+
+        if args.hotspots {
+            let switches = crate::switches(&config);
+            let rules = guardblox_rules::enabled(&switches);
+            let mut findings = crate::analyze::project(&project, &rules, &switches);
+            findings.extend(crate::drift::check(&project, &switches));
+            report.add_hotspots(&findings);
+        }
+    }
+
+    if args.hotspots {
+        report.limit_hotspots(args.hotspot_limit);
     }
 
     match args.format {

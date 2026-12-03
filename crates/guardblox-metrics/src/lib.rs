@@ -7,17 +7,19 @@
 
 mod functions;
 mod halstead;
+mod hotspot;
 mod mi;
 mod raw;
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use guardblox_core::SourceFile;
+use guardblox_core::{Finding, SourceFile};
 use guardblox_syntax::ParsedFile;
 use serde::Serialize;
 
 pub use halstead::Halstead;
+pub use hotspot::Hotspot;
 pub use mi::MiRank;
 
 /// Radon's complexity rank, from A (simple) to F (very complex).
@@ -102,6 +104,7 @@ pub struct Skipped {
 pub struct Report {
     pub files: Vec<FileMetrics>,
     pub skipped: Vec<Skipped>,
+    pub hotspots: Vec<Hotspot>,
 }
 
 /// Project totals.
@@ -170,6 +173,19 @@ impl Report {
             path: path.to_path_buf(),
             reason,
         });
+    }
+
+    /// Rank files by the security findings attached to them and their maximum complexity.
+    ///
+    /// The score is a review order, not a defect count: an error weighs more than a warning,
+    /// and a complex file is worth reading even when it has no finding.
+    pub fn add_hotspots(&mut self, findings: &[Finding]) {
+        self.hotspots = hotspot::collect(&self.files, findings);
+    }
+
+    /// Keep only the first `limit` hotspots, for the human report.
+    pub fn limit_hotspots(&mut self, limit: usize) {
+        self.hotspots.truncate(limit);
     }
 
     /// Totals for the whole report.
@@ -266,6 +282,22 @@ impl Report {
             }
         }
 
+        if !self.hotspots.is_empty() {
+            let _ = writeln!(out, "hotspots");
+            for hotspot in &self.hotspots {
+                let _ = writeln!(
+                    out,
+                    "  {:>4}  {}e {}w {}i  max CC {}  {}",
+                    hotspot.score,
+                    hotspot.errors,
+                    hotspot.warnings,
+                    hotspot.info,
+                    hotspot.max_complexity,
+                    hotspot.path.display()
+                );
+            }
+        }
+
         if !self.skipped.is_empty() {
             for file in &self.skipped {
                 let _ = writeln!(out, "skipped {}: {}", file.path.display(), file.reason);
@@ -295,6 +327,7 @@ impl Report {
             summary: Summary,
             files: &'a [FileMetrics],
             skipped: &'a [Skipped],
+            hotspots: &'a [Hotspot],
         }
 
         serde_json::to_string_pretty(&Document {
@@ -302,6 +335,7 @@ impl Report {
             summary: self.summary(),
             files: &self.files,
             skipped: &self.skipped,
+            hotspots: &self.hotspots,
         })
     }
 }
@@ -314,6 +348,8 @@ mod tests {
     use guardblox_syntax::ParsedFile;
 
     use super::{MiRank, Report};
+
+    use guardblox_core::{Finding, Severity, Span};
 
     fn report(source: &str) -> Report {
         let file = SourceFile {
@@ -375,6 +411,30 @@ mod tests {
         assert!(text.contains("src/File.luau"));
         assert!(text.contains("busy"));
         assert!(text.contains("1 files"));
+    }
+
+    #[test]
+    fn hotspots_weigh_severity_and_complexity() {
+        let mut report = report("local function busy(value)\n\tif value then end\nend");
+        let finding = Finding {
+            rule: "GB101".to_owned(),
+            severity: Severity::Warning,
+            path: PathBuf::from("src/File.luau"),
+            line: 1,
+            column: 1,
+            span: Span::new(0, 1),
+            message: String::new(),
+            help: None,
+        };
+        report.add_hotspots(&[finding]);
+
+        assert_eq!(report.hotspots.len(), 1);
+        assert_eq!(report.hotspots[0].score, 7);
+        assert!(report.render_human(None).contains("hotspots"));
+
+        let json: serde_json::Value =
+            serde_json::from_str(&report.to_json().expect("json")).expect("valid json");
+        assert_eq!(json["hotspots"][0]["score"], 7);
     }
 
     use super::Rank;

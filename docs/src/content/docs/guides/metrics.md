@@ -23,6 +23,25 @@ Cyclomatic complexity counts `if`, `elseif`, if-expressions, loops, each extra `
 operand and `assert`. The `else` branch does not count. The definitions are ported from
 Radon; the Halstead numbers are comparable across Luau files, not against Python.
 
+## Hotspots
+
+```sh
+guardblox metrics . --hotspots --hotspot-limit 10
+```
+
+A hotspot ranks a file by the security findings attached to it and its maximum complexity:
+
+```text
+score = errors * 20 + warnings * 5 + info + max_complexity
+```
+
+It is a review order, not a defect count. The report uses the same rule set as the scan;
+`GUARDBLOX_ALL_RULES=1` includes the opt-in rules. A clean project under the default set
+has no hotspots, which is the intended result.
+
+`--top` still limits the functions shown per file. `--hotspot-limit` limits the hotspot
+list; the JSON report includes the same list under `hotspots`.
+
 ## CI gates
 
 ```sh

@@ -231,7 +231,7 @@ fn emit(
 
 /// Rule switches, with `GUARDBLOX_ALL_RULES=1` turning every rule on. Development mode
 /// shows what the scanner has before a rule's default is decided.
-fn switches(config: &Config) -> BTreeMap<String, String> {
+pub(crate) fn switches(config: &Config) -> BTreeMap<String, String> {
     let all =
         std::env::var("GUARDBLOX_ALL_RULES").is_ok_and(|value| value == "1" || value == "true");
 
