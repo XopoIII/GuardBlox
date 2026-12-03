@@ -1,5 +1,7 @@
 //! The `guardblox` command line.
 
+mod analyze;
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -101,8 +103,8 @@ fn main() -> ExitCode {
 
 fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
     let started = Instant::now();
-    let roots = roots(cli);
-    let findings: Vec<guardblox_core::Finding> = Vec::new();
+    let roots = roots(cli)?;
+    let mut findings = Vec::new();
     let mut files = 0;
 
     for root in &roots {
@@ -122,6 +124,7 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
         }
 
         files += project.files.len();
+        findings.extend(analyze::project(&project));
     }
 
     if cli.write_baseline {
@@ -140,7 +143,24 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    let tally = Tally::new(files, &findings);
+    let baseline_path = cli
+        .baseline
+        .clone()
+        .unwrap_or_else(|| PathBuf::from("guardblox-baseline.json"));
+    let frozen =
+        baseline::Baseline::load(&baseline_path).map_err(|source| guardblox_core::Error::Read {
+            path: baseline_path.clone(),
+            source,
+        })?;
+
+    let (baselined, findings): (Vec<_>, Vec<_>) = findings.into_iter().partition(|finding| {
+        frozen
+            .as_ref()
+            .is_some_and(|baseline| baseline.contains(finding))
+    });
+
+    let mut tally = Tally::new(files, &findings);
+    tally.baselined = baselined.len();
     emit(
         cli.format.into(),
         files,
@@ -163,18 +183,28 @@ fn emit(
     tally: &Tally,
     elapsed: std::time::Duration,
 ) {
-    let rendered = match format {
-        guardblox_report::Format::Human => Some(tally.summary_line(elapsed)),
-        guardblox_report::Format::Json => guardblox_report::json::render(files, findings).ok(),
-        guardblox_report::Format::Sarif => guardblox_report::sarif::render(findings).ok(),
-    };
-
-    if let Some(rendered) = rendered {
-        println!("{rendered}");
+    match format {
+        guardblox_report::Format::Human => {
+            let rendered = guardblox_report::human::render(findings);
+            if !rendered.is_empty() {
+                print!("{rendered}");
+            }
+            println!("{}", tally.summary_line(elapsed));
+        }
+        guardblox_report::Format::Json => {
+            if let Ok(text) = guardblox_report::json::render(files, findings) {
+                println!("{text}");
+            }
+        }
+        guardblox_report::Format::Sarif => {
+            if let Ok(text) = guardblox_report::sarif::render(findings) {
+                println!("{text}");
+            }
+        }
     }
 }
 
-fn roots(cli: &Cli) -> Vec<PathBuf> {
+fn roots(cli: &Cli) -> Result<Vec<PathBuf>, guardblox_core::Error> {
     let paths = if cli.paths.is_empty() {
         vec![PathBuf::from(".")]
     } else {
@@ -183,7 +213,7 @@ fn roots(cli: &Cli) -> Vec<PathBuf> {
 
     paths
         .into_iter()
-        .map(|path| std::fs::canonicalize(&path).unwrap_or(path))
+        .map(|path| std::fs::canonicalize(&path).map_err(|_| guardblox_core::Error::NotFound(path)))
         .collect()
 }
 
@@ -194,6 +224,9 @@ fn print_model(project: &Project) {
         "contexts: server {}, client {}, shared {}, unknown {}",
         counts[0], counts[1], counts[2], counts[3]
     );
+    if project.generated > 0 {
+        println!("generated: {} files not analyzed", project.generated);
+    }
     println!(
         "rules: {} (engine {}), taint {}",
         guardblox_rules::registry().len(),

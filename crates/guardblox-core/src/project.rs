@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::sourcemap::{self, Instance};
-use crate::{index, project_file, Config, Error, RunContext};
+use crate::{generated, index, project_file, Config, Error, RunContext};
 
 /// A package manager dependency, used by the ecosystem rules.
 #[derive(Debug, Clone)]
@@ -53,6 +53,8 @@ impl ModelSource {
 pub struct Project {
     pub root: PathBuf,
     pub files: Vec<SourceFile>,
+    /// Files skipped because they declare themselves generated.
+    pub generated: usize,
     pub dependencies: Vec<Dependency>,
     pub model: ModelSource,
     /// Non-fatal problems worth telling the user about, such as a failed `rojo sourcemap`.
@@ -115,9 +117,20 @@ impl Project {
             ));
         }
 
+        let (generated, files): (Vec<_>, Vec<_>) = files
+            .into_iter()
+            .partition(|file| generated::is_generated(&file.path));
+        if !generated.is_empty() {
+            notes.push(format!(
+                "{} generated files were not analyzed",
+                generated.len()
+            ));
+        }
+
         Ok(Self {
             root: root.to_path_buf(),
             files,
+            generated: generated.len(),
             dependencies: read_dependencies(root)?,
             model,
             notes,

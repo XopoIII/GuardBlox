@@ -25,6 +25,27 @@ pub struct Entry {
 }
 
 impl Baseline {
+    /// Load a baseline. `Ok(None)` when the file does not exist.
+    pub fn load(path: &Path) -> std::io::Result<Option<Self>> {
+        if !path.is_file() {
+            return Ok(None);
+        }
+
+        let text = std::fs::read_to_string(path)?;
+        let document = serde_json::from_str(&text)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+        Ok(Some(document))
+    }
+
+    /// Whether a finding was frozen in this baseline.
+    #[must_use]
+    pub fn contains(&self, finding: &Finding) -> bool {
+        let fingerprint = fingerprint(finding);
+        self.findings
+            .iter()
+            .any(|entry| entry.rule == finding.rule && entry.hash == fingerprint)
+    }
+
     /// Build a baseline from current findings. The fingerprint is rule, path and span,
     /// which keeps it stable across unrelated edits and sensitive to a moved finding.
     #[must_use]

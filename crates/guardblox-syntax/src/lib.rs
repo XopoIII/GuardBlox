@@ -3,6 +3,8 @@
 
 use full_moon::{ast::Ast, LuaVersion};
 
+pub use full_moon;
+
 /// A parsed Luau file plus the index needed to turn byte offsets into line and column.
 #[derive(Debug)]
 pub struct ParsedFile {

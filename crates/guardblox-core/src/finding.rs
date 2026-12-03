@@ -46,6 +46,10 @@ pub struct Finding {
     pub severity: Severity,
     /// Path relative to the project root.
     pub path: PathBuf,
+    /// 1-based line of `span.start`. Zero when the finding is about the file as a whole.
+    pub line: usize,
+    /// 1-based column of `span.start`. Zero when the finding is about the file as a whole.
+    pub column: usize,
     pub span: Span,
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]

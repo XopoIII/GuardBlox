@@ -6,6 +6,9 @@ pub enum Error {
     #[error("no Rojo project or sourcemap found under {0}")]
     NoProject(PathBuf),
 
+    #[error("no such file or directory: {0}")]
+    NotFound(PathBuf),
+
     #[error("failed to read {path}: {source}")]
     Read {
         path: PathBuf,

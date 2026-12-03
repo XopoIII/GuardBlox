@@ -6,6 +6,7 @@
 pub mod config;
 pub mod error;
 pub mod finding;
+mod generated;
 pub mod index;
 pub mod project;
 mod project_file;

@@ -38,19 +38,21 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 
 ## Status
 
-**v0.1.0, in progress.** The project model, run-context resolution, file discovery and
-CLI are implemented. Rules are arriving one at a time, each with a measured precision.
-Nothing here is a promise about what a rule will find yet.
+**v0.1.0, in progress.** The pipeline is complete: project model, run context, parsing,
+rules, all three output formats and the baseline. Two rules have shipped, each with
+fixtures and a stated false-positive boundary. More arrive one at a time, each with a
+measured precision.
 
 | Piece | State |
 | --- | --- |
 | Rojo / sourcemap project model | done |
 | Run context (`server` / `client` / `shared`) | done |
-| File discovery and exclusion | done |
+| File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
-| Rule engine | in progress |
-| Human / JSON / SARIF output | planned |
-| Baseline | planned |
+| Rule engine | done |
+| Rules | `GB102`, `GB201` |
+| Human / JSON / SARIF output | done |
+| Baseline | done |
 
 ## Install
 

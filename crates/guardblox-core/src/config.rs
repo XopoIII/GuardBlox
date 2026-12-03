@@ -40,7 +40,17 @@ pub struct RunConfig {
 impl Default for RunConfig {
     fn default() -> Self {
         Self {
-            exclude: vec!["**/vendor/**".to_owned(), "**/*.d.luau".to_owned()],
+            exclude: vec![
+                // Third-party code installed by a package manager. A finding in a
+                // dependency is not the project's to fix.
+                "**/roblox_packages/**".to_owned(),
+                "**/roblox_server_packages/**".to_owned(),
+                "**/Packages/**".to_owned(),
+                "**/node_modules/**".to_owned(),
+                "**/vendor/**".to_owned(),
+                // Typedefs for the editor, not code that runs.
+                "**/*.d.luau".to_owned(),
+            ],
         }
     }
 }

@@ -18,6 +18,7 @@ clap.workspace = true
 guardblox-core.workspace = true
 guardblox-report.workspace = true
 guardblox-rules.workspace = true
+guardblox-syntax.workspace = true
 guardblox-taint.workspace = true
 
 [lints]

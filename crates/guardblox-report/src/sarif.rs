@@ -39,6 +39,8 @@ fn result(finding: &Finding) -> Value {
             "physicalLocation": {
                 "artifactLocation": { "uri": finding.path.to_string_lossy() },
                 "region": {
+                    "startLine": finding.line,
+                    "startColumn": finding.column,
                     "startOffset": finding.span.start,
                     "endOffset": finding.span.end,
                 }

@@ -257,6 +257,7 @@ dependencies = [
  "guardblox-core",
  "guardblox-report",
  "guardblox-rules",
+ "guardblox-syntax",
  "guardblox-taint",
 ]
 

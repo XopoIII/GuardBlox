@@ -1,7 +1,11 @@
 //! The rule seam. A rule declares which run contexts it is meaningful in, and returns
 //! findings for one file. Rules never touch the filesystem and never panic on user input.
 
-use guardblox_core::{Finding, RunContext, Severity, SourceFile};
+pub mod gb102;
+pub mod gb201;
+pub mod tokens;
+
+use guardblox_core::{Finding, RunContext, Severity, SourceFile, Span};
 use guardblox_syntax::ParsedFile;
 
 /// The set of run contexts a rule applies to.
@@ -57,8 +61,32 @@ pub trait Rule: Sync {
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding>;
 }
 
-/// The built-in rules. Empty until the first rule lands; the seam is what ships today.
+/// Build a finding at a byte span, resolving the line and column from the file.
+pub(crate) fn finding(
+    meta: &RuleMeta,
+    ctx: &FileCtx<'_>,
+    span: Span,
+    message: String,
+    help: Option<String>,
+) -> Finding {
+    let (line, column) = ctx.parsed.line_index.line_col(span.start);
+
+    Finding {
+        rule: meta.id.to_owned(),
+        severity: meta.severity,
+        path: ctx.file.relative.clone(),
+        line,
+        column,
+        span,
+        message,
+        help,
+    }
+}
+
+static RULES: &[&dyn Rule] = &[&gb102::Gb102, &gb201::Gb201];
+
+/// The built-in rules, in report order.
 #[must_use]
 pub fn registry() -> &'static [&'static dyn Rule] {
-    &[]
+    RULES
 }
