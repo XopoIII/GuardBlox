@@ -25,14 +25,18 @@ const PRIVILEGED: &[&str] = &[
 
 /// One remote handler: its tainted parameters and the token range of its body.
 pub(super) struct Handler {
-    params: Vec<String>,
-    start: usize,
-    end: usize,
+    pub params: Vec<String>,
+    pub start: usize,
+    pub end: usize,
 }
 
 impl Handler {
+    pub(super) fn from_parts(params: Vec<String>, start: usize, end: usize) -> Self {
+        Self { params, start, end }
+    }
+
     pub(super) fn parse(tokens: &Significant<'_>, index: usize) -> Option<Self> {
-        let function = (index + 3..tokens.len())
+        let function = (index + 2..tokens.len())
             .take(16)
             .find(|token| tokens.symbol(*token, Symbol::Function))?;
 
@@ -41,7 +45,7 @@ impl Handler {
         }
 
         let close = tokens.closing_paren(function + 1)?;
-        let params = parameters(tokens, function + 1, close);
+        let params = parameters(tokens, function + 1, close, true);
 
         if params.is_empty() {
             return None;
@@ -312,12 +316,22 @@ fn is_assignment(tokens: &Significant<'_>, index: usize) -> bool {
 }
 
 pub(super) fn is_handler(tokens: &Significant<'_>, index: usize) -> bool {
-    tokens.identifier(index, "OnServerEvent")
+    let event = tokens.identifier(index, "OnServerEvent")
         && tokens.symbol(index + 1, Symbol::Colon)
-        && tokens.identifier(index + 2, "Connect")
+        && tokens.identifier(index + 2, "Connect");
+
+    let invoke =
+        tokens.identifier(index, "OnServerInvoke") && tokens.symbol(index + 1, Symbol::Equal);
+
+    event || invoke
 }
 
-fn parameters(tokens: &Significant<'_>, open: usize, close: usize) -> Vec<String> {
+pub(super) fn parameters(
+    tokens: &Significant<'_>,
+    open: usize,
+    close: usize,
+    skip_first: bool,
+) -> Vec<String> {
     let mut params = Vec::new();
     let mut index = open + 1;
     let mut first = true;
@@ -333,8 +347,8 @@ fn parameters(tokens: &Significant<'_>, open: usize, close: usize) -> Vec<String
             continue;
         };
 
-        // The first parameter is the player, which the server owns.
-        if !first {
+        // A handler's first parameter is the player, which the server owns.
+        if !(first && skip_first) {
             params.push(name.to_owned());
         }
         first = false;
@@ -347,7 +361,7 @@ fn parameters(tokens: &Significant<'_>, open: usize, close: usize) -> Vec<String
     params
 }
 
-fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> {
+pub(super) fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> {
     let mut depth = 1usize;
     let mut pending_do = false;
 
@@ -403,7 +417,7 @@ fn tainted_direct(tokens: &Significant<'_>, from: usize, to: usize, tainted: &[S
     false
 }
 
-fn tainted_in(
+pub(super) fn tainted_in(
     tokens: &Significant<'_>,
     from: usize,
     to: usize,

@@ -32,20 +32,23 @@ impl Rule for Gb101 {
 
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
         let tokens = Significant::new(&ctx.parsed.ast);
-        let mut out = Vec::new();
+        let functions = calls::collect(&tokens);
+        let mut out: Vec<Finding> = Vec::new();
 
-        for index in 0..tokens.len() {
-            if !is_handler(&tokens, index) {
-                continue;
-            }
+        let mut queue: Vec<Handler> = (0..tokens.len())
+            .filter(|index| is_handler(&tokens, *index))
+            .filter_map(|index| Handler::parse(&tokens, index))
+            .collect();
 
-            let Some(handler) = Handler::parse(&tokens, index) else {
-                continue;
-            };
+        let mut seen: std::collections::HashSet<(usize, String)> = std::collections::HashSet::new();
 
-            let tainted = handler.tainted(&tokens);
+        while let Some(body) = queue.pop() {
+            let tainted = body.tainted(&tokens);
 
-            for (span, sink, value) in handler.sinks(&tokens, &tainted) {
+            for (span, sink, value) in body.sinks(&tokens, &tainted) {
+                if out.iter().any(|known| known.span == span) {
+                    continue;
+                }
                 out.push(finding(
                     &META,
                     ctx,
@@ -58,12 +61,27 @@ impl Rule for Gb101 {
                     ),
                 ));
             }
+
+            for call in calls::find(&tokens, &body, &functions, &tainted) {
+                let target = &functions[call.target];
+                let Some(param) = target.params.get(call.param) else {
+                    continue;
+                };
+                if seen.insert((target.start, param.clone())) {
+                    queue.push(Handler::from_parts(
+                        vec![param.clone()],
+                        target.start,
+                        target.end,
+                    ));
+                }
+            }
         }
 
         out
     }
 }
 
+mod calls;
 mod handler;
 
 use handler::{is_handler, Handler};
@@ -100,6 +118,67 @@ mod tests {
                 "Remote.OnServerEvent:Connect(function(player, amount)\n\
                  \tplayer.leaderstats.Coins.Value += amount\n\
                  end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn follows_a_call_into_a_local_function() {
+        assert_eq!(
+            findings(
+                "local function award(player, amount)\n\
+                 \tplayer.leaderstats.Coins.Value += amount\n\
+                 end\n\
+                 Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \taward(player, amount)\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn ignores_a_call_with_a_server_constant() {
+        assert_eq!(
+            findings(
+                "local function award(player, amount)\n\
+                 \tplayer.leaderstats.Coins.Value += amount\n\
+                 end\n\
+                 Remote.OnServerEvent:Connect(function(player)\n\
+                 \taward(player, 10)\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn follows_a_chain_of_two_functions() {
+        assert_eq!(
+            findings(
+                "local function inner(player, amount)\n\
+                 \tplayer.leaderstats.Coins.Value += amount\n\
+                 end\n\
+                 local function outer(player, amount)\n\
+                 \tinner(player, amount)\n\
+                 end\n\
+                 Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \touter(player, amount)\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn fires_on_an_invoke_handler() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerInvoke = function(player, price)\n\
+                 \tplayer.leaderstats.Coins.Value -= price\n\
+                 \treturn true\n\
+                 end"
             ),
             1
         );
