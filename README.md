@@ -60,6 +60,9 @@ measured precision.
 
 ## Install
 
+Prebuilt binaries are attached to every [GitHub release](https://github.com/XopoIII/GuardBlox/releases):
+Linux x86_64, macOS arm64 and Windows x86_64. Checksums are published next to them.
+
 With [Rokit](https://github.com/rojo-rbx/rokit):
 
 ```sh
