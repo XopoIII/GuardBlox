@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     contexts: ContextMask::SERVER,
     summary: "KeepBlox is installed, but this file uses `DataStoreService` directly",
+    default_enabled: true,
 };
 
 /// Reports direct `DataStoreService` use in a project that depends on `KeepBlox`.

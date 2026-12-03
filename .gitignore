@@ -1,6 +1,7 @@
 /target
 /.guardblox
 /tests/corpus
+/tests/samples
 
 # AI assistant instructions and local settings. These are working notes, not part of the
 # project; CONTRIBUTING.md carries everything a human contributor needs.

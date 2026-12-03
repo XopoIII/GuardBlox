@@ -18,6 +18,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     contexts: ContextMask::ALL,
     summary: "getfenv and setfenv hide code from every analysis tool",
+    default_enabled: false,
 };
 
 /// Reports calls to `getfenv` and `setfenv`.

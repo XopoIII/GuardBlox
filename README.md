@@ -39,7 +39,7 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 ## Status
 
 **v0.1.0, in progress.** The pipeline is complete: project model, run context, parsing,
-rules, all three output formats and the baseline. Two rules have shipped, each with
+rules, all three output formats and the baseline. Seven rules have shipped, each with
 fixtures and a stated false-positive boundary. More arrive one at a time, each with a
 measured precision.
 
@@ -50,7 +50,7 @@ measured precision.
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | `GB102`, `GB104`, `GB201`, `GB204`, `GB301`, `GB901` |
+| Rules | `GB101`, `GB102`, `GB104`, `GB201`, `GB204` (opt-in), `GB301`, `GB901` |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
 

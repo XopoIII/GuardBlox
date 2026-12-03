@@ -35,6 +35,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Error,
     contexts: ContextMask::CLIENT.union(ContextMask::SHARED),
     summary: "a credential-shaped literal is in code that ships to every client",
+    default_enabled: true,
 };
 
 /// Reports credential-shaped string literals in client and shared code.

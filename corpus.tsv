@@ -1,0 +1,39 @@
+# Public projects used to measure precision, pinned by commit.
+#
+# tier	a	framework or infrastructure, large and well kept
+# tier	b	touches the trust boundary: remotes, permissions, player data
+# tier	c	game template or small game
+#
+# Format: tier <TAB> repository <TAB> commit <TAB> note
+#
+# Nothing here is vendored into the repository: scripts/fetch-corpus.sh downloads a
+# tarball into tests/corpus/, which is gitignored. Never commit corpus contents.
+#
+# Quenty/NevermoreEngine is deliberately absent: its repository is 763 MB and belongs in
+# a separate run, not in the default fetch.
+
+a	Sleitnick/RbxUtil	5437776752daaeb2f6e43b23c03be2ee5af71a56	utility modules, many small files
+a	dphfox/Fusion	2790f7b6272bdf7cd0bbfee259a2f9d79ea20810	reactive state, shared heavy
+a	Roblox/react-luau	b658f53426892ea4e86ac16a0d368f966703590b	UI framework, client heavy
+a	matter-ecs/matter	f31981ba5dbc481f637c08e9fa3765419d566501	ECS, small and strict
+a	Ukendio/jecs	c1c8e69fbcf8231093f27b05bf48aa5da8692abc	ECS, heavy generics
+
+b	Epix-Incorporated/Adonis	b7b75b7bd69b72c0fb83ec979fd691f3fd4f8f78	admin system: remotes, permissions, DataStore
+b	evaera/Cmdr	ba4f0ffed0c3a0c90932f8e541cd362160bffd81	client commands over a remote
+b	MadStudioRoblox/ProfileStore	45c9847cbcf1fc260369c50eb335aba7c35aecdd	player data, session locking
+b	paradoxum-games/lyra	e8927a9daa7c1be24bbafc600e8ed0bf0befe3e5	player data management
+b	nezuo/lapis	e217a2244f9cb7b99441c399660496480d0aa29c	DataStore abstraction
+b	leifstout/dataService	e0b578363dae2a992bc74a36845c6b085845a1d5	DataStore abstraction
+b	ryanlua/satchel	6d8d24df770a05bc4b45a595433544c3228b0fdd	backpack, client to server
+b	alicesaidhi/conch	708b3af54d6164f1b73a6a5b27f7398383d44f30	developer console, remotes
+b	lisphm/A-Chassis	4b54eaa2f4f8cf9dcf6e76caad197ad32fdb3d0a	vehicle remotes, legacy code
+b	ffrostfall/ByteNet	fbdb156b6dafdd9ba58741ded20610215de3a39e	networking library
+b	1Axen/blink	86b04ef50101fea622f7b701eaf936924040e5cd	IDL networking library
+b	howmanysmall/Janitor	47acf39d7b265fad409e438e976affa9468ff0a2	connection cleanup
+b	daily3014/rbx-cryptography	3defaf7191baf558cd138eadc49069a8384a01e7	crypto, secret-shaped literals
+
+c	frrazer/roblox-game-boilerplate	d389bbd44a6f83b01cc2a58a2b0cabe1b7112cce	Rojo and Wally, has vendor/
+c	MonzterDev/Roblox-Game-Template	74ffc690e8b30e421df59847d753819485cca89a	ProfileService, classic remotes
+c	Stratiz/Eden	4b2c6e55fe98a989c330a3ec54ea299976de99cb	framework and game skeleton
+c	SecondNewtonLaw/VEngine	8833e1c793d60cfd973b0acc91d3c8e9f9b0e6eb	typed framework
+c	DLinacre/slime-factory-tycoon	67dae480587a2960554e822cdb547716736f4a9b	claimed server-authoritative tycoon

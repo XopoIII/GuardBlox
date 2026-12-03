@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -10,6 +11,8 @@ use crate::Error;
 pub struct Config {
     pub project: ProjectConfig,
     pub run: RunConfig,
+    /// Per-rule switches: `[rules] GB204 = "off"`. A rule not listed uses its default.
+    pub rules: BTreeMap<String, String>,
 }
 
 /// How the project model is obtained.
@@ -48,6 +51,14 @@ impl Default for RunConfig {
                 "**/Packages/**".to_owned(),
                 "**/node_modules/**".to_owned(),
                 "**/vendor/**".to_owned(),
+                // Test code is not shipped with the game. Environment tricks and test
+                // vectors live here by design, and flagging them is noise on real
+                // projects.
+                "**/test/**".to_owned(),
+                "**/tests/**".to_owned(),
+                "**/spec/**".to_owned(),
+                "**/*.spec.luau".to_owned(),
+                "**/*.test.luau".to_owned(),
                 // Typedefs for the editor, not code that runs.
                 "**/*.d.luau".to_owned(),
             ],

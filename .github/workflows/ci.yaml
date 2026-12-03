@@ -42,3 +42,6 @@ jobs:
 
       - name: English only
         run: sh scripts/check-english.sh
+
+      - name: Corpus stays out of the repository
+        run: sh scripts/check-corpus-clean.sh

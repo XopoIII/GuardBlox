@@ -124,7 +124,8 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
         }
 
         files += project.files.len();
-        findings.extend(analyze::project(&project));
+        let rules = guardblox_rules::enabled(&config.rules);
+        findings.extend(analyze::project(&project, &rules));
     }
 
     if cli.write_baseline {

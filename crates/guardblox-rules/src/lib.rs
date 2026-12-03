@@ -1,6 +1,7 @@
 //! The rule seam. A rule declares which run contexts it is meaningful in, and returns
 //! findings for one file. Rules never touch the filesystem and never panic on user input.
 
+pub mod gb101;
 pub mod gb102;
 pub mod gb104;
 pub mod gb201;
@@ -50,6 +51,9 @@ pub struct RuleMeta {
     pub contexts: ContextMask,
     /// One sentence, the same in the terminal and in the docs.
     pub summary: &'static str,
+    /// Whether the rule runs unless the configuration says otherwise. A rule that is
+    /// noisy on mature code is off by default and has to be asked for.
+    pub default_enabled: bool,
 }
 
 /// Everything a rule is allowed to see.
@@ -90,6 +94,7 @@ pub(crate) fn finding(
 }
 
 static RULES: &[&dyn Rule] = &[
+    &gb101::Gb101,
     &gb102::Gb102,
     &gb104::Gb104,
     &gb201::Gb201,
@@ -102,4 +107,24 @@ static RULES: &[&dyn Rule] = &[
 #[must_use]
 pub fn registry() -> &'static [&'static dyn Rule] {
     RULES
+}
+
+/// The rules that should run, given per-rule switches such as `[rules] GB204 = "off"`.
+///
+/// `on` forces a rule that is off by default; `off` disables one that is on. Any other
+/// value leaves the rule's own default in place.
+#[must_use]
+pub fn enabled(switches: &std::collections::BTreeMap<String, String>) -> Vec<&'static dyn Rule> {
+    registry()
+        .iter()
+        .copied()
+        .filter(|rule| {
+            let meta = rule.meta();
+            match switches.get(meta.id).map(String::as_str) {
+                Some("off") => false,
+                Some("on") => true,
+                _ => meta.default_enabled,
+            }
+        })
+        .collect()
 }

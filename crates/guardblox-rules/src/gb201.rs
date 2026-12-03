@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Error,
     contexts: ContextMask::ALL,
     summary: "loadstring called with a computed string executes code built at runtime",
+    default_enabled: true,
 };
 
 /// Reports `loadstring` calls whose argument is not a string literal.

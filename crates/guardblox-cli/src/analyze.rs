@@ -10,7 +10,7 @@ use guardblox_syntax::ParsedFile;
 
 /// Analyze every file in the project.
 #[must_use]
-pub fn project(project: &Project) -> Vec<Finding> {
+pub fn project(project: &Project, rules: &[&dyn guardblox_rules::Rule]) -> Vec<Finding> {
     let mut findings = Vec::new();
 
     for file in &project.files {
@@ -31,7 +31,7 @@ pub fn project(project: &Project) -> Vec<Finding> {
                     dependencies: &project.dependencies,
                 };
 
-                for rule in guardblox_rules::registry() {
+                for rule in rules {
                     if !rule.meta().contexts.contains(file.run_context) {
                         continue;
                     }

@@ -28,6 +28,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     contexts: ContextMask::SERVER,
     summary: "a DataStore key built from Player.Name can collide or lose data",
+    default_enabled: true,
 };
 
 /// Reports keyed `DataStore` calls that use an instance name.

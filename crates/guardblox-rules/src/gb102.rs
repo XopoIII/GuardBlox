@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Error,
     contexts: ContextMask::SERVER,
     summary: "RemoteFunction:InvokeClient can hang a server thread forever",
+    default_enabled: true,
 };
 
 /// Reports `InvokeClient` calls in server code.

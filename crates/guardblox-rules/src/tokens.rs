@@ -79,6 +79,66 @@ impl<'a> Significant<'a> {
         }
     }
 
+    /// The identifier at `index`, if the token is one.
+    pub fn identifier_at(&self, index: usize) -> Option<&str> {
+        match self.tokens.get(index).map(|token| token.token_type()) {
+            Some(TokenType::Identifier { identifier }) => Some(identifier.as_str()),
+            _ => None,
+        }
+    }
+
+    /// The 1-based line the token at `index` starts on.
+    pub fn line(&self, index: usize) -> Option<usize> {
+        self.tokens.get(index)?.start_position().map(token_line)
+    }
+
+    /// The index of the token that starts the statement containing `index`, walking back to
+    /// the start of the line.
+    pub fn statement_start(&self, index: usize) -> usize {
+        let mut start = index;
+        while start > 0 && self.line(start - 1) == self.line(index) {
+            start -= 1;
+        }
+        start
+    }
+
+    /// The index of the last token of the statement starting at `start`: the first token
+    /// on a new line when no bracket is open, or the end of the file.
+    pub fn statement_end(&self, start: usize) -> usize {
+        let mut parens = 0usize;
+        let mut braces = 0usize;
+        let mut brackets = 0usize;
+        let mut index = start;
+
+        while index + 1 < self.tokens.len() {
+            if self.symbol(index, Symbol::LeftParen) {
+                parens += 1;
+            } else if self.symbol(index, Symbol::RightParen) {
+                parens = parens.saturating_sub(1);
+            } else if self.symbol(index, Symbol::LeftBrace) {
+                braces += 1;
+            } else if self.symbol(index, Symbol::RightBrace) {
+                braces = braces.saturating_sub(1);
+            } else if self.symbol(index, Symbol::LeftBracket) {
+                brackets += 1;
+            } else if self.symbol(index, Symbol::RightBracket) {
+                brackets = brackets.saturating_sub(1);
+            }
+
+            if parens == 0
+                && braces == 0
+                && brackets == 0
+                && self.line(index + 1) != self.line(index)
+            {
+                return index;
+            }
+
+            index += 1;
+        }
+
+        self.tokens.len().saturating_sub(1)
+    }
+
     /// The byte span covered by tokens `from..=to`.
     pub fn span(&self, from: usize, to: usize) -> Option<Span> {
         let start = self.tokens.get(from)?.start_position()?.bytes();
@@ -139,6 +199,10 @@ impl<'a> Significant<'a> {
 
         None
     }
+}
+
+fn token_line(position: guardblox_syntax::full_moon::tokenizer::Position) -> usize {
+    position.line()
 }
 
 fn offset(token: &TokenReference) -> usize {
