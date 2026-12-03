@@ -205,6 +205,15 @@ impl Report {
         }
     }
 
+    /// Files whose MI rank is worse than `floor`.
+    #[must_use]
+    pub fn below(&self, floor: MiRank) -> Vec<&FileMetrics> {
+        self.files
+            .iter()
+            .filter(|file| file.mi_rank.is_worse_than(floor))
+            .collect()
+    }
+
     /// Functions above `max`, as `(path, function)` pairs.
     #[must_use]
     pub fn above(&self, max: usize) -> Vec<(&std::path::Path, &FunctionMetrics)> {
@@ -303,7 +312,7 @@ mod tests {
     use guardblox_core::{FileKind, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
 
-    use super::Report;
+    use super::{MiRank, Report};
 
     fn report(source: &str) -> Report {
         let file = SourceFile {
@@ -349,6 +358,13 @@ mod tests {
         );
         assert_eq!(report.above(1).len(), 1);
         assert!(report.above(2).is_empty());
+    }
+
+    #[test]
+    fn below_returns_files_under_the_mi_floor() {
+        let report = report("local function busy(value)\n\tif value then end\nend");
+        assert!(report.below(MiRank::C).is_empty());
+        assert_eq!(report.below(MiRank::A).len(), 0);
     }
 
     #[test]

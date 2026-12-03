@@ -23,6 +23,10 @@ pub(crate) struct Args {
     #[arg(long, value_name = "N")]
     pub max_cc: Option<usize>,
 
+    /// Fail when a file's maintainability index is below this rank.
+    #[arg(long, value_enum, value_name = "RANK")]
+    pub min_mi: Option<MiFloor>,
+
     /// Show only the most complex functions per file.
     #[arg(long, value_name = "N")]
     pub top: Option<usize>,
@@ -48,6 +52,36 @@ pub(crate) struct Args {
 pub(crate) enum Format {
     Human,
     Json,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum MiFloor {
+    #[value(name = "A")]
+    A,
+    #[value(name = "B")]
+    B,
+    #[value(name = "C")]
+    C,
+}
+
+impl MiFloor {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::A => "A",
+            Self::B => "B",
+            Self::C => "C",
+        }
+    }
+}
+
+impl From<MiFloor> for guardblox_metrics::MiRank {
+    fn from(floor: MiFloor) -> Self {
+        match floor {
+            MiFloor::A => Self::A,
+            MiFloor::B => Self::B,
+            MiFloor::C => Self::C,
+        }
+    }
 }
 
 /// Measure every Luau file and print the report.
@@ -93,6 +127,8 @@ fn inner(args: &Args) -> Result<ExitCode, Error> {
         }
     }
 
+    let mut failed = false;
+
     if let Some(max) = args.max_cc {
         let over = report.above(max);
         if !over.is_empty() {
@@ -101,11 +137,27 @@ fn inner(args: &Args) -> Result<ExitCode, Error> {
                 over.len(),
                 max
             );
-            return Ok(ExitCode::from(1));
+            failed = true;
         }
     }
 
-    Ok(ExitCode::SUCCESS)
+    if let Some(floor) = args.min_mi {
+        let below = report.below(floor.into());
+        if !below.is_empty() {
+            eprintln!(
+                "guardblox: {} file(s) are below --min-mi {}",
+                below.len(),
+                floor.as_str()
+            );
+            failed = true;
+        }
+    }
+
+    Ok(if failed {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    })
 }
 
 fn measure(project: &Project, report: &mut Report) {

@@ -90,8 +90,8 @@ guardblox mcp
 # maintainability numbers: raw lines and cyclomatic complexity
 guardblox metrics ../fish --top 5
 
-# fail CI when a function is more complex than 20
-guardblox metrics . --max-cc 20
+# fail CI when a function is more complex than 20, or a file is below MI rank B
+guardblox metrics . --max-cc 20 --min-mi B
 ```
 
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
@@ -106,7 +106,8 @@ then falls back to filename suffixes (`.server.luau`, `.client.luau`).
 counts (LOC, SLOC, comments, blanks, approximate logical lines), cyclomatic complexity per
 function with Radon's A–F ranks, a maintainability index (A–C) and the Halstead volume
 behind it. `--format json` is a versioned document, and
-`--max-cc N` exits 1 when a function crosses the threshold. Nothing is enabled by default
+`--max-cc N` and `--min-mi A|B|C` exit 1 when a function crosses the threshold or a file
+falls below the MI floor. Nothing is enabled by default
 except the report itself; the normal `guardblox` command is unchanged.
 
 The metric definitions live in `guardblox-metrics` and are ported from Radon. The report

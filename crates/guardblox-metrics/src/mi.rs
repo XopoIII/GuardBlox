@@ -31,6 +31,12 @@ impl MiRank {
             Self::C => "C",
         }
     }
+
+    /// Whether this rank is worse than `floor`.
+    #[must_use]
+    pub fn is_worse_than(self, floor: Self) -> bool {
+        self > floor
+    }
 }
 
 /// Compute the MI and its rank.
