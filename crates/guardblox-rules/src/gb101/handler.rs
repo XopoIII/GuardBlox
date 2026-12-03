@@ -121,8 +121,14 @@ impl Handler {
                 // `local amount = math.clamp(amount, 1, 100)` bounds the value: the write
                 // below it is no longer the client's number. The same is true of a named
                 // validator, so the name stops being tainted when it is shadowed.
+                //
+                // Only a top-level shadow bounds the whole body. A sanitizer inside an
+                // `if`, a loop or a local function shadows one branch, not the value used
+                // after it.
                 if sanitized(tokens, index, end) {
-                    tainted.retain(|known| known != name);
+                    if top_level(tokens, self.start, index) {
+                        tainted.retain(|known| known != name);
+                    }
                     continue;
                 }
 
@@ -410,6 +416,37 @@ pub(crate) fn parameters(
     }
 
     params
+}
+
+/// Whether `index` sits at the top level of the body that starts at `from`.
+///
+/// A sanitizer inside an `if`, a loop or a local function shadows one branch, not the
+/// value used after it. Walking the openers is enough: the body is small and the scan is
+/// linear per sanitizer.
+fn top_level(tokens: &Significant<'_>, from: usize, index: usize) -> bool {
+    for open in from..index {
+        if !opens_block(tokens, open) {
+            continue;
+        }
+        if block_end(tokens, open).is_some_and(|end| end > index) {
+            return false;
+        }
+    }
+
+    true
+}
+
+fn opens_block(tokens: &Significant<'_>, index: usize) -> bool {
+    if tokens.symbol(index, Symbol::If) && tokens.expression_token(index) {
+        return false;
+    }
+
+    tokens.symbol(index, Symbol::If)
+        || tokens.symbol(index, Symbol::Function)
+        || tokens.symbol(index, Symbol::While)
+        || tokens.symbol(index, Symbol::For)
+        || tokens.symbol(index, Symbol::Do)
+        || tokens.symbol(index, Symbol::Repeat)
 }
 
 pub(crate) fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> {

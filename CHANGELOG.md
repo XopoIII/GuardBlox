@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.0 - 2026-12-04
+
+### Fixed
+
+- A sanitizer shadow inside an `if`, a loop or a local function no longer clears the outer
+  tainted value for the rest of the handler. A top-level `math.clamp` or named validator
+  still bounds the whole body. This is a recall fix shared by `GB101`, `GB103`, `GB105`,
+  `GB109`, `GB902` and `GB905`.
+
 ## v1.4.0 - 2026-12-04
 
 ### Added

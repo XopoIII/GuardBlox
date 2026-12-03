@@ -382,6 +382,21 @@ mod tests {
     }
 
     #[test]
+    fn a_branch_local_clamp_does_not_clear_the_outer_value() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tif amount > 0 then\n\
+                 \t\tlocal amount = math.clamp(amount, 1, 100)\n\
+                 \tend\n\
+                 \tplayer.leaderstats.Coins.Value += amount\n\
+                 \tend)"
+            ),
+            1
+        );
+    }
+
+    #[test]
     fn ignores_a_validated_payload() {
         assert_eq!(
             findings(
