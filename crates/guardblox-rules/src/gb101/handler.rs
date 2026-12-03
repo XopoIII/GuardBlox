@@ -10,7 +10,9 @@ use crate::tokens::Significant;
 const STATE: &[&str] = &["Value", "Health", "MaxHealth", "WalkSpeed", "JumpPower"];
 
 /// Methods whose argument is trusted state. Calls that only send data to a client are
-/// deliberately absent: echoing a value back is not authority.
+/// deliberately absent: echoing a value back is not authority. `SetAttribute` is absent
+/// too: on the sample corpus it fired only on per-player settings such as keybinds, where
+/// the client is the authority by design.
 const PRIVILEGED: &[&str] = &[
     "SetAsync",
     "UpdateAsync",
