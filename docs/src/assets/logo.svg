@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="GuardBlox">
+  <defs>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8fc0"/>
+      <stop offset="1" stop-color="#1f3f66"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 8 112 24v35c0 29-20 51-48 61-28-10-48-32-48-61V24Z" fill="url(#shield)"/>
+  <path d="M64 18 102 31v28c0 23-15 41-38 50-23-9-38-27-38-50V31Z" fill="none" stroke="#dbe9f5" stroke-width="4"/>
+  <path d="M44 64 58 78 86 46" fill="none" stroke="#dbe9f5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

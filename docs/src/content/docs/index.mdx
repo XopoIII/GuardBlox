@@ -1,0 +1,65 @@
+---
+title: GuardBlox
+description: A precise static security analyzer for Luau and Roblox projects.
+template: splash
+hero:
+  tagline: Follow client data to the server state it should never reach. Quiet on code that checks, exact about the code that does not.
+  image:
+    file: ../../assets/logo.svg
+    alt: GuardBlox
+  actions:
+    - text: Get started
+      link: /GuardBlox/getting-started/installation/
+      icon: right-arrow
+    - text: Rules
+      link: /GuardBlox/rules/
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/XopoIII/GuardBlox
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## The trust boundary
+
+The client can send anything. The server owns the state. GuardBlox reads a Rojo project,
+learns which file runs on the server, which on the client, and which on both, and follows a
+remote argument until it reaches a write, a DataStore, a Kick or another module.
+
+```lua title="Shop.server.luau"
+Remote.OnServerEvent:Connect(function(player, amount)
+	player.leaderstats.Coins.Value += amount
+end)
+```
+
+```text
+warning[GB101] Shop.server.luau:2:2
+  the client value 'amount' reaches the write at .Value
+  help: A client can send any value here. Decide the amount, the price or the
+        result on the server, and use the value only as a request.
+```
+
+## What it does not do
+
+GuardBlox does not format, lint style, type check or replace your tools. `stylua`
+formats, `selene` lints style, `luau-lsp` checks types, and GuardBlox owns the trust
+boundary. It reports a value that crossed it, not the word "vulnerable".
+
+<CardGrid>
+	<LinkCard title="Twenty-nine rules" href="/GuardBlox/rules/" description="Each page states its default and its false-positive boundary." />
+	<LinkCard title="Cross-module taint" href="/GuardBlox/rules/gb103/" description="A handler, a require, and the module that writes the state." />
+	<LinkCard title="BlinkBlox IDL" href="/GuardBlox/rules/gb910/" description="Rate limits, validations and the contract between the IDL and the code." />
+	<LinkCard title="Maintainability metrics" href="/GuardBlox/guides/metrics/" description="Radon-style raw lines, complexity and MI, as a separate report." />
+</CardGrid>
+
+## Compose with the toolchain
+
+- `guardblox .` for the security scan.
+- `guardblox --format sarif` for GitHub code scanning.
+- `guardblox metrics . --top 5` for the files that are hardest to review.
+- `guardblox mcp` to let a coding agent scan through the Model Context Protocol.
+
+Precision is the product. A rule ships only when every finding on real code is worth
+reading; a rule that needs exceptions is narrowed or removed.

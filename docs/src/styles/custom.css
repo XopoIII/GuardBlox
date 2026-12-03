@@ -1,0 +1,17 @@
+/* GuardBlox blue, the colour of the shield. */
+:root {
+	--sl-color-accent-low: #17324f;
+	--sl-color-accent: #4f8fc0;
+	--sl-color-accent-high: #dbe9f5;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #dbe9f5;
+	--sl-color-accent: #2f6fa8;
+	--sl-color-accent-high: #17324f;
+}
+
+/* CHANGELOG.md carries its own title; the page already has one. */
+.gb-changelog > h1:first-child {
+	display: none;
+}

@@ -22,3 +22,8 @@ CLAUDE.local.md
 .roo/
 .junie/
 .github/copilot-instructions.md
+
+# Documentation site build output.
+/docs/node_modules
+/docs/dist
+/docs/.astro

@@ -1,0 +1,48 @@
+---
+title: Output
+description: Human, JSON, SARIF and the baseline.
+---
+
+## Human
+
+```sh
+guardblox .
+```
+
+The default. One block per finding: rule, path, line, column, message and a one-sentence
+fix. The last line is the file count and the tally.
+
+## JSON
+
+```sh
+guardblox --format json
+```
+
+A versioned document with `files`, `findings` and the run context. The schema version moves
+whenever a field is removed or changes meaning; additive fields do not bump it.
+
+## SARIF
+
+```sh
+guardblox --format sarif > guardblox.sarif
+```
+
+SARIF 2.1.0 for GitHub code scanning and any other SARIF consumer. The rule metadata and
+the suggested fix travel with the result.
+
+## Baseline
+
+```sh
+guardblox --write-baseline
+guardblox --baseline guardblox-baseline.json
+```
+
+A baseline is a frozen set of findings. Running with it hides those findings and reports
+`baselined` in the summary. New findings still fail the run. Use it to adopt GuardBlox on a
+project that already has a backlog, then remove entries as they are fixed.
+
+## Severity and exit
+
+`--deny` selects the level that fails the run: `info`, `warning` (default) or `error`.
+Exit codes are `0` clean or baselined only, `1` findings at or above the deny level, `2`
+internal or usage error.

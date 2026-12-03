@@ -10,7 +10,8 @@ if [ "$#" -gt 0 ]; then
     files="$*"
 else
     files=$(find . \( -name '*.rs' -o -name '*.md' -o -name '*.toml' -o -name '*.yml' -o -name '*.yaml' \) \
-        -not -path './target/*' -not -path './.git/*' -not -path './tests/corpus/*')
+        -not -path './target/*' -not -path './.git/*' -not -path './tests/corpus/*' \
+        -not -path './docs/node_modules/*' -not -path './docs/dist/*' -not -path './docs/.astro/*')
 fi
 
 status=0

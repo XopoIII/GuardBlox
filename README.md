@@ -10,12 +10,15 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/XopoIII/GuardBlox/ci.yaml?branch=main&style=flat-square&label=CI)](https://github.com/XopoIII/GuardBlox/actions)
 [![License](https://img.shields.io/github/license/XopoIII/GuardBlox?style=flat-square&color=informational)](LICENSE-MIT)
 [![Release](https://img.shields.io/github/v/release/XopoIII/GuardBlox?style=flat-square)](https://github.com/XopoIII/GuardBlox/releases/latest)
+[![Docs](https://img.shields.io/badge/docs-xopoiii.github.io-4f8fc0?style=flat-square)](https://xopoiii.github.io/GuardBlox/)
 
 </div>
 
 GuardBlox reads a Rojo project, works out which script runs on the server, which on the
 client, and which is shared - then reports where a value the client controls reaches an
 operation the server trusts.
+
+Read the documentation at <https://xopoiii.github.io/GuardBlox/>.
 
 It replaces none of your tools. `stylua` formats, `selene` lints style, `luau-lsp` checks
 types. GuardBlox owns the trust boundary.
