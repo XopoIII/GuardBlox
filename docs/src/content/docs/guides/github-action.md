@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.8.0
+      - uses: XopoIII/GuardBlox@v1.8.1
         with:
           path: .
           args: --format sarif
@@ -35,11 +35,13 @@ flags, such as `--baseline guardblox-baseline.json` or `--deny error`.
 | `args` | empty | Flags passed before the path. |
 | `version` | `latest` | Release tag to download. Pin it for reproducibility. |
 
+Tags: `luau`, `roblox`, `security`, `static-analysis`, `code-quality`.
+
 The action installs `guardblox` only. If the project has custom rules, install the runtime
 in the job as well; otherwise the built-in scan runs and the custom rules are skipped with
 a note.
 
 ```yaml
       - run: rokit install
-      - uses: XopoIII/GuardBlox@v1.8.0
+      - uses: XopoIII/GuardBlox@v1.8.1
 ```

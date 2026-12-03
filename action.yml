@@ -1,5 +1,5 @@
 name: GuardBlox Luau Security Scanner
-description: Scan a Luau and Roblox project for client-to-server security findings.
+description: Static security scanner for Luau and Roblox projects: finds client-to-server trust-boundary findings. Keywords: luau, roblox, security, static-analysis, code-quality.
 author: XopoIII
 branding:
   icon: shield
@@ -10,7 +10,7 @@ inputs:
     required: false
     default: .
   args:
-    description: Extra arguments passed before the path, such as --format sarif.
+    description: Extra arguments passed before the path, such as --format sarif, --baseline guardblox-baseline.json, --deny error, or --write-baseline.
     required: false
     default: ""
   version:
