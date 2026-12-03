@@ -58,6 +58,7 @@ const sidebar = [
 				label: 'Ecosystem',
 				items: [
 					'rules/gb901',
+					'rules/gb902',
 					'rules/gb903',
 					'rules/gb904',
 					'rules/gb910',

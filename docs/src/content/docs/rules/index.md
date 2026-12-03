@@ -36,6 +36,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB503](/GuardBlox/rules/gb503/) | fragile-client-detection | warning | off |
 | [GB504](/GuardBlox/rules/gb504/) | client-script-hiding | warning | off |
 | [GB901](/GuardBlox/rules/gb901/) | datastore-bypasses-keepblox | warning | on |
+| [GB902](/GuardBlox/rules/gb902/) | blinkblox-client-field-becomes-authoritative | error | off |
 | [GB903](/GuardBlox/rules/gb903/) | process-receipt-bypasses-keepblox | warning | on |
 | [GB904](/GuardBlox/rules/gb904/) | telemetry-payload-contains-secret | error | off |
 | [GB905](/GuardBlox/rules/gb905/) | client-value-written-to-keepblox-profile | warning | off |

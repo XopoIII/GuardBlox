@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.0 - 2026-12-03
+
+### Added
+
+- `GB902` `blinkblox-client-field-becomes-authoritative` (opt-in): a field from a
+  `From: Client` event in a `.blink` schema reaches `.Value`, a privileged call, Humanoid
+  state, a transform or a saved `KeepBlox` profile. The rule names the schema field and the
+  event, and replaces the generic `GB101`, `GB103`, `GB105`, `GB109` or `GB905` finding at the
+  same span.
+
+### Changed
+
+- The `.blink` reader now understands named structs, inline structs, type packs, scopes and
+  events declared inside a scope, in addition to the original option and event fields. It
+  still ignores imports, generic merges and client `function` declarations.
+
 ## v0.2.1 - 2026-12-03
 
 ### Changed

@@ -18,8 +18,9 @@ pub fn project(
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut modules = Vec::new();
-    let collect_modules =
-        guardblox_rules::gb103::enabled(switches) || guardblox_rules::gb905::enabled(switches);
+    let collect_modules = guardblox_rules::gb103::enabled(switches)
+        || guardblox_rules::gb905::enabled(switches)
+        || guardblox_rules::gb902::enabled(switches);
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -56,6 +57,13 @@ pub fn project(
     }
     if guardblox_rules::gb905::enabled(switches) {
         findings.extend(guardblox_rules::gb905::check(project, &modules, switches));
+    }
+    if guardblox_rules::gb902::enabled(switches) {
+        let specific = guardblox_rules::gb902::check(project, &modules, switches);
+        if !specific.is_empty() {
+            findings.retain(|finding| !guardblox_rules::gb902::supersedes(finding, &specific));
+            findings.extend(specific);
+        }
     }
 
     findings.sort_by(|left, right| {
