@@ -66,7 +66,7 @@ impl Rule for Gb901 {
     }
 }
 
-fn depends_on_keepblox(ctx: &FileCtx<'_>) -> bool {
+pub(crate) fn depends_on_keepblox(ctx: &FileCtx<'_>) -> bool {
     ctx.dependencies
         .iter()
         .any(|dependency| dependency.name.to_ascii_lowercase().contains("keepblox"))

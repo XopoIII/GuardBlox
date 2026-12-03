@@ -25,5 +25,9 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB910](GB910.md) | client-event-without-rate | error | on |
 | [GB911](GB911.md) | idl-validation-disabled | error | on |
 | [GB921](GB921.md) | idl-and-code-disagree | warning | on |
+| [GB307](GB307.md) | data-model-destroyed | warning | on |
+| [GB308](GB308.md) | string-growth-in-unbounded-loop | warning | off |
+| [GB309](GB309.md) | process-receipt-not-idempotent | warning | off |
+| [GB903](GB903.md) | process-receipt-bypasses-keepblox | warning | on |
 
 `GUARDBLOX_ALL_RULES=1 guardblox .` runs every rule, including the opt-in ones.
