@@ -7,9 +7,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use guardblox_core::{FileKind, Finding, Project, Span};
+use guardblox_rules::blinknet;
+use guardblox_rules::tokens::Significant;
 use guardblox_syntax::ParsedFile;
 use guardblox_syntax::blink;
-use guardblox_syntax::full_moon::tokenizer::Symbol;
 
 /// A client event declared in an IDL.
 struct Declared {
@@ -124,71 +125,23 @@ pub fn check(project: &Project, switches: &BTreeMap<String, String>) -> Vec<Find
     out
 }
 
-/// `Net.Event.On(` handlers, where `Net` is the networking root.
+/// `.<Event>.On(` handlers, whatever the generated module is called.
 fn handlers(parsed: &ParsedFile, path: &std::path::Path) -> Vec<Handled> {
-    let tokens: Vec<_> = parsed
-        .tokens()
-        .iter()
-        .filter(|token| !token.token_type().is_trivia())
-        .collect();
-
+    let tokens = Significant::new(parsed);
     let mut out = Vec::new();
-    for index in 0..tokens.len() {
-        let Some(root) = identifier(tokens[index]) else {
-            continue;
-        };
-        if root != "Net" && !root.ends_with("Net") {
-            continue;
-        }
-        if !symbol(&tokens, index + 1, Symbol::Dot) {
-            continue;
-        }
-        let Some(name) = identifier(tokens[index + 2]) else {
-            continue;
-        };
-        if !symbol(&tokens, index + 3, Symbol::Dot) || !identifier_is(&tokens, index + 4, "On") {
-            continue;
-        }
-        if !symbol(&tokens, index + 5, Symbol::LeftParen) {
-            continue;
-        }
 
+    for index in 0..tokens.len() {
+        let Some(name) = blinknet::event_name(&tokens, index) else {
+            continue;
+        };
         out.push(Handled {
             name: name.to_owned(),
             path: path.to_path_buf(),
-            line: tokens[index].start_position().line(),
+            line: tokens.line(index).unwrap_or(1),
         });
     }
 
     out
-}
-
-fn identifier(token: &guardblox_syntax::full_moon::tokenizer::Token) -> Option<&str> {
-    match token.token_type() {
-        guardblox_syntax::full_moon::tokenizer::TokenType::Identifier { identifier } => {
-            Some(identifier.as_str())
-        }
-        _ => None,
-    }
-}
-
-fn identifier_is(
-    tokens: &[&guardblox_syntax::full_moon::tokenizer::Token],
-    index: usize,
-    name: &str,
-) -> bool {
-    tokens.get(index).and_then(|token| identifier(token)) == Some(name)
-}
-
-fn symbol(
-    tokens: &[&guardblox_syntax::full_moon::tokenizer::Token],
-    index: usize,
-    expected: Symbol,
-) -> bool {
-    matches!(
-        tokens.get(index).map(|token| token.token_type()),
-        Some(guardblox_syntax::full_moon::tokenizer::TokenType::Symbol { symbol }) if *symbol == expected
-    )
 }
 
 fn finding(path: &std::path::Path, line: usize, message: String, help: &str) -> Finding {
@@ -201,5 +154,29 @@ fn finding(path: &std::path::Path, line: usize, message: String, help: &str) -> 
         span: Span::new(0, 0),
         message,
         help: Some(help.to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use guardblox_syntax::ParsedFile;
+
+    use super::handlers;
+
+    #[test]
+    fn reads_a_wire_root_wrapped_in_profile_wrap() {
+        let parsed = ParsedFile::parse(
+            "Wire.Intent.On(Profile.wrap(\"net.Intent\", function(player, intent)\n\
+             \tprint(intent)\n\
+             end))",
+        )
+        .expect("fixture must parse");
+
+        let found = handlers(&parsed, Path::new("Runtime.luau"));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Intent");
+        assert_eq!(found[0].line, 1);
     }
 }

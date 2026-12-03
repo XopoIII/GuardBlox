@@ -21,8 +21,9 @@ use guardblox_core::{Finding, Project, RunContext, Severity, SourceFile, Span};
 use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 
+use crate::blinknet;
 use crate::gb101::calls::{self, LocalFn};
-use crate::gb101::handler::{Handler, block_end, parameters};
+use crate::gb101::handler::Handler;
 use crate::gb101::scan::{call_at, guarded_mask, sanitized, tainted_in};
 use crate::tokens::Significant;
 use crate::{ContextMask, RuleMeta};
@@ -148,21 +149,13 @@ fn handlers(tokens: &Significant<'_>, schema: &Schema) -> Vec<Work> {
     let mut out = Vec::new();
 
     for index in 0..tokens.len() {
-        if index < 2
-            || !tokens.identifier(index, "On")
-            || !tokens.symbol(index + 1, Symbol::LeftParen)
-            || !tokens.symbol(index - 1, Symbol::Dot)
-            || !network_root(tokens, index)
-        {
-            continue;
-        }
-        let Some(name) = tokens.identifier_at(index - 2) else {
+        let Some(name) = blinknet::event_name(tokens, index) else {
             continue;
         };
         let Some(event) = schema.get(name) else {
             continue;
         };
-        let Some(body) = blink_handler(tokens, index) else {
+        let Some(body) = blinknet::handler(tokens, index) else {
             continue;
         };
         let labels = initial_labels(&body, event, name);
@@ -172,39 +165,6 @@ fn handlers(tokens: &Significant<'_>, schema: &Schema) -> Vec<Work> {
     }
 
     out
-}
-
-/// The root of a generated `BlinkBlox` module, such as `Net`, `Network` or `Server`.
-fn network_root(tokens: &Significant<'_>, on: usize) -> bool {
-    let mut index = on - 2;
-    while index >= 2
-        && tokens.symbol(index - 1, Symbol::Dot)
-        && tokens.identifier_at(index - 2).is_some()
-    {
-        index -= 2;
-    }
-    let Some(root) = tokens.identifier_at(index) else {
-        return false;
-    };
-    matches!(root, "Net" | "Network" | "Server" | "Client" | "Remotes") || root.ends_with("Net")
-}
-
-/// A `BlinkBlox` listener always receives the player first, whatever the parameter is called.
-fn blink_handler(tokens: &Significant<'_>, on: usize) -> Option<Handler> {
-    let function = (on + 2..tokens.len())
-        .take(16)
-        .find(|index| tokens.symbol(*index, Symbol::Function))?;
-    if !tokens.symbol(function + 1, Symbol::LeftParen) {
-        return None;
-    }
-
-    let close = tokens.closing_paren(function + 1)?;
-    let all = parameters(tokens, function + 1, close, false);
-    let (_, params) = all.split_first()?;
-
-    let start = close + 1;
-    let end = block_end(tokens, start)?;
-    Some(Handler::from_parts(params.to_vec(), start, end))
 }
 
 fn initial_labels(body: &Handler, event: &EventSchema, name: &str) -> BTreeMap<String, Label> {

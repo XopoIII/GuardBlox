@@ -1,6 +1,7 @@
 //! The rule seam. A rule declares which run contexts it is meaningful in, and returns
 //! findings for one file. Rules never touch the filesystem and never panic on user input.
 
+pub mod blinknet;
 pub mod gb101;
 pub mod gb102;
 pub mod gb103;
@@ -8,6 +9,7 @@ pub mod gb104;
 pub mod gb105;
 pub mod gb106;
 pub mod gb107;
+pub mod gb108;
 pub mod gb109;
 pub mod gb201;
 pub mod gb202;
@@ -134,6 +136,7 @@ static RULES: &[&dyn Rule] = &[
     &gb105::Gb105,
     &gb106::Gb106,
     &gb107::Gb107,
+    &gb108::Gb108,
     &gb109::Gb109,
     &gb201::Gb201,
     &gb202::Gb202,

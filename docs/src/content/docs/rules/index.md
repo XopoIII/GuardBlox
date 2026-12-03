@@ -14,6 +14,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB105](/GuardBlox/rules/gb105/) | remote-arg-sets-humanoid-state | error | on |
 | [GB106](/GuardBlox/rules/gb106/) | authorization-by-player-name | warning | off |
 | [GB107](/GuardBlox/rules/gb107/) | remote-arg-indexes-a-write | warning | off |
+| [GB108](/GuardBlox/rules/gb108/) | instance-new-computed-class | warning | off |
 | [GB109](/GuardBlox/rules/gb109/) | client-value-sets-transform | error | on |
 | [GB201](/GuardBlox/rules/gb201/) | loadstring-computed-string | error | on |
 | [GB202](/GuardBlox/rules/gb202/) | require-computed-id | warning | on |

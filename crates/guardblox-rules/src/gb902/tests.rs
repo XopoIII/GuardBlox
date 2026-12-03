@@ -100,6 +100,21 @@ fn reads_an_inline_event_in_the_schema() {
 }
 
 #[test]
+fn fires_through_a_wire_root_and_profile_wrap() {
+    let findings = check_project(
+        HIT,
+        "Wire.Hit.On(Profile.wrap(\"net.Hit\", function(player, target, damage)\n\
+         \tplayer.leaderstats.Coins.Value += damage\n\
+         end))",
+    );
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0].message,
+        "the client field 'Damage' from event 'Hit' reaches the write at .Value"
+    );
+}
+
+#[test]
 fn fires_on_humanoid_state() {
     let findings = check_project(
         HIT,

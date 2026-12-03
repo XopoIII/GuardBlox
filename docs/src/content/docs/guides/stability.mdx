@@ -1,0 +1,61 @@
+---
+title: Stability and versioning
+description: What 1.0 promises, what may change, and how a rule or a flag is deprecated.
+---
+
+GuardBlox 1.0 is a stability commitment. The analyzer is still allowed to improve, but the
+interfaces a project builds against do not move by accident.
+
+## What is frozen in 1.x
+
+- **Rule IDs.** An ID means one thing forever. A removed rule keeps its number unused; an ID
+  is never reused for a different rule.
+- **Configuration keys.** The `[rules]` table and each rule name keep their meaning.
+- **Exit codes.** `0` clean or baselined only, `1` findings at or above the deny level, `2`
+  internal error, `3` usage error.
+- **JSON output.** Schema `1` keeps the field names and their meaning.
+- **SARIF output.** SARIF 2.1.0, with the rule id and physical location a consumer already
+  expects.
+- **Baseline format.** A baseline written by a 1.x release is readable by a later 1.x
+  release.
+- **MCP tool names.** `guardblox_scan` and `guardblox_metrics` keep their names and input
+  shape.
+
+## What may change in a minor release
+
+- A new rule, including a new opt-in rule.
+- A new CLI flag or a new JSON field, as long as existing fields keep their meaning.
+- A precision improvement that removes a false positive.
+- More Luau or BlinkBlox syntax understood by the parser.
+- Documentation, messages and help text.
+
+A default-on rule is expected to stay precise. If its semantics have to change in a way that
+can break a clean build, that is a major change, not a patch.
+
+Opt-in rules are explicitly **experimental**: they may gain or lose a sink, a message or a
+default in a minor release. They are off by default for exactly that reason.
+
+## Deprecation
+
+A CLI flag, a config key or an output field is deprecated before it is removed:
+
+1. The documentation and `CHANGELOG.md` name the replacement.
+2. The old form keeps working for at least one minor release and warns where a warning is
+   possible.
+3. It is removed in the next major release.
+
+A rule is not removed because it is quiet. It is removed only when its precision falls below
+the release gate, and the ID stays reserved.
+
+## The release gate
+
+Every release runs the full pinned corpus with `GUARDBLOX_ALL_RULES=1`. A default-on rule
+must be justified on every finding. An opt-in rule is measured and recorded in
+`08-metrics.md`; it does not become default-on until the measurement supports it.
+
+The exact numbers for 1.0 are in the repository's `08-metrics.md` and in the changelog.
+
+## What is not in 1.0
+
+Custom rules in Luau are a post-1.0 feature. They are additive and do not change the rule
+catalog, the output schema or the exit codes above.

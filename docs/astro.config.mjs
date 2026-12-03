@@ -31,6 +31,7 @@ const sidebar = [
 					'rules/gb105',
 					'rules/gb106',
 					'rules/gb107',
+					'rules/gb108',
 				],
 			},
 			{
@@ -70,7 +71,7 @@ const sidebar = [
 	},
 	{
 		label: 'Guides',
-		items: ['guides/metrics', 'guides/mcp', 'guides/github-action', 'changelog'],
+		items: ['guides/metrics', 'guides/mcp', 'guides/github-action', 'guides/stability', 'changelog'],
 	},
 ];
 

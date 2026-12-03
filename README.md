@@ -42,8 +42,8 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 
 ## Status
 
-**v0.3.0.** The pipeline is complete: project model, run context, parsing,
-rules, all three output formats and the baseline. Thirty-six analysis rules plus `GB000` have shipped,
+**v1.0.0.** The pipeline is complete: project model, run context, parsing,
+rules, all three output formats and the baseline. Thirty-seven analysis rules plus `GB000` have shipped,
 each with tests and a stated false-positive boundary. More arrive one at a time, each with a
 measured precision.
 
@@ -54,7 +54,7 @@ measured precision.
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905` |
+| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905` |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
 | BlinkBlox IDL rules | done |
@@ -131,7 +131,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: XopoIII/GuardBlox@v0.3.0
+      - uses: XopoIII/GuardBlox@v1.0.0
         with:
           path: .
           args: --format sarif
@@ -236,7 +236,7 @@ is missing, GuardBlox generates it with `rojo sourcemap`, then caches it under
 **What output formats are supported?** Human, JSON, and SARIF 2.1.0, plus a baseline file
 for adopting it on a legacy codebase.
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v0.3.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.0.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 
