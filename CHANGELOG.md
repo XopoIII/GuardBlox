@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.1 - 2026-12-03
+
+### Changed
+
+- Renamed the composite GitHub Action to "GuardBlox Luau Security Scanner" so it can be
+  published to the GitHub Marketplace.
+- Improved README and documentation landing page for SEO and generative-engine
+  optimization: clearer definitions, FAQ blocks, metadata and structured data.
+
 ## v0.2.0 - 2026-12-03
 
 ### Added
