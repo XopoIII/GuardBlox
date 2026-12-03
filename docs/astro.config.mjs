@@ -62,6 +62,8 @@ const sidebar = [
 					'rules/gb902',
 					'rules/gb903',
 					'rules/gb904',
+					'rules/gb905',
+					'rules/gb906',
 					'rules/gb910',
 					'rules/gb911',
 					'rules/gb921',

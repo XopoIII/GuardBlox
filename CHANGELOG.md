@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.0 - 2026-12-04
+
+### Added
+
+- `GB906` `client-value-written-to-saved-profile` (opt-in): a client value written into a
+  ProfileStore/ProfileService `profile.Data`, a Lapis `document:write`, or a DataStore2
+  `store:Set`. The rule is gated on the framework dependency and covers the same write
+  through a required module.
+
 ## v1.3.0 - 2026-12-03
 
 ### Added

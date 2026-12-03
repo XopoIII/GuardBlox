@@ -20,6 +20,7 @@ pub fn project(
     let mut modules = Vec::new();
     let collect_modules = guardblox_rules::gb103::enabled(switches)
         || guardblox_rules::gb905::enabled(switches)
+        || guardblox_rules::gb906::enabled(switches)
         || guardblox_rules::gb902::enabled(switches);
 
     for file in &project.files {
@@ -57,6 +58,9 @@ pub fn project(
     }
     if guardblox_rules::gb905::enabled(switches) {
         findings.extend(guardblox_rules::gb905::check(project, &modules, switches));
+    }
+    if guardblox_rules::gb906::enabled(switches) {
+        findings.extend(guardblox_rules::gb906::check(project, &modules, switches));
     }
     if guardblox_rules::gb902::enabled(switches) {
         let specific = guardblox_rules::gb902::check(project, &modules, switches);

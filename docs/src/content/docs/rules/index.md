@@ -41,6 +41,7 @@ Every rule, its default, and the page that states its false-positive boundary.
 | [GB903](/GuardBlox/rules/gb903/) | process-receipt-bypasses-keepblox | warning | on |
 | [GB904](/GuardBlox/rules/gb904/) | telemetry-payload-contains-secret | error | off |
 | [GB905](/GuardBlox/rules/gb905/) | client-value-written-to-keepblox-profile | warning | off |
+| [GB906](/GuardBlox/rules/gb906/) | client-value-written-to-saved-profile | warning | off |
 | [GB910](/GuardBlox/rules/gb910/) | client-event-without-rate | error | on |
 | [GB911](/GuardBlox/rules/gb911/) | idl-validation-disabled | error | on |
 | [GB921](/GuardBlox/rules/gb921/) | idl-and-code-disagree | warning | on |
