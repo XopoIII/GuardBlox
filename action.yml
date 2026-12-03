@@ -1,4 +1,4 @@
-name: GuardBlox
+name: GuardBlox Luau Security Scanner
 description: Scan a Luau and Roblox project for client-to-server security findings.
 author: XopoIII
 branding:

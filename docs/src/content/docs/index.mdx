@@ -1,6 +1,6 @@
 ---
 title: GuardBlox
-description: A precise static security analyzer for Luau and Roblox projects.
+description: GuardBlox is a precise static security analyzer for Luau and Roblox projects. It follows client-controlled values to the server state they should never reach.
 template: splash
 hero:
   tagline: Follow client data to the server state it should never reach. Quiet on code that checks, exact about the code that does not.
@@ -50,6 +50,24 @@ boundary. It reports a value that crossed it, not the word "vulnerable".
 	<LinkCard title="BlinkBlox IDL" href="/GuardBlox/rules/gb910/" description="Rate limits, validations and the contract between the IDL and the code." />
 	<LinkCard title="Maintainability metrics" href="/GuardBlox/guides/metrics/" description="Radon-style raw lines, complexity and MI, as a separate report." />
 </CardGrid>
+
+## Frequently asked questions
+
+**What is GuardBlox?** GuardBlox is a static security analyzer for Luau and Roblox
+projects. It reads a Rojo project, resolves which script runs on the server, the client,
+or both, and reports where a value controlled by the client reaches an operation the
+server trusts.
+
+**What does it not do?** It does not format, lint style, or type check. `stylua` formats,
+`selene` lints style, `luau-lsp` checks types. GuardBlox owns the trust boundary.
+
+**How is it different from a linter?** A linter checks local code quality. GuardBlox
+follows a remote argument across modules until it reaches a write, a DataStore, a Kick,
+or another module.
+
+**How do I run it in CI?** Use the composite action `XopoIII/GuardBlox@v0.2.0`, or run
+the binary with `--format sarif`. The step fails when a finding is at or above the deny
+level.
 
 ## Compose with the toolchain
 

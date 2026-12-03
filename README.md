@@ -112,6 +112,39 @@ guardblox metrics . --max-cc 20 --min-mi B
 Every rule has a page under [`docs/rules`](docs/rules/README.md) with its default and its
 false-positive boundary.
 
+## GitHub Action
+
+GuardBlox ships as a composite GitHub Action. It downloads the release binary for the
+runner and runs the scan, failing the step when a finding is at or above the deny level.
+
+```yaml
+name: GuardBlox
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: XopoIII/GuardBlox@v0.2.1
+        with:
+          path: .
+          args: --format sarif
+```
+
+Inputs: `path` (project directory, default `.`), `args` (flags passed before the path,
+such as `--baseline guardblox-baseline.json` or `--deny error`), and `version`
+(release tag to download, default `latest`; pin it for reproducibility). Supported
+runners: Linux x86_64, macOS arm64 and x86_64, Windows x86_64.
+
+See the [GitHub Action guide](https://xopoiii.github.io/GuardBlox/guides/github-action/)
+for SARIF upload and baseline usage.
+
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
 `.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
 then falls back to filename suffixes (`.server.luau`, `.client.luau`).
@@ -181,6 +214,33 @@ crates/
   guardblox-report/   human, JSON, SARIF, baseline
   guardblox-metrics/  raw lines and cyclomatic complexity (Radon-style)
 ```
+
+## Frequently asked questions
+
+**What is GuardBlox?** GuardBlox is a static security analyzer for Luau and Roblox
+projects. It reads a Rojo project, resolves which script runs on the server, the client,
+or both, and reports where a value controlled by the client reaches an operation the
+server trusts.
+
+**What does it not do?** It does not format, lint style, or type check. `stylua` formats,
+`selene` lints style, `luau-lsp` checks types. GuardBlox owns the trust boundary.
+
+**How is it different from a linter?** A linter checks local code quality. GuardBlox
+follows a remote argument across modules until it reaches a write, a DataStore, a Kick,
+or another module, and reports the crossing of the client-to-server trust boundary.
+
+**Does it support Roblox Studio projects?** Yes, via a Rojo sourcemap. If `sourcemap.json`
+is missing, GuardBlox generates it with `rojo sourcemap`, then caches it under
+`.guardblox/`.
+
+**What output formats are supported?** Human, JSON, and SARIF 2.1.0, plus a baseline file
+for adopting it on a legacy codebase.
+
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v0.2.1`, or run
+the binary with `--format sarif`. The step fails when a finding is at or above the deny
+level.
+
+**Is it free and open source?** Yes, licensed under MIT or Apache-2.0.
 
 ## License
 
