@@ -3,8 +3,13 @@
 
 pub mod blink;
 
-use full_moon::tokenizer::{Lexer, LexerResult, Token};
-use full_moon::{ast::Ast, LuaVersion};
+use std::collections::BTreeSet;
+
+use full_moon::ast::luau::IfExpression;
+use full_moon::ast::Ast;
+use full_moon::tokenizer::{Lexer, LexerResult, Token, TokenReference};
+use full_moon::visitors::Visitor;
+use full_moon::LuaVersion;
 
 pub use full_moon;
 
@@ -14,6 +19,7 @@ pub struct ParsedFile {
     pub ast: Ast,
     pub line_index: LineIndex,
     tokens: Vec<Token>,
+    structural: Structural,
 }
 
 impl ParsedFile {
@@ -21,6 +27,22 @@ impl ParsedFile {
     #[must_use]
     pub fn tokens(&self) -> &[Token] {
         &self.tokens
+    }
+
+    /// The tokens that belong to an `if` expression rather than an `if` statement.
+    #[must_use]
+    pub fn structural(&self) -> &Structural {
+        &self.structural
+    }
+
+    /// A token-only snapshot of this file, for a rule that runs across files.
+    #[must_use]
+    pub fn lexed(&self) -> LexedFile {
+        LexedFile {
+            tokens: self.tokens.clone(),
+            line_index: self.line_index.clone(),
+            structural: self.structural.clone(),
+        }
     }
 
     /// Parse Luau source.
@@ -46,49 +68,84 @@ impl ParsedFile {
             }
         };
 
+        let ast = result.into_ast();
+        let mut structural = Structural::default();
+        Collect {
+            structural: &mut structural,
+        }
+        .visit_ast(&ast);
+
         Ok(Self {
-            ast: result.into_ast(),
+            ast,
             tokens,
             line_index: LineIndex::new(source),
+            structural,
         })
     }
 }
 
-/// A file that was lexed but not parsed.
+/// A token-only snapshot of a parsed file.
 ///
-/// A cross-file rule needs the tokens of every module in the project. Lexing is linear and
-/// cheap; building an AST for all of them is not, and a rule that only looks at tokens has
-/// no use for the tree.
+/// A cross-file rule needs the tokens of every module in the project. Keeping the AST for
+/// all of them is unnecessary; keeping the tokens and the structural markers is enough.
 #[derive(Debug)]
 pub struct LexedFile {
     pub line_index: LineIndex,
     tokens: Vec<Token>,
+    structural: Structural,
 }
 
 impl LexedFile {
-    /// Lex Luau source without building an AST.
-    pub fn lex(source: &str) -> Result<Self, ParseError> {
-        let lexer = Lexer::new(source, LuaVersion::luau());
-
-        let tokens = match lexer.collect() {
-            LexerResult::Ok(tokens) | LexerResult::Recovered(tokens, _) => tokens,
-            LexerResult::Fatal(errors) => {
-                return Err(ParseError {
-                    messages: errors.iter().map(ToString::to_string).collect(),
-                });
-            }
-        };
-
-        Ok(Self {
-            tokens,
-            line_index: LineIndex::new(source),
-        })
-    }
-
     /// The code tokens of the file, in source order, with trivia removed.
     #[must_use]
     pub fn tokens(&self) -> &[Token] {
         &self.tokens
+    }
+
+    /// The tokens that belong to an `if` expression rather than an `if` statement.
+    #[must_use]
+    pub fn structural(&self) -> &Structural {
+        &self.structural
+    }
+}
+
+/// The tokens that belong to a Luau `if` expression, by byte offset.
+///
+/// An `if` expression (`local x = if c then a else b`) has no `end`, while an `if`
+/// statement does. The lexer cannot tell them apart, so the parser records the structural
+/// tokens of every expression and the token scanners skip them.
+#[derive(Debug, Default, Clone)]
+pub struct Structural {
+    offsets: BTreeSet<usize>,
+}
+
+impl Structural {
+    /// Whether the token starting at `offset` is part of an `if` expression.
+    #[must_use]
+    pub fn contains(&self, offset: usize) -> bool {
+        self.offsets.contains(&offset)
+    }
+
+    fn insert(&mut self, token: &TokenReference) {
+        self.offsets.insert(token.start_position().bytes());
+    }
+}
+
+/// Collect the structural tokens of every `if` expression in the tree.
+struct Collect<'a> {
+    structural: &'a mut Structural,
+}
+
+impl Visitor for Collect<'_> {
+    fn visit_if_expression(&mut self, node: &IfExpression) {
+        self.structural.insert(node.if_token());
+        self.structural.insert(node.then_token());
+        self.structural.insert(node.else_token());
+
+        for branch in node.else_if_expressions().into_iter().flatten() {
+            self.structural.insert(branch.else_if_token());
+            self.structural.insert(branch.then_token());
+        }
     }
 }
 
@@ -162,6 +219,42 @@ mod tests {
     fn luau_syntax_parses() {
         let source = "local x: number = 1\nx += 2\nprint(`value {x}`)\n";
         assert!(ParsedFile::parse(source).is_ok());
+    }
+
+    #[test]
+    fn if_expression_marks_its_structural_tokens() {
+        let parsed = ParsedFile::parse("local x = if c then 1 else 2").expect("parse");
+        let marked = parsed
+            .tokens()
+            .iter()
+            .filter(|token| !token.token_type().is_trivia())
+            .filter(|token| parsed.structural().contains(token.start_position().bytes()))
+            .count();
+        assert_eq!(marked, 3);
+    }
+
+    #[test]
+    fn if_statement_marks_nothing() {
+        let parsed = ParsedFile::parse("if c then print(1) else print(2) end").expect("parse");
+        let marked = parsed
+            .tokens()
+            .iter()
+            .filter(|token| parsed.structural().contains(token.start_position().bytes()))
+            .count();
+        assert_eq!(marked, 0);
+    }
+
+    #[test]
+    fn if_expression_with_elseif_marks_every_branch() {
+        let parsed =
+            ParsedFile::parse("local x = if a then 1 elseif b then 2 else 3").expect("parse");
+        let marked = parsed
+            .tokens()
+            .iter()
+            .filter(|token| !token.token_type().is_trivia())
+            .filter(|token| parsed.structural().contains(token.start_position().bytes()))
+            .count();
+        assert_eq!(marked, 5);
     }
 
     #[test]

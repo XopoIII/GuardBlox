@@ -116,6 +116,11 @@ pub(crate) fn guarded_mask(
     let mut guards: Vec<(usize, Vec<usize>)> = Vec::new();
 
     for index in start..end {
+        // The structural tokens of an `if` expression are not block delimiters.
+        if tokens.expression_token(index) {
+            continue;
+        }
+
         if tokens.symbol(index, Symbol::If)
             || tokens.symbol(index, Symbol::While)
             || tokens.symbol(index, Symbol::For)
@@ -210,6 +215,10 @@ fn block_end_after(tokens: &Significant<'_>, from: usize) -> Option<usize> {
     let mut pending_do = false;
 
     for index in from..tokens.len() {
+        if tokens.symbol(index, Symbol::If) && tokens.expression_token(index) {
+            continue;
+        }
+
         if tokens.symbol(index, Symbol::While) || tokens.symbol(index, Symbol::For) {
             depth += 1;
             pending_do = true;

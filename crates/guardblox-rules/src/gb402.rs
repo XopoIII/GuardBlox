@@ -121,6 +121,14 @@ mod tests {
     }
 
     #[test]
+    fn finds_the_end_of_a_loop_with_an_if_expression() {
+        assert_eq!(
+            check("while true do\n\tlocal value = if tick() then 1 else 2\n\tprint(value)\nend"),
+            1
+        );
+    }
+
+    #[test]
     fn ignores_a_bounded_loop() {
         assert_eq!(check("for index = 1, 10 do print(index) end"), 0);
     }

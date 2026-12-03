@@ -17,6 +17,8 @@ pub fn project(
     switches: &BTreeMap<String, String>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
+    let mut modules = Vec::new();
+    let collect_modules = guardblox_rules::gb103::enabled(switches);
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -29,7 +31,15 @@ pub fn project(
 
         match file.kind {
             FileKind::Blink => findings.extend(blink(file, &source, switches)),
-            FileKind::Luau => luau(file, &source, project, rules, &mut findings),
+            FileKind::Luau => luau(
+                file,
+                &source,
+                project,
+                rules,
+                collect_modules,
+                &mut findings,
+                &mut modules,
+            ),
         }
     }
 
@@ -40,8 +50,7 @@ pub fn project(
             .then(left.line.cmp(&right.line))
     });
 
-    if guardblox_rules::gb103::enabled(switches) {
-        let modules = modules(project);
+    if collect_modules {
         findings.extend(guardblox_rules::gb103::check(project, &modules, switches));
     }
 
@@ -55,27 +64,14 @@ pub fn project(
     findings
 }
 
-/// The token view of every file a server could run: server, shared and unresolved.
-/// A client-only file is never on the other side of a server-side `require`.
-fn modules(project: &Project) -> Vec<(SourceFile, LexedFile)> {
-    project
-        .files
-        .iter()
-        .filter(|file| file.kind == FileKind::Luau && file.run_context != RunContext::Client)
-        .filter_map(|file| {
-            let source = fs::read_to_string(&file.path).ok()?;
-            let lexed = LexedFile::lex(&source).ok()?;
-            Some((file.clone(), lexed))
-        })
-        .collect()
-}
-
 fn luau(
     file: &SourceFile,
     source: &str,
     project: &Project,
     rules: &[&dyn guardblox_rules::Rule],
+    collect_modules: bool,
     findings: &mut Vec<Finding>,
+    modules: &mut Vec<(SourceFile, LexedFile)>,
 ) {
     match ParsedFile::parse(source) {
         Err(error) => findings.push(unparseable(&file.relative, &error)),
@@ -91,6 +87,12 @@ fn luau(
                     continue;
                 }
                 findings.extend(rule.check(&ctx));
+            }
+
+            // A client-only file is never on the other side of a server-side `require`,
+            // so `GB103` only needs the server, shared and unresolved files.
+            if collect_modules && file.run_context != RunContext::Client {
+                modules.push((file.clone(), parsed.lexed()));
             }
         }
     }

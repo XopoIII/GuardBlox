@@ -234,6 +234,10 @@ fn last_top_level_return(tokens: &Significant<'_>) -> Option<usize> {
     let mut found = None;
 
     for index in 0..tokens.len() {
+        if tokens.expression_token(index) {
+            continue;
+        }
+
         if tokens.symbol(index, Symbol::While) || tokens.symbol(index, Symbol::For) {
             depth += 1;
             pending_do = true;

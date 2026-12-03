@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use guardblox_core::{Alias, FileKind, ModelSource, Project, RunContext, SourceFile};
-use guardblox_syntax::LexedFile;
+use guardblox_syntax::{LexedFile, ParsedFile};
 
 use super::check;
 
@@ -27,8 +27,8 @@ fn module_at(
         class_name: "ModuleScript".to_owned(),
         run_context: context,
     };
-    let lexed = LexedFile::lex(source).expect("fixture must lex");
-    (file, lexed)
+    let parsed = ParsedFile::parse(source).expect("fixture must parse");
+    (file, parsed.lexed())
 }
 
 fn findings(sources: Vec<(SourceFile, LexedFile)>) -> usize {

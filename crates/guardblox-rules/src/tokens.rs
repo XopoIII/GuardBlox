@@ -3,27 +3,41 @@
 
 use guardblox_core::Span;
 use guardblox_syntax::full_moon::tokenizer::{Symbol, Token, TokenType};
-use guardblox_syntax::ParsedFile;
+use guardblox_syntax::{LexedFile, ParsedFile, Structural};
 
 /// The code tokens of a file, with whitespace and comments removed.
 pub struct Significant<'a> {
     tokens: Vec<&'a Token>,
+    structural: Vec<bool>,
 }
 
 impl<'a> Significant<'a> {
     /// Collect the non-trivia tokens of a parsed file.
     pub fn new(parsed: &'a ParsedFile) -> Self {
-        Self::from_tokens(parsed.tokens())
+        Self::build(parsed.tokens(), parsed.structural())
     }
 
-    /// Collect the non-trivia tokens of a file that was only lexed.
-    pub fn from_tokens(tokens: &'a [Token]) -> Self {
-        Self {
-            tokens: tokens
-                .iter()
-                .filter(|token| !token.token_type().is_trivia())
-                .collect(),
-        }
+    /// Collect the non-trivia tokens of a token-only snapshot.
+    pub fn from_lexed(lexed: &'a LexedFile) -> Self {
+        Self::build(lexed.tokens(), lexed.structural())
+    }
+
+    fn build(tokens: &'a [Token], structural: &Structural) -> Self {
+        let tokens: Vec<&Token> = tokens
+            .iter()
+            .filter(|token| !token.token_type().is_trivia())
+            .collect();
+        let structural = tokens
+            .iter()
+            .map(|token| structural.contains(token.start_position().bytes()))
+            .collect();
+
+        Self { tokens, structural }
+    }
+
+    /// Whether the token at `index` belongs to a Luau `if` expression.
+    pub fn expression_token(&self, index: usize) -> bool {
+        self.structural.get(index).copied().unwrap_or(false)
     }
 
     /// Number of code tokens.
@@ -104,6 +118,10 @@ impl<'a> Significant<'a> {
         let mut pending_do = self.symbol(open, Symbol::While) || self.symbol(open, Symbol::For);
 
         for index in open + 1..self.tokens.len() {
+            if self.symbol(index, Symbol::If) && self.expression_token(index) {
+                continue;
+            }
+
             if self.symbol(index, Symbol::While) || self.symbol(index, Symbol::For) {
                 depth += 1;
                 pending_do = true;

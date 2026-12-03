@@ -130,6 +130,46 @@ mod tests {
     }
 
     #[test]
+    fn fires_when_the_handler_contains_an_if_expression() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player, payload)\n\
+                 \tlocal amount = if payload then 10 else 20\n\
+                 \tplayer.leaderstats.Coins.Value += amount\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn finds_the_end_of_a_handler_with_a_nested_if_expression() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player, payload)\n\
+                 \tlocal f = if payload then function() return 1 end else function() return 2 end\n\
+                 \tplayer.leaderstats.Coins.Value += payload\n\
+                 \tprint(f)\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn ignores_a_write_guarded_by_an_if_expression() {
+        assert_eq!(
+            findings(
+                "Remote.OnServerEvent:Connect(function(player, payload)\n\
+                 \tif (if payload then true else false) then return end\n\
+                 \tplayer.leaderstats.Coins.Value += payload.amount\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
     fn fires_on_a_net_event_handler() {
         assert_eq!(
             findings(

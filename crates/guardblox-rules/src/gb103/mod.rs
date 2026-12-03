@@ -77,7 +77,7 @@ pub fn check(
     let index = resolve::Index::build(project, &files);
     let significant: Vec<Significant<'_>> = sources
         .iter()
-        .map(|(_, lexed)| Significant::from_tokens(lexed.tokens()))
+        .map(|(_, lexed)| Significant::from_lexed(lexed))
         .collect();
 
     let exports: Vec<BTreeMap<String, modules::FnDef>> =

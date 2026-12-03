@@ -322,6 +322,12 @@ pub(crate) fn block_end(tokens: &Significant<'_>, from: usize) -> Option<usize> 
     // there (not from `from + 1`) is what makes `function f() if ... end end` end at the
     // right `end`.
     for index in from..tokens.len() {
+        // `local x = if c then a else b` is an expression: it has no `end` and must not
+        // increment the block depth.
+        if tokens.symbol(index, Symbol::If) && tokens.expression_token(index) {
+            continue;
+        }
+
         if tokens.symbol(index, Symbol::While) || tokens.symbol(index, Symbol::For) {
             depth += 1;
             pending_do = true;
