@@ -1,6 +1,7 @@
 //! Luau parsing. One entry point, one failure mode: a file either becomes an AST or a
 //! `GB000` finding. There is no third option (ADR-006).
 
+use full_moon::tokenizer::{Lexer, LexerResult, Token};
 use full_moon::{ast::Ast, LuaVersion};
 
 pub use full_moon;
@@ -10,9 +11,16 @@ pub use full_moon;
 pub struct ParsedFile {
     pub ast: Ast,
     pub line_index: LineIndex,
+    tokens: Vec<Token>,
 }
 
 impl ParsedFile {
+    /// The code tokens of the file, in source order, with trivia removed.
+    #[must_use]
+    pub fn tokens(&self) -> &[Token] {
+        &self.tokens
+    }
+
     /// Parse Luau source.
     ///
     /// `full_moon` recovers from errors and still returns an AST; `GuardBlox` does not use a
@@ -21,14 +29,26 @@ impl ParsedFile {
         let result = full_moon::parse_fallible(source, LuaVersion::luau());
         let messages: Vec<String> = result.errors().iter().map(ToString::to_string).collect();
 
-        if messages.is_empty() {
-            Ok(Self {
-                ast: result.into_ast(),
-                line_index: LineIndex::new(source),
-            })
-        } else {
-            Err(ParseError { messages })
+        if !messages.is_empty() {
+            return Err(ParseError { messages });
         }
+
+        // `Ast::tokens()` walks the tree and costs seconds on a large generated file.
+        // Lexing the source directly is linear, and every rule wants source order anyway.
+        let tokens = match Lexer::new(source, LuaVersion::luau()).collect() {
+            LexerResult::Ok(tokens) | LexerResult::Recovered(tokens, _) => tokens,
+            LexerResult::Fatal(errors) => {
+                return Err(ParseError {
+                    messages: errors.iter().map(ToString::to_string).collect(),
+                });
+            }
+        };
+
+        Ok(Self {
+            ast: result.into_ast(),
+            tokens,
+            line_index: LineIndex::new(source),
+        })
     }
 }
 

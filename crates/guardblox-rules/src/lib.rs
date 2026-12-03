@@ -7,7 +7,9 @@ pub mod gb104;
 pub mod gb201;
 pub mod gb204;
 pub mod gb301;
+pub mod gb303;
 pub mod gb901;
+pub mod secrets;
 pub mod tokens;
 
 use guardblox_core::{Finding, RunContext, Severity, SourceFile, Span};
@@ -21,7 +23,13 @@ impl ContextMask {
     pub const SERVER: Self = Self(0b0001);
     pub const CLIENT: Self = Self(0b0010);
     pub const SHARED: Self = Self(0b0100);
-    pub const ALL: Self = Self(0b0111);
+    pub const UNKNOWN: Self = Self(0b1000);
+    /// Shared or unresolved: a rule that is meaningful wherever the code might ship.
+    pub const ALL: Self = Self(0b1111);
+
+    /// Shared and nothing else. A rule that claims "this module ships to clients" must not
+    /// fire when the project model could not say where the file runs.
+    pub const SHARED_ONLY: Self = Self(0b0100);
 
     /// Combine two masks.
     #[must_use]
@@ -29,14 +37,14 @@ impl ContextMask {
         Self(self.0 | other.0)
     }
 
-    /// Whether a rule applies in this context. `Unknown` is treated as shared, so a rule
-    /// never fires on a file whose context could not be resolved.
+    /// Whether a rule applies in this context.
     #[must_use]
     pub const fn contains(self, context: RunContext) -> bool {
         let bit = match context {
             RunContext::Server => 0b0001,
             RunContext::Client => 0b0010,
-            RunContext::Shared | RunContext::Unknown => 0b0100,
+            RunContext::Shared => 0b0100,
+            RunContext::Unknown => 0b1000,
         };
         self.0 & bit != 0
     }
@@ -100,6 +108,7 @@ static RULES: &[&dyn Rule] = &[
     &gb201::Gb201,
     &gb204::Gb204,
     &gb301::Gb301,
+    &gb303::Gb303,
     &gb901::Gb901,
 ];
 

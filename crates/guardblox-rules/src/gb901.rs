@@ -28,11 +28,15 @@ impl Rule for Gb901 {
     }
 
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
+        if !META.contexts.contains(ctx.file.run_context) {
+            return Vec::new();
+        }
+
         if !depends_on_keepblox(ctx) {
             return Vec::new();
         }
 
-        let tokens = Significant::new(&ctx.parsed.ast);
+        let tokens = Significant::new(ctx.parsed);
 
         for index in 0..tokens.len() {
             if !is_data_store_service(&tokens, index) {

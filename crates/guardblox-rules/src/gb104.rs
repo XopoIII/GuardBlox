@@ -40,7 +40,11 @@ impl Rule for Gb104 {
     }
 
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
-        let tokens = Significant::new(&ctx.parsed.ast);
+        if !META.contexts.contains(ctx.file.run_context) {
+            return Vec::new();
+        }
+
+        let tokens = Significant::new(ctx.parsed);
         let mut out = Vec::new();
 
         for index in 0..tokens.len() {

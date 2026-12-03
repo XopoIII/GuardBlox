@@ -50,7 +50,7 @@ measured precision.
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | `GB101`, `GB102`, `GB104`, `GB201`, `GB204` (opt-in), `GB301`, `GB901` |
+| Rules | `GB101`, `GB102`, `GB104`, `GB201`, `GB301`, `GB901`; `GB204`, `GB303` opt-in |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
 

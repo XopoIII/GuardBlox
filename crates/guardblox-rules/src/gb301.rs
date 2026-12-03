@@ -6,28 +6,9 @@
 
 use guardblox_core::{Finding, Severity};
 
+use crate::secrets::looks_like_secret;
 use crate::tokens::Significant;
 use crate::{finding, ContextMask, FileCtx, Rule, RuleMeta};
-
-/// Prefixes used by providers that publish their key format.
-const PREFIXES: &[&str] = &[
-    "rbx-",
-    "sk-",
-    "sk_live_",
-    "ghp_",
-    "gho_",
-    "github_pat_",
-    "xoxb-",
-    "xoxp-",
-    "AKIA",
-    "AIza",
-];
-
-/// Query parameters that carry a credential.
-const PARAMETERS: &[&str] = &["api_key=", "apikey=", "access_token=", "secret="];
-
-/// Literals shorter than this are too short to be a key.
-const MIN_LENGTH: usize = 12;
 
 static META: RuleMeta = RuleMeta {
     id: "GB301",
@@ -47,7 +28,11 @@ impl Rule for Gb301 {
     }
 
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
-        let tokens = Significant::new(&ctx.parsed.ast);
+        if !META.contexts.contains(ctx.file.run_context) {
+            return Vec::new();
+        }
+
+        let tokens = Significant::new(ctx.parsed);
         let mut out = Vec::new();
 
         for index in 0..tokens.len() {
@@ -78,15 +63,6 @@ impl Rule for Gb301 {
 
         out
     }
-}
-
-fn looks_like_secret(text: &str) -> bool {
-    if text.len() < MIN_LENGTH {
-        return false;
-    }
-
-    PREFIXES.iter().any(|prefix| text.starts_with(prefix))
-        || PARAMETERS.iter().any(|parameter| text.contains(parameter))
 }
 
 #[cfg(test)]

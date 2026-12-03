@@ -69,14 +69,14 @@ impl Project {
         explicit_sourcemap: Option<&Path>,
         generate: bool,
     ) -> Result<Self, Error> {
-        let project_file = find_project_file(root);
+        let project_files = find_project_files(root);
         let mut notes = Vec::new();
         let (instances, model) = load_model(
             root,
             config,
             explicit_sourcemap,
             generate,
-            project_file.as_deref(),
+            &project_files,
             &mut notes,
         )?;
 
@@ -159,7 +159,7 @@ fn load_model(
     config: &Config,
     explicit_sourcemap: Option<&Path>,
     generate: bool,
-    project_file: Option<&Path>,
+    project_files: &[PathBuf],
     notes: &mut Vec<String>,
 ) -> Result<(Vec<Instance>, ModelSource), Error> {
     if let Some(path) = explicit_sourcemap {
@@ -177,11 +177,17 @@ fn load_model(
     // Generation comes before a checked-in `sourcemap.json`: that file is frequently stale
     // or built from a different project file in the same repository, and trusting it maps
     // files to the wrong instances.
+    // A repository can hold several places: `default.project.json` for the game and
+    // `hub.project.json` for a second one. Every project contributes, and the first
+    // mapping of a file wins, so the default project has priority.
     if generate {
-        if let Some(project) = project_file {
-            match generate_sourcemap(root, project) {
-                Ok(path) => return Ok((sourcemap::load(&path)?, ModelSource::Generated(path))),
+        if let Some(first) = project_files.first() {
+            match generate_sourcemaps(root, project_files) {
+                Ok((instances, path)) => {
+                    return Ok((instances, ModelSource::Generated(path)));
+                }
                 Err(error) => {
+                    let _ = first;
                     notes.push(format!("rojo sourcemap failed, falling back: {error}"));
                 }
             }
@@ -193,26 +199,53 @@ fn load_model(
         return Ok((sourcemap::load(&existing)?, ModelSource::Existing(existing)));
     }
 
-    if let Some(project) = project_file {
-        return Ok((
-            project_file::instances(project)?,
-            ModelSource::ProjectFile(project.to_path_buf()),
-        ));
+    if let Some(first) = project_files.first() {
+        let mut merged = Vec::new();
+        for project in project_files {
+            merged.extend(project_file::instances(project)?);
+        }
+        return Ok((merged, ModelSource::ProjectFile(first.clone())));
     }
 
     Ok((Vec::new(), ModelSource::Suffixes))
 }
 
-/// Find the Rojo project file: `default.project.json` first, then any `*.project.json`.
-#[must_use]
-pub fn find_project_file(root: &Path) -> Option<PathBuf> {
-    let default = root.join("default.project.json");
-    if default.is_file() {
-        return Some(default);
+fn generate_sourcemaps(
+    root: &Path,
+    project_files: &[PathBuf],
+) -> Result<(Vec<Instance>, PathBuf), Error> {
+    let mut merged = Vec::new();
+    let mut first = None;
+
+    for project in project_files {
+        let path = generate_sourcemap(root, project)?;
+        merged.extend(sourcemap::load(&path)?);
+        if first.is_none() {
+            first = Some(path);
+        }
     }
 
-    let entries = std::fs::read_dir(root).ok()?;
-    let mut candidates: Vec<PathBuf> = entries
+    first.map_or_else(
+        || Err(Error::NoProject(root.to_path_buf())),
+        |path| Ok((merged, path)),
+    )
+}
+
+/// Find every Rojo project in the root: `default.project.json` first, then the rest.
+#[must_use]
+pub fn find_project_files(root: &Path) -> Vec<PathBuf> {
+    let default = root.join("default.project.json");
+    let mut candidates = Vec::new();
+
+    if default.is_file() {
+        candidates.push(default.clone());
+    }
+
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return candidates;
+    };
+
+    let mut others: Vec<PathBuf> = entries
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| {
@@ -220,10 +253,12 @@ pub fn find_project_file(root: &Path) -> Option<PathBuf> {
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| name.ends_with(".project.json"))
         })
+        .filter(|path| *path != default)
         .collect();
 
-    candidates.sort();
-    candidates.into_iter().next()
+    others.sort();
+    candidates.extend(others);
+    candidates
 }
 
 fn generate_sourcemap(root: &Path, project: &Path) -> Result<PathBuf, Error> {
@@ -233,7 +268,11 @@ fn generate_sourcemap(root: &Path, project: &Path) -> Result<PathBuf, Error> {
         source,
     })?;
 
-    let output = cache.join("sourcemap.json");
+    let stem = project
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or("project");
+    let output = cache.join(format!("{stem}.sourcemap.json"));
     let result = Command::new("rojo")
         .arg("sourcemap")
         .arg(project)

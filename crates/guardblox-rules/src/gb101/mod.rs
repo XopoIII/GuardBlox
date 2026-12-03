@@ -31,7 +31,11 @@ impl Rule for Gb101 {
     }
 
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
-        let tokens = Significant::new(&ctx.parsed.ast);
+        if !META.contexts.contains(ctx.file.run_context) {
+            return Vec::new();
+        }
+
+        let tokens = Significant::new(ctx.parsed);
         let functions = calls::collect(&tokens);
         let mut out: Vec<Finding> = Vec::new();
 

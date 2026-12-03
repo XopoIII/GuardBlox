@@ -28,7 +28,11 @@ impl Rule for Gb102 {
     }
 
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
-        let tokens = Significant::new(&ctx.parsed.ast);
+        if !META.contexts.contains(ctx.file.run_context) {
+            return Vec::new();
+        }
+
+        let tokens = Significant::new(ctx.parsed);
         let mut out = Vec::new();
 
         for index in 0..tokens.len() {
@@ -114,7 +118,7 @@ mod tests {
     fn span_starts_at_the_colon() {
         let source = "Remote:InvokeClient(player)";
         let parsed = ParsedFile::parse(source).expect("fixture must parse");
-        let tokens = crate::tokens::Significant::new(&parsed.ast);
+        let tokens = crate::tokens::Significant::new(&parsed);
         assert!(tokens
             .span(0, 5)
             .is_some_and(|span| span == Span::new(0, 27)));
