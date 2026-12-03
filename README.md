@@ -94,6 +94,9 @@ guardblox metrics ../fish --top 5
 guardblox metrics . --max-cc 20 --min-mi B
 ```
 
+Every rule has a page under [`docs/rules`](docs/rules/README.md) with its default and its
+false-positive boundary.
+
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
 `.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
 then falls back to filename suffixes (`.server.luau`, `.client.luau`).
