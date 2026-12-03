@@ -56,7 +56,7 @@ measured precision.
 | BlinkBlox IDL rules | done |
 | MCP server | done |
 | Metrics (raw + cyclomatic complexity) | done |
-| Maintainability index | next |
+| Maintainability index / Halstead (JSON) | done |
 
 ## Install
 
@@ -103,8 +103,9 @@ then falls back to filename suffixes (`.server.luau`, `.client.luau`).
 ## Metrics
 
 `guardblox metrics` is a maintainability report, not a security scan. It prints raw line
-counts (LOC, SLOC, comments, blanks, approximate logical lines) and cyclomatic complexity
-per function with Radon's A–F ranks. `--format json` is a versioned document, and
+counts (LOC, SLOC, comments, blanks, approximate logical lines), cyclomatic complexity per
+function with Radon's A–F ranks, a maintainability index (A–C) and the Halstead volume
+behind it. `--format json` is a versioned document, and
 `--max-cc N` exits 1 when a function crosses the threshold. Nothing is enabled by default
 except the report itself; the normal `guardblox` command is unchanged.
 

@@ -6,6 +6,8 @@
 //! complexity per function.
 
 mod functions;
+mod halstead;
+mod mi;
 mod raw;
 
 use std::fmt::Write as _;
@@ -14,6 +16,9 @@ use std::path::PathBuf;
 use guardblox_core::SourceFile;
 use guardblox_syntax::ParsedFile;
 use serde::Serialize;
+
+pub use halstead::Halstead;
+pub use mi::MiRank;
 
 /// Radon's complexity rank, from A (simple) to F (very complex).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -78,6 +83,10 @@ pub struct FileMetrics {
     pub blank: usize,
     /// Logical lines: an approximation, documented in `raw.rs`.
     pub lloc: usize,
+    /// Radon's normalized maintainability index.
+    pub mi: f64,
+    pub mi_rank: MiRank,
+    pub halstead: Halstead,
     pub functions: Vec<FunctionMetrics>,
 }
 
@@ -114,7 +123,13 @@ impl Report {
     /// Measure one parsed file and add it to the report.
     pub fn add(&mut self, file: &SourceFile, source: &str, parsed: &ParsedFile) {
         let raw = raw::measure(source, parsed);
-        let functions = functions::collect(parsed)
+        let units = functions::collect(parsed);
+        let total_complexity = units
+            .iter()
+            .map(|function| function.complexity)
+            .sum::<usize>()
+            .max(1);
+        let functions = units
             .into_iter()
             .map(|function| FunctionMetrics {
                 name: function.name,
@@ -124,6 +139,16 @@ impl Report {
             })
             .collect();
 
+        let tokens = guardblox_rules::tokens::Significant::new(parsed);
+        let halstead = halstead::measure(&tokens);
+        let (mi, mi_rank) = mi::compute(
+            halstead.volume,
+            total_complexity,
+            raw.lloc,
+            raw.comments,
+            raw.sloc,
+        );
+
         self.files.push(FileMetrics {
             path: file.relative.clone(),
             loc: raw.loc,
@@ -131,6 +156,9 @@ impl Report {
             comments: raw.comments,
             blank: raw.blank,
             lloc: raw.lloc,
+            mi: (mi * 10.0).round() / 10.0,
+            mi_rank,
+            halstead,
             functions,
         });
     }
@@ -203,6 +231,7 @@ impl Report {
                 "  raw   LOC {}   SLOC {}   comment {}   blank {}   LLOC {}",
                 file.loc, file.sloc, file.comments, file.blank, file.lloc
             );
+            let _ = writeln!(out, "  mi    {:.1} ({})", file.mi, file.mi_rank.as_str());
 
             let mut functions: Vec<&FunctionMetrics> = file.functions.iter().collect();
             functions.sort_by(|left, right| {

@@ -26,6 +26,7 @@ impl<'a> Significant<'a> {
         let tokens: Vec<&Token> = tokens
             .iter()
             .filter(|token| !token.token_type().is_trivia())
+            .filter(|token| !matches!(token.token_type(), TokenType::Eof))
             .collect();
         let structural = tokens
             .iter()
@@ -43,6 +44,11 @@ impl<'a> Significant<'a> {
     /// Number of code tokens.
     pub fn len(&self) -> usize {
         self.tokens.len()
+    }
+
+    /// The token at `index`, if it exists.
+    pub fn token(&self, index: usize) -> Option<&'a Token> {
+        self.tokens.get(index).copied()
     }
 
     /// Whether there are no code tokens.
