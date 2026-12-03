@@ -41,7 +41,7 @@ Nothing in the existing toolchain says a word about this file. GuardBlox does.
 
 ## Status
 
-**v0.1.0.** The pipeline is complete: project model, run context, parsing,
+**v0.1.1.** The pipeline is complete: project model, run context, parsing,
 rules, all three output formats and the baseline. Twenty-nine analysis rules plus `GB000` have shipped,
 each with tests and a stated false-positive boundary. More arrive one at a time, each with a
 measured precision.
@@ -64,7 +64,7 @@ measured precision.
 ## Install
 
 Prebuilt binaries are attached to every [GitHub release](https://github.com/XopoIII/GuardBlox/releases):
-Linux x86_64, macOS arm64 and Windows x86_64. Checksums are published next to them.
+Linux x86_64, macOS arm64/Intel and Windows x86_64. Checksums are published next to them.
 
 With [Rokit](https://github.com/rojo-rbx/rokit):
 

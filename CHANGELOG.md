@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.1 - 2026-12-03
+
+### Added
+
+- `guardblox_metrics` MCP tool: an agent can ask for the maintainability report through the
+  same stdio server as `guardblox_scan`.
+- A composite GitHub Action at the repository root. It downloads the release binary for the
+  runner, scans the path and fails the step on findings.
+- `x86_64-apple-darwin` release archive, so Intel Macs use the same prebuilt path.
+
 ## v0.1.0 - 2026-12-03
 
 ### Added

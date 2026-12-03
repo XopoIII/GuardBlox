@@ -6,7 +6,7 @@ description: Install GuardBlox from a release, Rokit or source.
 ## Prebuilt binary
 
 Every [GitHub release](https://github.com/XopoIII/GuardBlox/releases) carries a binary for
-Linux x86_64, macOS arm64 and Windows x86_64, with SHA-256 checksums. Download the archive
+Linux x86_64, macOS arm64/Intel and Windows x86_64, with SHA-256 checksums. Download the archive
 for the platform, unpack it and put `guardblox` on `PATH`.
 
 ## Rokit
