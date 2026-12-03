@@ -105,6 +105,12 @@ fn signal(tokens: &Significant<'_>, index: usize, kicks: bool) -> Option<(&'stat
         return Some(("a probe of the log history", index));
     }
 
+    if (tokens.identifier(index, "DescendantAdded") || tokens.identifier(index, "ChildAdded"))
+        && kicks
+    {
+        return Some(("a `DescendantAdded` count", index));
+    }
+
     if tokens.identifier(index, "GetAssetFetchStatus") {
         return Some(("`ContentProvider:GetAssetFetchStatus`", index));
     }
@@ -163,6 +169,30 @@ mod tests {
                  if Stats.InstanceCount ~= before then player:Kick(\"detected\") end"
             ),
             1
+        );
+    }
+
+    #[test]
+    fn fires_on_a_descendant_added_count_with_a_kick() {
+        assert_eq!(
+            check(
+                "workspace.DescendantAdded:Connect(function(child)\n\
+                 \tif child:IsA(\"Part\") then player:Kick(\"detected\") end\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn ignores_descendant_added_telemetry() {
+        assert_eq!(
+            check(
+                "workspace.DescendantAdded:Connect(function(child)\n\
+                 \tTelemetry.emit(child)\n\
+                 end)"
+            ),
+            0
         );
     }
 

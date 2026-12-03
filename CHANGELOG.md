@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.7.0 - 2026-12-04
+
+### Added
+
+- `GB503` now reports `DescendantAdded` or `ChildAdded` counting in a client file that also
+  calls `Kick`, the same fragile-detection class as the `Stats` count and log probe. It
+  remains opt-in.
+
 ## v1.6.0 - 2026-12-04
 
 ### Fixed
