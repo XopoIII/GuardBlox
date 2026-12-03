@@ -34,8 +34,9 @@ GB303 = "on"
 A rule that is not listed uses its default. `on` forces a rule on, `off` disables it. Any
 other value leaves the default in place.
 
-`GUARDBLOX_ALL_RULES=1` is a development switch that turns every rule on, including the
-opt-in ones. It is for measuring a rule on a real project, not for a release gate.
+`GUARDBLOX_ALL_RULES=1` is a development switch that turns every built-in rule on, including
+the opt-in ones. It is for measuring a rule on a real project, not for a release gate.
+Custom rules are unaffected: they are on when the files are present.
 
 ## Default exclusions
 

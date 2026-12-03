@@ -18,8 +18,9 @@ fix. The last line is the file count and the tally.
 guardblox --format json
 ```
 
-A versioned document with `files`, `findings` and the run context. The schema version moves
-whenever a field is removed or changes meaning; additive fields do not bump it.
+A versioned document with `schema`, `files` and `findings`. Each finding carries its rule,
+severity, path, line and column, byte span, message and optional help. The schema version
+moves whenever a field is removed or changes meaning; additive fields do not bump it.
 
 ## SARIF
 
@@ -27,8 +28,9 @@ whenever a field is removed or changes meaning; additive fields do not bump it.
 guardblox --format sarif > guardblox.sarif
 ```
 
-SARIF 2.1.0 for GitHub code scanning and any other SARIF consumer. The rule metadata and
-the suggested fix travel with the result.
+SARIF 2.1.0 for GitHub code scanning and any other SARIF consumer. Each result carries the
+rule ID, level, message and physical location; the suggested fix is in the human and JSON
+output.
 
 ## Baseline
 

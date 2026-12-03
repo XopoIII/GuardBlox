@@ -35,9 +35,10 @@ A hotspot ranks a file by the security findings attached to it and its maximum c
 score = errors * 20 + warnings * 5 + info + max_complexity
 ```
 
-It is a review order, not a defect count. The report uses the same rule set as the scan;
-`GUARDBLOX_ALL_RULES=1` includes the opt-in rules. A clean project under the default set
-has no hotspots, which is the intended result.
+It is a review order, not a defect count. The score uses the same built-in rule set as the
+scan; `GUARDBLOX_ALL_RULES=1` includes the opt-in rules. Custom rules are reported by the
+scan but do not contribute to the hotspot score. A clean project under the default set has
+no hotspots, which is the intended result.
 
 `--top` still limits the functions shown per file. `--hotspot-limit` limits the hotspot
 list; the JSON report includes the same list under `hotspots`.

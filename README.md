@@ -205,8 +205,9 @@ A rule that is off by default is still worth running while the tool is being bui
 GUARDBLOX_ALL_RULES=1 guardblox ../fish
 ```
 
-Every rule switches on, including the opt-in ones, so a new rule can be measured on a
-real project before anyone decides its default.
+Every built-in rule switches on, including the opt-in ones, so a new rule can be measured
+on a real project before anyone decides its default. Custom rules are unaffected: they are
+on when the files are present.
 
 ## Coding agents
 
@@ -239,7 +240,7 @@ Three principles, in order:
 
 ```
 crates/
-  guardblox-cli/      command line, exit codes, output selection
+  guardblox-cli/      command line, custom-rule runner, output selection
   guardblox-core/     project model, sourcemap, run context, config
   guardblox-syntax/   full_moon wrapper: parse, spans, line index
   guardblox-rules/    rule trait, registry, built-in rules

@@ -162,5 +162,7 @@ timeout = 60
 - Rules see one file at a time. Cross-module flow is the built-in `GB103` engine, not a
   custom rule.
 - Rules run after the built-in scan. They cannot suppress a built-in finding.
+- `guardblox metrics --hotspots` scores built-in findings only; a custom finding still
+  appears in the normal scan.
 - The API is lexical. For syntax-aware checks, write a built-in Rust rule and ship it with
   the tool.
