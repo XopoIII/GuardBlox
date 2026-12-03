@@ -28,6 +28,7 @@ pub fn project(project: &Project) -> Vec<Finding> {
                 let ctx = FileCtx {
                     file,
                     parsed: &parsed,
+                    dependencies: &project.dependencies,
                 };
 
                 for rule in guardblox_rules::registry() {

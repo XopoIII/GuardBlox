@@ -2,7 +2,11 @@
 //! findings for one file. Rules never touch the filesystem and never panic on user input.
 
 pub mod gb102;
+pub mod gb104;
 pub mod gb201;
+pub mod gb204;
+pub mod gb301;
+pub mod gb901;
 pub mod tokens;
 
 use guardblox_core::{Finding, RunContext, Severity, SourceFile, Span};
@@ -53,6 +57,8 @@ pub struct RuleMeta {
 pub struct FileCtx<'a> {
     pub file: &'a SourceFile,
     pub parsed: &'a ParsedFile,
+    /// Direct dependencies of the project, used by the ecosystem rules.
+    pub dependencies: &'a [guardblox_core::Dependency],
 }
 
 /// One rule.
@@ -83,7 +89,14 @@ pub(crate) fn finding(
     }
 }
 
-static RULES: &[&dyn Rule] = &[&gb102::Gb102, &gb201::Gb201];
+static RULES: &[&dyn Rule] = &[
+    &gb102::Gb102,
+    &gb104::Gb104,
+    &gb201::Gb201,
+    &gb204::Gb204,
+    &gb301::Gb301,
+    &gb901::Gb901,
+];
 
 /// The built-in rules, in report order.
 #[must_use]

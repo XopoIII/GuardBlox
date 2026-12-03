@@ -131,7 +131,7 @@ impl Project {
             root: root.to_path_buf(),
             files,
             generated: generated.len(),
-            dependencies: read_dependencies(root)?,
+            dependencies: read_dependencies(root, &mut notes),
             model,
             notes,
         })
@@ -259,7 +259,7 @@ fn normalize(path: &Path) -> PathBuf {
         .collect()
 }
 
-fn read_dependencies(root: &Path) -> Result<Vec<Dependency>, Error> {
+fn read_dependencies(root: &Path, notes: &mut Vec<String>) -> Vec<Dependency> {
     let mut out = Vec::new();
 
     for manifest in ["pesde.toml", "wally.toml"] {
@@ -268,20 +268,33 @@ fn read_dependencies(root: &Path) -> Result<Vec<Dependency>, Error> {
             continue;
         }
 
-        let text = std::fs::read_to_string(&path).map_err(|source| Error::Read {
-            path: path.clone(),
-            source,
-        })?;
-        let value: toml::Value = toml::from_str(&text).map_err(|source| Error::ParseToml {
-            path: path.clone(),
-            source,
-        })?;
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                notes.push(format!("{manifest} could not be read: {error}"));
+                continue;
+            }
+        };
+
+        let value: toml::Value = match toml::from_str(&text) {
+            Ok(value) => value,
+            Err(error) => {
+                notes.push(format!("{manifest} could not be parsed: {error}"));
+                continue;
+            }
+        };
 
         let Some(dependencies) = value.get("dependencies").and_then(toml::Value::as_table) else {
             continue;
         };
 
         for (name, entry) in dependencies {
+            // pesde maps an alias to a package: `KeepBlox = { name = "xopoiii/keepblox" }`.
+            let package = entry
+                .get("name")
+                .and_then(toml::Value::as_str)
+                .map_or_else(|| name.clone(), ToOwned::to_owned);
+
             let version = entry.as_str().map(ToOwned::to_owned).or_else(|| {
                 entry
                     .get("version")
@@ -290,7 +303,7 @@ fn read_dependencies(root: &Path) -> Result<Vec<Dependency>, Error> {
             });
 
             out.push(Dependency {
-                name: name.clone(),
+                name: package,
                 version,
             });
         }
@@ -298,5 +311,5 @@ fn read_dependencies(root: &Path) -> Result<Vec<Dependency>, Error> {
 
     out.sort_by(|left, right| left.name.cmp(&right.name));
     out.dedup_by(|left, right| left.name == right.name);
-    Ok(out)
+    out
 }

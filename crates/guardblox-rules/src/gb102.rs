@@ -81,6 +81,7 @@ mod tests {
         let ctx = FileCtx {
             file: &file,
             parsed: &parsed,
+            dependencies: &[],
         };
         Gb102.check(&ctx).len()
     }

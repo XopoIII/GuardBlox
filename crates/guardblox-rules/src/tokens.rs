@@ -71,6 +71,14 @@ impl<'a> Significant<'a> {
         )
     }
 
+    /// The contents of a string literal, without the quotes.
+    pub fn string_literal_text(&self, index: usize) -> Option<&str> {
+        match self.tokens.get(index).map(|token| token.token_type()) {
+            Some(TokenType::StringLiteral { literal, .. }) => Some(literal.as_str()),
+            _ => None,
+        }
+    }
+
     /// The byte span covered by tokens `from..=to`.
     pub fn span(&self, from: usize, to: usize) -> Option<Span> {
         let start = self.tokens.get(from)?.start_position()?.bytes();
@@ -90,6 +98,42 @@ impl<'a> Significant<'a> {
                 if depth == 0 {
                     return Some(index);
                 }
+            }
+        }
+
+        None
+    }
+
+    /// The index of the closing parenthesis of the first argument, or the first top-level
+    /// comma, whichever comes first. Rules that only care about the key of a call use this
+    /// so a name inside the value is not mistaken for a name in the key.
+    pub fn first_argument_end(&self, open: usize) -> Option<usize> {
+        let mut parens = 0usize;
+        let mut braces = 0usize;
+        let mut brackets = 0usize;
+
+        for index in open + 1..self.tokens.len() {
+            if self.symbol(index, Symbol::LeftParen) {
+                parens += 1;
+            } else if self.symbol(index, Symbol::RightParen) {
+                if parens == 0 {
+                    return Some(index);
+                }
+                parens -= 1;
+            } else if self.symbol(index, Symbol::LeftBrace) {
+                braces += 1;
+            } else if self.symbol(index, Symbol::RightBrace) {
+                braces = braces.checked_sub(1)?;
+            } else if self.symbol(index, Symbol::LeftBracket) {
+                brackets += 1;
+            } else if self.symbol(index, Symbol::RightBracket) {
+                brackets = brackets.checked_sub(1)?;
+            } else if self.symbol(index, Symbol::Comma)
+                && parens == 0
+                && braces == 0
+                && brackets == 0
+            {
+                return Some(index);
             }
         }
 
