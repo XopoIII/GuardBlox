@@ -134,8 +134,9 @@ C001 = "off"
 
 The analyzer runs the rules once per project and keeps going:
 
-- a rule file that does not compile, returns the wrong shape or throws is reported on
-  stderr and skipped for that file;
+- a rule file that does not compile or returns the wrong shape is reported on stderr and
+  skipped;
+- a rule that throws is reported and skipped for that file;
 - a duplicate ID is reported and the later file is skipped;
 - a missing runtime is a note, not a scan failure;
 - a run that exceeds `[custom] timeout` is stopped.
