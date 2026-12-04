@@ -120,7 +120,7 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
     let config = Config::load(args.config.as_deref(), root)?;
     let switches = crate::switches_with(&config, args.all_rules);
     let rules = guardblox_rules::enabled(&switches);
-    let findings = analyze::project(&place.project, &rules, &switches);
+    let findings = analyze::project(&place.project, &rules, &switches, &config);
 
     let files = place.project.files.len();
     let tally = Tally::new(files, &findings);

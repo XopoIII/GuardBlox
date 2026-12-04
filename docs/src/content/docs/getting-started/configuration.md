@@ -24,6 +24,11 @@ timeout = 60
 [rules]
 GB204 = "off"
 GB303 = "on"
+
+[rule.GB117]
+# The vehicle remotes and ownership substrings this project uses.
+remotes = ["SmeersLightsHandler", "Horn", "Smoke_FE"]
+sanitizers = ["owner", "vehicletokens", "isdescendantof"]
 ```
 
 `[custom]` is optional. A project without a rules directory never starts the runtime; see
@@ -61,3 +66,20 @@ A file that declares itself generated is skipped and counted separately.
 The run context comes from the instance tree first and the filename suffix second; the
 suffix wins when both exist, because `ReplicatedStorage/Foo.client.luau` is a client script
 in a shared container.
+
+A `sourcemap.json` maps instance names and `className` onto file paths. It does not carry
+script properties, so it cannot provide `RunContext`. A filesystem scan therefore uses the
+service and the filename suffix; `guardblox studio` reads the live `RunContext` property
+from Studio, and `guardblox place` reads it from a saved `Script`.
+
+## Rule options
+
+`[rules]` is an on/off map. The few rules that need more than a switch read their own
+section, today only `[rule.GB117]`:
+
+- `remotes`: names that belong to a vehicle chassis; matched as a substring of the call.
+- `sanitizers`: substrings that prove an ownership check; the rule also requires `player`
+  in the same body.
+
+An explicit empty `remotes` list turns the name check off. The default lists are the
+A-Chassis names from the public disclosure.

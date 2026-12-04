@@ -26,13 +26,16 @@ use super::events::analyze_body;
 mod collect;
 
 pub(crate) use collect::collect_fields;
-use collect::{functions, local_modules, lock_ranges, requires};
+use collect::{functions, inline_requires, local_modules, lock_ranges, requires};
 
 pub(crate) struct FileData {
     pub(crate) source: SourceFile,
     pub(crate) parsed: guardblox_syntax::ParsedFile,
     pub(crate) functions: Vec<Function>,
     pub(crate) requires: BTreeMap<String, usize>,
+    /// An inline `require(...)` by the byte offset of its call, for a handler target
+    /// such as `Connect(require(script.Handlers).onValue)`.
+    pub(crate) inline_requires: BTreeMap<usize, usize>,
     pub(crate) locals: BTreeMap<String, usize>,
     pub(crate) locked_ranges: Vec<(usize, usize)>,
 }
@@ -95,12 +98,14 @@ pub(crate) fn build_data(
         let functions = functions(&parsed.ast);
         let tokens = Significant::from_lexed(lexed);
         let requires = requires(&tokens, index, position);
+        let inline_requires = inline_requires(&tokens, index, position);
         let locals = local_modules(&tokens, &requires);
         data.push(Some(FileData {
             source: source.clone(),
             parsed,
             functions,
             requires,
+            inline_requires,
             locals,
             locked_ranges,
         }));
@@ -330,42 +335,54 @@ pub(crate) fn resolve_call<'a>(
     None
 }
 
-/// Resolve a dotted remote handler target such as `Handlers.onValue`.
+/// Resolve a remote handler target that a single file cannot.
 ///
-/// One segment is a function in the same file; two resolve the first through a local
-/// `require` and look the second up as a function in that module. A deeper path or a
-/// `require(...)` used inline is not resolved.
+/// A one-segment path is a function in the same file; two resolve the first through a
+/// local `require` and look the second up as a function in that module. An inline
+/// `require(...)` is resolved by the call's byte offset. Deeper paths are not resolved.
 pub(crate) fn resolve_handler<'a>(
     data: &'a [Option<FileData>],
     fields: &BTreeMap<String, usize>,
     file: usize,
-    path: &[String],
+    target: &guardblox_taint::HandlerTarget,
 ) -> Option<(usize, &'a Function)> {
     let item = data.get(file)?.as_ref()?;
 
-    match path {
-        [name] => {
-            let function = item
-                .functions
-                .iter()
-                .find(|function| &function.name == name)?;
-            Some((file, function))
-        }
-        [module, name] => {
-            let target = *item
-                .requires
-                .get(module)
-                .or_else(|| item.locals.get(module))
-                .or_else(|| fields.get(module))?;
+    match target {
+        guardblox_taint::HandlerTarget::Required { call, field } => {
+            let target = *item.inline_requires.get(call)?;
             let function = data
                 .get(target)?
                 .as_ref()?
                 .functions
                 .iter()
-                .find(|function| &function.name == name)?;
+                .find(|function| &function.name == field)?;
             Some((target, function))
         }
-        _ => None,
+        guardblox_taint::HandlerTarget::Path(path) => match path.as_slice() {
+            [name] => {
+                let function = item
+                    .functions
+                    .iter()
+                    .find(|function| &function.name == name)?;
+                Some((file, function))
+            }
+            [module, name] => {
+                let target = *item
+                    .requires
+                    .get(module)
+                    .or_else(|| item.locals.get(module))
+                    .or_else(|| fields.get(module))?;
+                let function = data
+                    .get(target)?
+                    .as_ref()?
+                    .functions
+                    .iter()
+                    .find(|function| &function.name == name)?;
+                Some((target, function))
+            }
+            _ => None,
+        },
     }
 }
 

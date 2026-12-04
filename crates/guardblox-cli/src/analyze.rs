@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use guardblox_core::{
-    FileKind, Finding, Project, RunContext, Severity, SourceFile, Span, source_hash,
+    Config, FileKind, Finding, Project, RunContext, Severity, SourceFile, Span, source_hash,
 };
 use guardblox_rules::FileCtx;
 use guardblox_syntax::{LexedFile, ParsedFile};
@@ -17,6 +17,7 @@ pub fn project(
     project: &Project,
     rules: &[&dyn guardblox_rules::Rule],
     switches: &BTreeMap<String, String>,
+    config: &Config,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut modules = Vec::new();
@@ -29,7 +30,8 @@ pub fn project(
         || guardblox_rules::gb113::enabled(switches)
         || guardblox_rules::gb110::enabled(switches)
         || guardblox_rules::gb111::enabled(switches)
-        || guardblox_rules::gb114::enabled(switches);
+        || guardblox_rules::gb114::enabled(switches)
+        || guardblox_rules::gb117::enabled(switches);
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -62,7 +64,7 @@ pub fn project(
             .then(left.line.cmp(&right.line))
     });
 
-    project_rules(project, &modules, switches, &mut findings);
+    project_rules(project, &modules, switches, config, &mut findings);
 
     let mut unique = BTreeSet::new();
     findings.retain(|finding| {
@@ -93,6 +95,7 @@ fn project_rules(
     project: &Project,
     modules: &[(SourceFile, LexedFile)],
     switches: &BTreeMap<String, String>,
+    config: &Config,
     findings: &mut Vec<Finding>,
 ) {
     if guardblox_rules::gb103::enabled(switches) {
@@ -121,6 +124,18 @@ fn project_rules(
     }
     if guardblox_rules::gb906::enabled(switches) {
         findings.extend(guardblox_rules::gb906::check(project, modules, switches));
+    }
+    if guardblox_rules::gb117::enabled(switches) {
+        // The project pass owns GB117: it resolves named handlers and reads the
+        // configured remote list. Drop the per-file findings, which only saw the
+        // anonymous bodies and the built-in names.
+        findings.retain(|finding| finding.rule != "GB117");
+        findings.extend(guardblox_rules::gb117::check_project(
+            project,
+            modules,
+            switches,
+            &config.rule.gb117,
+        ));
     }
     let mut specific = Vec::new();
     if guardblox_rules::gb902::enabled(switches) {

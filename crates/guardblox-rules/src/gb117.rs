@@ -6,18 +6,22 @@
 //! authorization problem, not a taint problem: the argument may be a harmless boolean,
 //! and the missing piece is the ownership check.
 //!
-//! The rule is narrow and opt-in. It only looks at the remote names in the public
-//! disclosure, and it accepts either an `Owner`/`vehicleTokens` check or an
-//! `IsDescendantOf(player.Character)` boundary. A domain-specific rule with a guessed
-//! remote list is not a default.
+//! The rule is opt-in. The remote list and the sanitizer substrings are configurable in
+//! `[rule.GB117]`, because a chassis is domain-specific. A named handler is followed
+//! through `require` by the project pass; the per-file pass only reads an anonymous body.
 
-use guardblox_core::{Finding, Severity, Span};
+use std::collections::{BTreeMap, BTreeSet};
+
+use guardblox_core::{Finding, Gb117Options, Project, Severity, SourceFile, Span};
+use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
     Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Suffix,
 };
 use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_syntax::full_moon::visitors::Visitor;
 
+use crate::gb103::resolve;
+use crate::gb113::cross;
 use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
 static META: RuleMeta = RuleMeta {
@@ -28,8 +32,6 @@ static META: RuleMeta = RuleMeta {
     summary: "a vehicle remote acts without checking that the player owns the vehicle",
     default_enabled: false,
 };
-
-const VEHICLE_REMOTES: &[&str] = &["smeerslightshandler", "horn", "smoke_fe"];
 
 /// Reports A-Chassis vehicle remotes with no ownership check.
 pub struct Gb117;
@@ -44,64 +46,146 @@ impl Rule for Gb117 {
             return Vec::new();
         }
 
-        let mut collect = Collect::default();
-        collect.visit_ast(&ctx.parsed.ast);
-
-        let mut out: Vec<Finding> = Vec::new();
-        for (label, span, body) in collect.handlers {
-            if is_guarded(&body) || out.iter().any(|known| known.span == span) {
+        let options = Gb117Options::default();
+        let mut out = Vec::new();
+        for entry in collect(&ctx.parsed.ast, &options.remotes) {
+            let Entry::Body { label, span, body } = entry else {
+                continue;
+            };
+            if is_guarded(&body, &options.sanitizers) {
                 continue;
             }
-
-            out.push(with_remediation(
-                finding(
-                    &META,
-                    ctx,
-                    span,
-                    format!(
-                        "the '{label}' handler acts on a vehicle without checking that the \
-                         player owns it"
-                    ),
-                    Some(
-                        "Check `vehicle.Owner.Value == player` before acting, or issue a \
-                         per-vehicle session token when the vehicle spawns and require it \
-                         on every request."
-                            .to_owned(),
-                    ),
-                ),
-                "A client can fire the remote of any vehicle in the workspace, so it can \
-                 control the lights, horn or effects of another player's car.",
-                "Resolve the vehicle from the player and compare its `Owner` to the player, \
-                 or require a session token that was issued to the owner.",
-            ));
+            out.push(report(ctx, &label, span));
         }
-
         out
     }
 }
 
-#[derive(Default)]
-struct Collect {
-    handlers: Vec<(String, Span, FunctionBody)>,
-}
-
-impl Visitor for Collect {
-    fn visit_function_call(&mut self, call: &FunctionCall) {
-        let Some(label) = vehicle_remote(call) else {
-            return;
-        };
-        let Some(body) = handler_body(call) else {
-            return;
-        };
-        let Some(span) = span_of(call) else {
-            return;
-        };
-
-        self.handlers.push((label, span, body.clone()));
+/// Whether the rule should run under these switches.
+#[must_use]
+pub fn enabled(switches: &BTreeMap<String, String>) -> bool {
+    match switches.get(META.id).map(String::as_str) {
+        Some("off") => false,
+        Some("on") => true,
+        _ => META.default_enabled,
     }
 }
 
-fn vehicle_remote(call: &FunctionCall) -> Option<String> {
+/// Follow a named handler into a local or required function and check its body there.
+#[must_use]
+pub fn check_project(
+    project: &Project,
+    sources: &[(SourceFile, LexedFile)],
+    switches: &BTreeMap<String, String>,
+    options: &Gb117Options,
+) -> Vec<Finding> {
+    if !enabled(switches) {
+        return Vec::new();
+    }
+
+    let files: Vec<&SourceFile> = sources.iter().map(|(file, _)| file).collect();
+    let index = resolve::Index::build(project, &files);
+    let data = cross::build_data(sources, &index);
+    let fields = cross::collect_fields(&data);
+
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    for (position, (source, _)) in sources.iter().enumerate() {
+        let Some(item) = data.get(position).and_then(Option::as_ref) else {
+            continue;
+        };
+        let ctx = FileCtx {
+            file: source,
+            parsed: &item.parsed,
+            dependencies: &project.dependencies,
+        };
+
+        for entry in collect(&item.parsed.ast, &options.remotes) {
+            let (label, span, body) = match entry {
+                Entry::Body { label, span, body } => (label, span, body),
+                Entry::Named {
+                    label,
+                    span,
+                    target,
+                } => {
+                    let Some((_, function)) =
+                        cross::resolve_handler(&data, &fields, position, &target)
+                    else {
+                        continue;
+                    };
+                    (label, span, Box::new(function.body.clone()))
+                }
+            };
+
+            if is_guarded(&body, &options.sanitizers) {
+                continue;
+            }
+            if seen.insert((source.relative.clone(), span.start)) {
+                out.push(report(&ctx, &label, span));
+            }
+        }
+    }
+
+    out
+}
+
+enum Entry {
+    Body {
+        label: String,
+        span: Span,
+        body: Box<FunctionBody>,
+    },
+    Named {
+        label: String,
+        span: Span,
+        target: guardblox_taint::HandlerTarget,
+    },
+}
+
+struct Collect<'a> {
+    entries: Vec<Entry>,
+    remotes: &'a [String],
+}
+
+impl Visitor for Collect<'_> {
+    fn visit_function_call(&mut self, call: &FunctionCall) {
+        let Some((label, span, argument)) = vehicle_remote(call, self.remotes) else {
+            return;
+        };
+
+        match argument {
+            Expression::Function(function) => self.entries.push(Entry::Body {
+                label,
+                span,
+                body: Box::new(function.body().clone()),
+            }),
+            _ => {
+                if let Some(target) = guardblox_taint::named_target(argument) {
+                    self.entries.push(Entry::Named {
+                        label,
+                        span,
+                        target,
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn collect(ast: &guardblox_syntax::full_moon::ast::Ast, remotes: &[String]) -> Vec<Entry> {
+    let mut collect = Collect {
+        entries: Vec::new(),
+        remotes,
+    };
+    collect.visit_ast(ast);
+    collect.entries
+}
+
+fn vehicle_remote<'a>(
+    call: &'a FunctionCall,
+    remotes: &[String],
+) -> Option<(String, Span, &'a Expression)> {
     if !call.suffixes().any(|suffix| {
         matches!(
             suffix,
@@ -113,13 +197,15 @@ fn vehicle_remote(call: &FunctionCall) -> Option<String> {
     }
 
     let text = call.to_string().to_ascii_lowercase();
-    VEHICLE_REMOTES
+    let label = remotes
         .iter()
-        .find(|name| text.contains(**name))
-        .map(|name| (*name).to_owned())
+        .find(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()))?;
+    let span = span_of(call)?;
+    let argument = handler_argument(call)?;
+    Some((label.clone(), span, argument))
 }
 
-fn handler_body(call: &FunctionCall) -> Option<&FunctionBody> {
+fn handler_argument(call: &FunctionCall) -> Option<&Expression> {
     let arguments = call.suffixes().find_map(|suffix| match suffix {
         Suffix::Call(Call::MethodCall(method)) => Some(method.args()),
         Suffix::Call(Call::AnonymousCall(arguments)) => Some(arguments.as_ref()),
@@ -129,20 +215,41 @@ fn handler_body(call: &FunctionCall) -> Option<&FunctionBody> {
     let FunctionArgs::Parentheses { arguments, .. } = arguments else {
         return None;
     };
-
-    arguments.iter().find_map(|argument| match argument {
-        Expression::Function(function) => Some(function.body()),
-        _ => None,
-    })
+    arguments.iter().next()
 }
 
-fn is_guarded(body: &FunctionBody) -> bool {
+fn is_guarded(body: &FunctionBody, sanitizers: &[String]) -> bool {
     let text = body.to_string().to_ascii_lowercase();
 
-    let ownership =
-        text.contains("owner") || text.contains("vehicletokens") || text.contains("isdescendantof");
+    let ownership = sanitizers
+        .iter()
+        .any(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()));
 
     ownership && text.contains("player")
+}
+
+fn report(ctx: &FileCtx<'_>, label: &str, span: Span) -> Finding {
+    with_remediation(
+        finding(
+            &META,
+            ctx,
+            span,
+            format!(
+                "the '{label}' handler acts on a vehicle without checking that the \
+                 player owns it"
+            ),
+            Some(
+                "Check `vehicle.Owner.Value == player` before acting, or issue a \
+                 per-vehicle session token when the vehicle spawns and require it \
+                 on every request."
+                    .to_owned(),
+            ),
+        ),
+        "A client can fire the remote of any vehicle in the workspace, so it can \
+         control the lights, horn or effects of another player's car.",
+        "Resolve the vehicle from the player and compare its `Owner` to the player, \
+         or require a session token that was issued to the owner.",
+    )
 }
 
 fn span_of(call: &FunctionCall) -> Option<Span> {
@@ -154,8 +261,9 @@ fn span_of(call: &FunctionCall) -> Option<Span> {
 
 #[cfg(test)]
 mod tests {
-    use guardblox_core::{FileKind, RunContext, SourceFile};
+    use guardblox_core::{FileKind, Gb117Options, RunContext, SourceFile};
     use guardblox_syntax::ParsedFile;
+    use guardblox_syntax::full_moon::visitors::Visitor;
 
     use super::Gb117;
     use crate::{FileCtx, Rule};
@@ -228,5 +336,45 @@ mod tests {
             ),
             0
         );
+    }
+
+    #[test]
+    fn reads_the_configured_remote_and_sanitizer_names() {
+        let parsed = ParsedFile::parse(
+            "MyChassis.Horn:Connect(function(player)\n\
+             \tif player ~= driver then return end\n\
+             \thonk()\n\
+             end)",
+        )
+        .expect("fixture must parse");
+        let file = SourceFile {
+            path: "Vehicle.server.luau".into(),
+            kind: FileKind::Luau,
+            relative: "Vehicle.server.luau".into(),
+            instance_path: "ServerScriptService/Vehicle".to_owned(),
+            class_name: "Script".to_owned(),
+            run_context: RunContext::Server,
+        };
+        let ctx = FileCtx {
+            file: &file,
+            parsed: &parsed,
+            dependencies: &[],
+        };
+
+        let options = Gb117Options {
+            remotes: vec!["MyChassis".to_owned()],
+            sanitizers: vec!["driver".to_owned()],
+        };
+        let mut collect = super::Collect {
+            entries: Vec::new(),
+            remotes: &options.remotes,
+        };
+        collect.visit_ast(&ctx.parsed.ast);
+
+        assert_eq!(collect.entries.len(), 1);
+        let super::Entry::Body { body, .. } = &collect.entries[0] else {
+            panic!("expected an anonymous body");
+        };
+        assert!(super::is_guarded(body, &options.sanitizers));
     }
 }

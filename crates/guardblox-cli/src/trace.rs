@@ -66,11 +66,8 @@ pub fn run(args: &Args) -> Result<(), guardblox_core::Error> {
                 file.run_context.as_str()
             );
 
-            for path in targets {
-                println!(
-                    "  handler target {} (resolved by the project scan, not by trace)",
-                    path.join(".")
-                );
+            for target in targets {
+                println!("  handler target {target} (resolved by the project scan, not by trace)");
             }
 
             for handler in found {

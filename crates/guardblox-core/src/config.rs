@@ -15,6 +15,41 @@ pub struct Config {
     pub custom: CustomConfig,
     /// Per-rule switches: `[rules] GB204 = "off"`. A rule not listed uses its default.
     pub rules: BTreeMap<String, String>,
+    /// Per-rule options that are more than an on/off switch.
+    pub rule: RuleOptions,
+}
+
+/// Options for the rules that need a list rather than a switch.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct RuleOptions {
+    #[serde(rename = "GB117", alias = "gb117")]
+    pub gb117: Gb117Options,
+}
+
+/// `[rule.GB117]`: the vehicle remotes and the checks that guard them.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct Gb117Options {
+    /// Remote names that belong to a vehicle chassis.
+    pub remotes: Vec<String>,
+    /// Substrings that prove an ownership check in the handler body.
+    pub sanitizers: Vec<String>,
+}
+
+impl Default for Gb117Options {
+    fn default() -> Self {
+        Self {
+            remotes: ["SmeersLightsHandler", "Horn", "Smoke_FE"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            sanitizers: ["owner", "vehicletokens", "isdescendantof"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        }
+    }
 }
 
 /// Custom rules written in Luau, executed by a `LuneBlox` runtime.
@@ -125,6 +160,28 @@ mod tests {
         assert_eq!(config.custom.dir, ".guardblox/rules");
         assert_eq!(config.custom.runtime, "luneblox");
         assert_eq!(config.custom.timeout, 60);
+    }
+
+    #[test]
+    fn gb117_has_default_remotes_and_sanitizers() {
+        let config: Config = toml::from_str("").expect("empty config");
+        assert_eq!(
+            config.rule.gb117.remotes,
+            ["SmeersLightsHandler", "Horn", "Smoke_FE"]
+        );
+        assert!(config.rule.gb117.sanitizers.contains(&"owner".to_owned()));
+    }
+
+    #[test]
+    fn gb117_reads_its_section() {
+        let config: Config = toml::from_str(
+            "[rule.GB117]\n\
+             remotes = [\"MyChassisRemote\"]\n\
+             sanitizers = [\"driver\"]\n",
+        )
+        .expect("config");
+        assert_eq!(config.rule.gb117.remotes, ["MyChassisRemote"]);
+        assert_eq!(config.rule.gb117.sanitizers, ["driver"]);
     }
 
     #[test]

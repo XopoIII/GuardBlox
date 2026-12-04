@@ -207,7 +207,7 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
         files += project.files.len();
         let switches = switches(&config);
         let rules = guardblox_rules::enabled(&switches);
-        let mut root_findings = analyze::project(&project, &rules, &switches);
+        let mut root_findings = analyze::project(&project, &rules, &switches, &config);
         root_findings.extend(drift::check(&project, &switches));
         root_findings.extend(custom::check(&project, &config, &switches));
 

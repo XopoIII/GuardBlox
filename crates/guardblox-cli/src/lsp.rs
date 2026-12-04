@@ -194,7 +194,7 @@ fn workspace_diagnostics(root: &Path) -> Vec<(PathBuf, Vec<Value>)> {
 
     let switches = crate::switches_with(&config, false);
     let rules = guardblox_rules::enabled(&switches);
-    let findings = crate::analyze::project(&project, &rules, &switches);
+    let findings = crate::analyze::project(&project, &rules, &switches, &config);
 
     let mut by_path: BTreeMap<PathBuf, Vec<&Finding>> = BTreeMap::new();
     for finding in &findings {

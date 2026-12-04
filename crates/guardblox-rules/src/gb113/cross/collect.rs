@@ -10,6 +10,7 @@ use guardblox_syntax::full_moon::ast::{
     Ast, Expression, Field, FunctionArgs, FunctionBody, FunctionCall, FunctionDeclaration,
     LocalFunction, Prefix, Suffix, Var,
 };
+use guardblox_syntax::full_moon::tokenizer::Symbol;
 use guardblox_syntax::full_moon::visitors::Visitor;
 
 use super::{FileData, Function};
@@ -186,6 +187,40 @@ pub(super) fn local_modules(
         if let Some(target) = requires.get(module) {
             out.insert(name.to_owned(), *target);
         }
+    }
+    out
+}
+
+/// `require(...)` calls by the byte offset of the `require` token, including the inline
+/// form `Connect(require(script.Handlers).onValue)`.
+pub(super) fn inline_requires(
+    tokens: &Significant<'_>,
+    index: &resolve::Index<'_>,
+    current: usize,
+) -> BTreeMap<usize, usize> {
+    let mut out = BTreeMap::new();
+    for position in 0..tokens.len() {
+        if !tokens.identifier(position, "require")
+            || !tokens.symbol(position + 1, Symbol::LeftParen)
+        {
+            continue;
+        }
+
+        let open = position + 1;
+        let Some(close) = tokens.closing_paren(open) else {
+            continue;
+        };
+        if close <= open + 1 {
+            continue;
+        }
+
+        let Some(target) = index.resolve(current, tokens, open + 1, close - 1) else {
+            continue;
+        };
+        let Some(token) = tokens.token(position) else {
+            continue;
+        };
+        out.insert(token.start_position().bytes(), target);
     }
     out
 }

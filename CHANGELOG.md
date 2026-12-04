@@ -1,5 +1,32 @@
 # Changelog
 
+## v1.14.0 - 2026-12-04
+
+### Added
+
+- Inline `require` handler targets: `Connect(require(script.Handlers).onMoney)` and
+  `OnServerInvoke = require(script.Handlers).onMoney` are resolved by the project pass.
+  `GB110`, `GB111`, `GB113`, `GB114` and `GB117` follow them.
+- `GB117` follows named handlers: `Connect(onHorn)` in the same file,
+  `Connect(Handlers.onHorn)` through a local `require`, and the inline form above.
+- `[rule.GB117]` options: `remotes` and `sanitizers` replace the fixed A-Chassis names.
+  An empty `remotes` list turns the name check off.
+
+### Changed
+
+- `GB117` moved its product path to a project pass so it can use the configured lists and
+  resolve named handlers. The per-file pass remains for the built-in defaults.
+- The configuration guide now states that `sourcemap.json` maps names and `className` onto
+  paths but does not carry script properties, so `RunContext` comes from the service and
+  filename suffix for a filesystem scan. Studio and place files read the live or serialized
+  property instead.
+
+### Measurement
+
+- Vulnerable corpus: 9 of 9 expected findings still produced.
+- Public corpus (35 projects, all rules): still quiet for the taint-era rules.
+- Place corpus: seven real place files, same results as v1.13.0.
+
 ## v1.13.0 - 2026-12-04
 
 ### Added

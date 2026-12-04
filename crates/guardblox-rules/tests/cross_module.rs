@@ -6,8 +6,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use guardblox_core::{FileKind, ModelSource, Project, RunContext, SourceFile};
-use guardblox_rules::{gb110, gb111, gb113, gb114};
+use guardblox_core::{FileKind, Gb117Options, ModelSource, Project, RunContext, SourceFile};
+use guardblox_rules::{gb110, gb111, gb113, gb114, gb117};
 use guardblox_syntax::{LexedFile, ParsedFile};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -127,6 +127,27 @@ fn gb110_follows_a_named_handler_in_a_module() {
 }
 
 #[test]
+fn gb110_follows_an_inline_required_handler() {
+    let fixture = fixture(
+        "Remote.OnServerEvent:Connect(require(script.Parent.Handlers).onMoney)",
+        "local Handlers = {}\n\
+         function Handlers.onMoney(player, amount)\n\
+         \tDataStore:SetAsync(\"key\", amount)\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB110".to_owned(), "on".to_owned())]);
+    let findings = gb110::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Handlers.luau")
+    );
+}
+
+#[test]
 fn gb113_follows_a_named_handler_in_a_module() {
     let fixture = fixture(
         "local Handlers = require(script.Parent.Handlers)\n\
@@ -149,6 +170,77 @@ fn gb113_follows_a_named_handler_in_a_module() {
         findings[0].path,
         PathBuf::from("ServerScriptService/Handlers.luau")
     );
+}
+
+#[test]
+fn gb117_follows_a_named_handler_in_the_same_file() {
+    let fixture = fixture(
+        "SmeersLightsHandler.OnServerEvent:Connect(onHorn)\n\
+         local function onHorn(player, data)\n\
+         \tprocess(data)\n\
+         end",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Shop.luau")
+    );
+}
+
+#[test]
+fn gb117_follows_a_named_handler_in_a_module() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         SmeersLightsHandler.OnServerEvent:Connect(Handlers.onHorn)",
+        "local Handlers = {}\n\
+         function Handlers.onHorn(player, data)\n\
+         \tprocess(data)\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Shop.luau")
+    );
+}
+
+#[test]
+fn gb117_uses_the_configured_remote_names() {
+    let fixture = fixture(
+        "MyChassis.Horn:Connect(function(player)\n\
+         \tprocess(player)\n\
+         end)",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let options = Gb117Options {
+        remotes: vec!["MyChassis".to_owned()],
+        sanitizers: vec!["owner".to_owned()],
+    };
+    let findings = gb117::check_project(&fixture.project, &fixture.sources, &switches, &options);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
 }
 
 #[test]

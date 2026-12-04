@@ -13,10 +13,14 @@
 use std::collections::BTreeMap;
 
 use guardblox_syntax::full_moon::ast::{
-    Ast, Call, Expression, FunctionBody, FunctionCall, FunctionDeclaration, Index, LocalAssignment,
-    LocalFunction, Parameter, Prefix, Suffix, Var,
+    Ast, Expression, FunctionBody, FunctionCall, FunctionDeclaration, LocalAssignment,
+    LocalFunction, Parameter,
 };
 use guardblox_syntax::full_moon::visitors::Visitor;
+
+mod target;
+
+use target::{Target, call_handler, is_server_invoke, target};
 
 use crate::cfg::Cfg;
 use crate::lattice::TaintValue;
@@ -67,20 +71,51 @@ pub fn handlers(ast: &Ast) -> Vec<Handler> {
     visitor.handlers
 }
 
-/// Dotted handler targets such as `Connect(Handlers.onValue)`, which a single file
-/// cannot resolve. The project layer follows the first name through `require`.
+/// A handler target that needs the project layer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandlerTarget {
+    /// `Handlers.onValue`: the first name is a local `require`.
+    Path(Vec<String>),
+    /// `require(script.Handlers).onValue`: the call start identifies the inline
+    /// `require`, and `field` is the function on the module.
+    Required { call: usize, field: String },
+}
+
+impl std::fmt::Display for HandlerTarget {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Path(path) => write!(formatter, "{}", path.join(".")),
+            Self::Required { field, .. } => write!(formatter, "require(...).{field}"),
+        }
+    }
+}
+
+/// Dotted and inline-`require` handler targets, which a single file cannot resolve.
 #[must_use]
-pub fn handler_paths(ast: &Ast) -> Vec<Vec<String>> {
+pub fn handler_paths(ast: &Ast) -> Vec<HandlerTarget> {
     let mut visitor = Collect::default();
     visitor.visit_ast(ast);
     visitor.paths
+}
+
+/// The project-resolvable target of one handler expression, if it has a name.
+///
+/// An anonymous function returns `None`: its body is already in the caller's file.
+#[must_use]
+pub fn named_target(expression: &Expression) -> Option<HandlerTarget> {
+    match target(expression)? {
+        Target::Body(_) => None,
+        Target::Name(name) => Some(HandlerTarget::Path(vec![name])),
+        Target::Path(path) => Some(HandlerTarget::Path(path)),
+        Target::Required { call, field } => Some(HandlerTarget::Required { call, field }),
+    }
 }
 
 #[derive(Default)]
 struct Collect {
     handlers: Vec<Handler>,
     named: Vec<String>,
-    paths: Vec<Vec<String>>,
+    paths: Vec<HandlerTarget>,
 }
 
 impl Collect {
@@ -123,7 +158,10 @@ impl Collect {
         match target {
             Target::Body(body) => self.push(body, 1),
             Target::Name(name) => self.named.push(name),
-            Target::Path(path) => self.paths.push(path),
+            Target::Path(path) => self.paths.push(HandlerTarget::Path(path)),
+            Target::Required { call, field } => {
+                self.paths.push(HandlerTarget::Required { call, field });
+            }
         }
     }
 }
@@ -170,142 +208,11 @@ fn is_self(body: &FunctionBody) -> bool {
     )
 }
 
-enum Target<'a> {
-    Body(&'a FunctionBody),
-    Name(String),
-    Path(Vec<String>),
-}
-
-fn target(expression: &Expression) -> Option<Target<'_>> {
-    if let Some(body) = anonymous_function(expression) {
-        return Some(Target::Body(body));
-    }
-
-    if let Some(name) = named_function(expression) {
-        return Some(Target::Name(name));
-    }
-
-    named_path(expression).map(Target::Path)
-}
-
-fn call_handler(call: &FunctionCall) -> Option<Target<'_>> {
-    let mut names = match call.prefix() {
-        Prefix::Name(token) => vec![token.token().to_string()],
-        _ => return None,
-    };
-
-    for suffix in call.suffixes() {
-        match suffix {
-            Suffix::Index(Index::Dot { name, .. }) => names.push(name.token().to_string()),
-            Suffix::Call(Call::MethodCall(method)) => {
-                let method_name = method.name().token().to_string();
-                let event = names.last()?.as_str();
-                if method_name == "Connect" && matches!(event, "OnServerEvent" | "OnServerInvoke") {
-                    return first_argument_expression(method.args()).and_then(target);
-                }
-            }
-            Suffix::Call(Call::AnonymousCall(arguments))
-                if names.last().is_some_and(|event| event == "On") =>
-            {
-                return anonymous_argument(arguments)
-                    .map(Target::Body)
-                    .or_else(|| named_argument(arguments).map(Target::Name));
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-fn named_function(expression: &Expression) -> Option<String> {
-    match expression {
-        Expression::Var(Var::Name(token)) => Some(token.token().to_string()),
-        _ => None,
-    }
-}
-
-/// A dotted variable such as `Handlers.onValue`. A path with one segment is a plain
-/// name and was already handled by [`named_function`].
-fn named_path(expression: &Expression) -> Option<Vec<String>> {
-    let Expression::Var(Var::Expression(variable)) = expression else {
-        return None;
-    };
-    let Prefix::Name(token) = variable.prefix() else {
-        return None;
-    };
-    let mut path = vec![token.token().to_string()];
-
-    for suffix in variable.suffixes() {
-        let Suffix::Index(Index::Dot { name, .. }) = suffix else {
-            return None;
-        };
-        path.push(name.token().to_string());
-    }
-
-    (path.len() > 1).then_some(path)
-}
-
-fn is_server_invoke(variable: &Var) -> bool {
-    let Var::Expression(variable) = variable else {
-        return false;
-    };
-    let mut names = match variable.prefix() {
-        Prefix::Name(token) => vec![token.token().to_string()],
-        _ => return false,
-    };
-    for suffix in variable.suffixes() {
-        if let Suffix::Index(Index::Dot { name, .. }) = suffix {
-            names.push(name.token().to_string());
-        }
-    }
-    names.last().is_some_and(|name| name == "OnServerInvoke")
-}
-
-fn first_argument_expression(
-    arguments: &guardblox_syntax::full_moon::ast::FunctionArgs,
-) -> Option<&Expression> {
-    let guardblox_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
-    else {
-        return None;
-    };
-    arguments.iter().next()
-}
-
-fn anonymous_function(expression: &Expression) -> Option<&FunctionBody> {
-    match expression {
-        Expression::Function(function) => Some(function.body()),
-        Expression::FunctionCall(call) => call.suffixes().find_map(|suffix| match suffix {
-            Suffix::Call(Call::AnonymousCall(arguments)) => anonymous_argument(arguments),
-            Suffix::Call(Call::MethodCall(method)) => anonymous_argument(method.args()),
-            _ => None,
-        }),
-        _ => None,
-    }
-}
-
-fn anonymous_argument(
-    arguments: &guardblox_syntax::full_moon::ast::FunctionArgs,
-) -> Option<&FunctionBody> {
-    let guardblox_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
-    else {
-        return None;
-    };
-    arguments.iter().find_map(anonymous_function)
-}
-
-fn named_argument(arguments: &guardblox_syntax::full_moon::ast::FunctionArgs) -> Option<String> {
-    let guardblox_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
-    else {
-        return None;
-    };
-    arguments.iter().find_map(named_function)
-}
-
 #[cfg(test)]
 mod tests {
     use guardblox_syntax::ParsedFile;
 
-    use super::{handler_paths, handlers};
+    use super::{HandlerTarget, handler_paths, handlers};
 
     #[test]
     fn finds_an_on_server_event_handler() {
@@ -427,7 +334,10 @@ mod tests {
         assert!(handlers(&parsed.ast).is_empty());
         assert_eq!(
             handler_paths(&parsed.ast),
-            [vec!["Handlers".to_owned(), "onMoney".to_owned()]]
+            [HandlerTarget::Path(vec![
+                "Handlers".to_owned(),
+                "onMoney".to_owned()
+            ])]
         );
     }
 
@@ -441,8 +351,24 @@ mod tests {
 
         assert_eq!(
             handler_paths(&parsed.ast),
-            [vec!["Handlers".to_owned(), "onMoney".to_owned()]]
+            [HandlerTarget::Path(vec![
+                "Handlers".to_owned(),
+                "onMoney".to_owned()
+            ])]
         );
+    }
+
+    #[test]
+    fn records_an_inline_require_handler_for_the_project_layer() {
+        let source = "Remote.OnServerEvent:Connect(require(script.Parent.Handlers).onMoney)";
+        let parsed = ParsedFile::parse(source).expect("parse");
+
+        let targets = handler_paths(&parsed.ast);
+        let [HandlerTarget::Required { call, field }] = targets.as_slice() else {
+            panic!("expected one inline require target");
+        };
+        assert_eq!(field, "onMoney");
+        assert_eq!(*call, source.find("require").expect("require"));
     }
 
     #[test]

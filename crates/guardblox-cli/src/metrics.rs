@@ -128,7 +128,7 @@ fn inner(args: &Args) -> Result<ExitCode, Error> {
         if args.hotspots {
             let switches = crate::switches(&config);
             let rules = guardblox_rules::enabled(&switches);
-            let mut findings = crate::analyze::project(&project, &rules, &switches);
+            let mut findings = crate::analyze::project(&project, &rules, &switches, &config);
             findings.extend(crate::drift::check(&project, &switches));
             report.add_hotspots(&findings);
         }
