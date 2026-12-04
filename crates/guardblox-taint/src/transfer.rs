@@ -161,8 +161,12 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
                     // A lookup on a server-owned object returns server data even when the
                     // key came from the client. A lookup on a client-owned object returns
                     // a child whose identity the client chose.
+                    let key = arguments_value(call.args(), state);
                     value = if value.is_tainted() {
                         TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
+                    } else if key.is_tainted() {
+                        // The object is server-owned, but the client chose which one.
+                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
                     } else {
                         TaintValue::CLEAN
                     };
@@ -290,8 +294,12 @@ fn arguments_value_from_call(
                     // A lookup on a server-owned object returns server data even when the
                     // key came from the client. A lookup on a client-owned object returns
                     // a child whose identity the client chose.
+                    let key = arguments_value(call.args(), state);
                     value = if value.is_tainted() {
                         TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
+                    } else if key.is_tainted() {
+                        // The object is server-owned, but the client chose which one.
+                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
                     } else {
                         TaintValue::CLEAN
                     };
@@ -437,6 +445,29 @@ mod tests {
     fn a_known_predicate_is_clean() {
         let value = expression(&expression_of("typeof(amount)"), &state_with_amount());
         assert!(!value.is_tainted());
+    }
+
+    #[test]
+    fn a_server_lookup_with_a_client_key_is_selected_not_owned() {
+        let value = expression(
+            &expression_of("ServerStorage.Items:FindFirstChild(amount)"),
+            &state_with_amount(),
+        );
+        assert!(value.tags.contains(Tags::INSTANCE));
+        assert!(value.tags.contains(Tags::CLIENT_SELECTED));
+        assert!(!value.tags.contains(Tags::CLIENT_OWNED));
+    }
+
+    #[test]
+    fn a_client_owned_receiver_lookup_is_client_owned() {
+        let mut state = state_with_amount();
+        state.assign(
+            &Binding::from("item"),
+            TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED),
+        );
+        let value = expression(&expression_of("item:FindFirstChild(amount)"), &state);
+        assert!(value.tags.contains(Tags::CLIENT_OWNED));
+        assert!(!value.tags.contains(Tags::CLIENT_SELECTED));
     }
 
     #[test]

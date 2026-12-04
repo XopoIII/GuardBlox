@@ -23,6 +23,9 @@ impl Tags {
     pub const TABLE: Self = Self(1 << 3);
     /// A value the client owns or can change, such as a character property.
     pub const CLIENT_OWNED: Self = Self(1 << 4);
+    /// A server-owned instance that the client selected by a key. The object is still
+    /// server data; the client only chose which one.
+    pub const CLIENT_SELECTED: Self = Self(1 << 5);
 
     /// The union of two tag sets.
     #[must_use]

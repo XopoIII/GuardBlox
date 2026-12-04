@@ -1,0 +1,106 @@
+//! A small authorization-check detector shared by the ownership rules.
+//!
+//! This is not a data-flow proof. It asks one question: does the handler contain a
+//! condition (or `assert`) that names the player and one of the configured ownership
+//! markers? A plain mention in a log line does not count, because it is not a branch.
+
+use guardblox_syntax::full_moon::ast::{FunctionBody, FunctionCall, If, Prefix};
+use guardblox_syntax::full_moon::visitors::{Visit, Visitor};
+
+/// Whether the body contains an ownership condition or assertion.
+pub(crate) fn has_ownership_check(body: &FunctionBody, sanitizers: &[String]) -> bool {
+    let mut collect = Collect {
+        found: false,
+        sanitizers,
+    };
+    body.visit(&mut collect);
+    collect.found
+}
+
+struct Collect<'a> {
+    found: bool,
+    sanitizers: &'a [String],
+}
+
+impl Visitor for Collect<'_> {
+    fn visit_if(&mut self, node: &If) {
+        if !self.found && matches(self, node.condition()) {
+            self.found = true;
+        }
+    }
+
+    fn visit_function_call(&mut self, call: &FunctionCall) {
+        if self.found {
+            return;
+        }
+        let asserted = matches!(
+            call.prefix(),
+            Prefix::Name(token) if token.token().to_string() == "assert"
+        );
+        if asserted && matches(self, call) {
+            self.found = true;
+        }
+    }
+}
+
+fn matches(collect: &Collect<'_>, node: &impl std::fmt::Display) -> bool {
+    let text = node.to_string().to_ascii_lowercase();
+    text.contains("player")
+        && collect
+            .sanitizers
+            .iter()
+            .any(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()))
+}
+
+#[cfg(test)]
+mod tests {
+    use guardblox_syntax::ParsedFile;
+
+    use super::has_ownership_check;
+
+    fn body(source: &str) -> guardblox_syntax::full_moon::ast::FunctionBody {
+        let parsed = ParsedFile::parse(source).expect("fixture");
+        let ast = parsed.ast.nodes();
+        let statement = ast.stmts().next().expect("one statement");
+        let guardblox_syntax::full_moon::ast::Stmt::LocalFunction(function) = statement else {
+            panic!("expected a local function");
+        };
+        function.body().clone()
+    }
+
+    fn checked(source: &str) -> bool {
+        has_ownership_check(
+            &body(source),
+            &["owner".to_owned(), "isdescendantof".to_owned()],
+        )
+    }
+
+    #[test]
+    fn an_owner_condition_is_a_check() {
+        assert!(checked(
+            "local function h(player, data)\n\
+             \tif vehicle.Owner.Value ~= player then return end\n\
+             \tapply(data)\n\
+             end"
+        ));
+    }
+
+    #[test]
+    fn a_plain_mention_is_not_a_check() {
+        assert!(!checked(
+            "local function h(player, data)\n\
+             \tprint(\"owner\", player)\n\
+             \tapply(data)\n\
+             end"
+        ));
+    }
+
+    #[test]
+    fn an_assertion_is_a_check() {
+        assert!(checked(
+            "local function h(player)\n\
+             \tassert(vehicle:IsDescendantOf(player.Character))\n\
+             end"
+        ));
+    }
+}

@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.15.0 - 2026-12-04
+
+### Added
+
+- `GB118` (opt-in) `client-selected-instance-destroyed`: a client key selects a
+  server-owned instance through `FindFirstChild*`, and the handler destroys it without an
+  ownership check. This is the consumer for the new `CLIENT_SELECTED` provenance tag.
+- The taint engine tags a lookup on a server-owned receiver with a client key as
+  `CLIENT_SELECTED`. It is deliberately distinct from `CLIENT_OWNED`: `GB109` still treats
+  the selected object's server-owned transform as server data, and `GB111` still reports
+  genuinely client-owned instances.
+- `GB117` reads `OnServerInvoke` assignments in addition to `Connect`.
+- `GB117` finds functions assigned to a module field: `M.onHorn = function(...)` and
+  `M.onHorn = localFunction`.
+- Shared `has_ownership_check`: an ownership marker must appear in a condition or an
+  `assert`, not in a log line. It is used by `GB117` and `GB118`.
+
+### Changed
+
+- `GB117`'s guard detection is AST-based instead of a body-wide substring search. A
+  comment or a `print("owner", player)` no longer counts as an ownership check.
+
+### Measurement
+
+- Vulnerable corpus: 9 of 9 expected findings still produced.
+- Public corpus (35 projects, all rules): still quiet for the taint-era rules; `GB118`
+  produces zero findings, so it stays opt-in.
+- Place corpus: seven real place files, same results as v1.14.0.
+
 ## v1.14.0 - 2026-12-04
 
 ### Added

@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use guardblox_syntax::full_moon::ast::{
-    Ast, Expression, Field, FunctionArgs, FunctionBody, FunctionCall, FunctionDeclaration,
-    LocalFunction, Prefix, Suffix, Var,
+    Assignment, Ast, Expression, Field, FunctionArgs, FunctionBody, FunctionCall,
+    FunctionDeclaration, Index, LocalFunction, Prefix, Suffix, Var,
 };
 use guardblox_syntax::full_moon::tokenizer::Symbol;
 use guardblox_syntax::full_moon::visitors::Visitor;
@@ -57,13 +57,31 @@ impl Visitor for FieldCollector<'_> {
 pub(super) fn functions(ast: &Ast) -> Vec<Function> {
     let mut collect = FunctionCollector {
         functions: Vec::new(),
+        aliases: Vec::new(),
     };
     collect.visit_ast(ast);
+
+    for (field, local) in std::mem::take(&mut collect.aliases) {
+        if let Some(function) = collect
+            .functions
+            .iter()
+            .find(|function| function.name == local)
+            .cloned()
+        {
+            collect.functions.push(Function {
+                name: field,
+                ..function
+            });
+        }
+    }
+
     collect.functions
 }
 
 struct FunctionCollector {
     functions: Vec<Function>,
+    /// `M.field = localFunction`, resolved after the whole file is read.
+    aliases: Vec<(String, String)>,
 }
 
 impl Visitor for FunctionCollector {
@@ -84,6 +102,40 @@ impl Visitor for FunctionCollector {
             body: node.body().clone(),
         });
     }
+
+    fn visit_assignment(&mut self, node: &Assignment) {
+        let Some(name) = node.variables().iter().find_map(field_name) else {
+            return;
+        };
+        let Some(value) = node.expressions().iter().next() else {
+            return;
+        };
+
+        match value {
+            Expression::Function(function) => self.functions.push(Function {
+                name,
+                params: parameters(function.body()),
+                body: function.body().clone(),
+            }),
+            Expression::Var(Var::Name(token)) => {
+                self.aliases.push((name, token.token().to_string()));
+            }
+            _ => {}
+        }
+    }
+}
+
+fn field_name(variable: &Var) -> Option<String> {
+    let Var::Expression(variable) = variable else {
+        return None;
+    };
+    variable
+        .suffixes()
+        .filter_map(|suffix| match suffix {
+            Suffix::Index(Index::Dot { name, .. }) => Some(name.token().to_string()),
+            _ => None,
+        })
+        .last()
 }
 
 fn parameters(body: &FunctionBody) -> Vec<String> {

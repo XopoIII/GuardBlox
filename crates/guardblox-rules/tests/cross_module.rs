@@ -225,6 +225,50 @@ fn gb117_follows_a_named_handler_in_a_module() {
 }
 
 #[test]
+fn gb117_follows_a_function_assigned_to_a_table_field() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         SmeersLightsHandler.OnServerEvent:Connect(Handlers.onHorn)",
+        "local Handlers = {}\n\
+         Handlers.onHorn = function(player, data)\n\
+         \tprocess(data)\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}
+
+#[test]
+fn gb117_follows_an_on_server_invoke_assignment() {
+    let fixture = fixture(
+        "SmeersLightsHandler.OnServerInvoke = onHorn\n\
+         local function onHorn(player, data)\n\
+         \tprocess(data)\n\
+         end",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}
+
+#[test]
 fn gb117_uses_the_configured_remote_names() {
     let fixture = fixture(
         "MyChassis.Horn:Connect(function(player)\n\

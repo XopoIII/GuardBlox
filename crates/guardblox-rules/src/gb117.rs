@@ -15,13 +15,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use guardblox_core::{Finding, Gb117Options, Project, Severity, SourceFile, Span};
 use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
-    Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Suffix,
+    Assignment, Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Index, Suffix, Var,
 };
 use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_syntax::full_moon::visitors::Visitor;
 
 use crate::gb103::resolve;
 use crate::gb113::cross;
+use crate::guard;
 use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
 static META: RuleMeta = RuleMeta {
@@ -52,7 +53,7 @@ impl Rule for Gb117 {
             let Entry::Body { label, span, body } = entry else {
                 continue;
             };
-            if is_guarded(&body, &options.sanitizers) {
+            if guard::has_ownership_check(&body, &options.sanitizers) {
                 continue;
             }
             out.push(report(ctx, &label, span));
@@ -118,7 +119,7 @@ pub fn check_project(
                 }
             };
 
-            if is_guarded(&body, &options.sanitizers) {
+            if guard::has_ownership_check(&body, &options.sanitizers) {
                 continue;
             }
             if seen.insert((source.relative.clone(), span.start)) {
@@ -150,18 +151,48 @@ struct Collect<'a> {
 
 impl Visitor for Collect<'_> {
     fn visit_function_call(&mut self, call: &FunctionCall) {
-        let Some((label, span, argument)) = vehicle_remote(call, self.remotes) else {
+        if !has_connect(call) {
+            return;
+        }
+        let Some(label) = remote_label(&call.to_string(), self.remotes) else {
             return;
         };
+        let Some(span) = span_of(call) else {
+            return;
+        };
+        let Some(argument) = handler_argument(call) else {
+            return;
+        };
+        self.push(label, span, argument);
+    }
 
-        match argument {
+    fn visit_assignment(&mut self, assignment: &Assignment) {
+        if !assignment.variables().iter().any(is_server_invoke) {
+            return;
+        }
+        let Some(expr) = assignment.expressions().iter().next() else {
+            return;
+        };
+        let Some(label) = remote_label(&assignment.to_string(), self.remotes) else {
+            return;
+        };
+        let Some(span) = span_of_node(assignment) else {
+            return;
+        };
+        self.push(label, span, expr);
+    }
+}
+
+impl Collect<'_> {
+    fn push(&mut self, label: String, span: Span, expression: &Expression) {
+        match expression {
             Expression::Function(function) => self.entries.push(Entry::Body {
                 label,
                 span,
                 body: Box::new(function.body().clone()),
             }),
             _ => {
-                if let Some(target) = guardblox_taint::named_target(argument) {
+                if let Some(target) = guardblox_taint::named_target(expression) {
                     self.entries.push(Entry::Named {
                         label,
                         span,
@@ -173,6 +204,37 @@ impl Visitor for Collect<'_> {
     }
 }
 
+fn has_connect(call: &FunctionCall) -> bool {
+    call.suffixes().any(|suffix| {
+        matches!(
+            suffix,
+            Suffix::Call(Call::MethodCall(method))
+                if method.name().token().to_string() == "Connect"
+        )
+    })
+}
+
+fn is_server_invoke(variable: &Var) -> bool {
+    let Var::Expression(variable) = variable else {
+        return false;
+    };
+    variable.suffixes().any(|suffix| {
+        matches!(
+            suffix,
+            Suffix::Index(Index::Dot { name, .. })
+                if name.token().to_string() == "OnServerInvoke"
+        )
+    })
+}
+
+fn remote_label(text: &str, remotes: &[String]) -> Option<String> {
+    let text = text.to_ascii_lowercase();
+    remotes
+        .iter()
+        .find(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()))
+        .cloned()
+}
+
 fn collect(ast: &guardblox_syntax::full_moon::ast::Ast, remotes: &[String]) -> Vec<Entry> {
     let mut collect = Collect {
         entries: Vec::new(),
@@ -180,29 +242,6 @@ fn collect(ast: &guardblox_syntax::full_moon::ast::Ast, remotes: &[String]) -> V
     };
     collect.visit_ast(ast);
     collect.entries
-}
-
-fn vehicle_remote<'a>(
-    call: &'a FunctionCall,
-    remotes: &[String],
-) -> Option<(String, Span, &'a Expression)> {
-    if !call.suffixes().any(|suffix| {
-        matches!(
-            suffix,
-            Suffix::Call(Call::MethodCall(method))
-                if method.name().token().to_string() == "Connect"
-        )
-    }) {
-        return None;
-    }
-
-    let text = call.to_string().to_ascii_lowercase();
-    let label = remotes
-        .iter()
-        .find(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()))?;
-    let span = span_of(call)?;
-    let argument = handler_argument(call)?;
-    Some((label.clone(), span, argument))
 }
 
 fn handler_argument(call: &FunctionCall) -> Option<&Expression> {
@@ -216,16 +255,6 @@ fn handler_argument(call: &FunctionCall) -> Option<&Expression> {
         return None;
     };
     arguments.iter().next()
-}
-
-fn is_guarded(body: &FunctionBody, sanitizers: &[String]) -> bool {
-    let text = body.to_string().to_ascii_lowercase();
-
-    let ownership = sanitizers
-        .iter()
-        .any(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()));
-
-    ownership && text.contains("player")
 }
 
 fn report(ctx: &FileCtx<'_>, label: &str, span: Span) -> Finding {
@@ -250,6 +279,13 @@ fn report(ctx: &FileCtx<'_>, label: &str, span: Span) -> Finding {
         "Resolve the vehicle from the player and compare its `Owner` to the player, \
          or require a session token that was issued to the owner.",
     )
+}
+
+fn span_of_node(node: &impl NodeTrait) -> Option<Span> {
+    Some(Span::new(
+        node.start_position()?.bytes(),
+        node.end_position()?.bytes(),
+    ))
 }
 
 fn span_of(call: &FunctionCall) -> Option<Span> {
@@ -375,6 +411,6 @@ mod tests {
         let super::Entry::Body { body, .. } = &collect.entries[0] else {
             panic!("expected an anonymous body");
         };
-        assert!(super::is_guarded(body, &options.sanitizers));
+        assert!(crate::guard::has_ownership_check(body, &options.sanitizers));
     }
 }

@@ -12,6 +12,7 @@ use guardblox_rules::gb113::Gb113;
 use guardblox_rules::gb114::Gb114;
 use guardblox_rules::gb115::Gb115;
 use guardblox_rules::gb117::Gb117;
+use guardblox_rules::gb118::Gb118;
 use guardblox_rules::{FileCtx, Rule};
 use guardblox_syntax::ParsedFile;
 
@@ -150,6 +151,23 @@ fn gb117_owner_guard() {
          end)",
         "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
          \tprocess(data)\n\
+         end)",
+    );
+}
+
+#[test]
+fn gb118_ownership_guard() {
+    pair(
+        &Gb118,
+        "selected item ownership",
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \tif item.Owner.Value ~= player then return end\n\
+         \titem:Destroy()\n\
+         end)",
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \titem:Destroy()\n\
          end)",
     );
 }

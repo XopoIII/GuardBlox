@@ -40,6 +40,7 @@ pub(crate) struct FileData {
     pub(crate) locked_ranges: Vec<(usize, usize)>,
 }
 
+#[derive(Clone)]
 pub(crate) struct Function {
     pub(crate) name: String,
     pub(crate) params: Vec<String>,

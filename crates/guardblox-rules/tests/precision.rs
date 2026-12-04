@@ -17,6 +17,7 @@ use guardblox_rules::gb113::Gb113;
 use guardblox_rules::gb114::Gb114;
 use guardblox_rules::gb115::Gb115;
 use guardblox_rules::gb117::Gb117;
+use guardblox_rules::gb118::Gb118;
 use guardblox_rules::{FileCtx, Rule};
 
 fn file() -> SourceFile {
@@ -397,6 +398,55 @@ fn gb117_vehicle_remote_ownership() {
         "unrelated remote",
         "Shop.OnServerEvent:Connect(function(player, item)\n\
          \tbuy(player, item)\n\
+         end)",
+        0,
+    );
+    expect(
+        &Gb117,
+        "owner only in a log line",
+        "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+         \tprint(\"owner\", player)\n\
+         \tprocess(data)\n\
+         end)",
+        1,
+    );
+}
+
+#[test]
+fn gb118_client_selected_instance_destruction() {
+    expect(
+        &Gb118,
+        "client key selects a server item",
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \titem:Destroy()\n\
+         end)",
+        1,
+    );
+    expect(
+        &Gb118,
+        "owner comparison",
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \tif item.Owner.Value ~= player then return end\n\
+         \titem:Destroy()\n\
+         end)",
+        0,
+    );
+    expect(
+        &Gb118,
+        "client-owned instance",
+        "Remote.OnServerEvent:Connect(function(player, item)\n\
+         \titem:Destroy()\n\
+         end)",
+        0,
+    );
+    expect(
+        &Gb118,
+        "constant lookup",
+        "Remote.OnServerEvent:Connect(function(player)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(\"Sword\")\n\
+         \titem:Destroy()\n\
          end)",
         0,
     );
