@@ -73,11 +73,13 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
 
     let mut queue = VecDeque::new();
     let mut seen = HashSet::new();
+    let mut handler_files = BTreeSet::new();
     for (file, item) in data.iter().enumerate() {
         let Some(item) = item.as_ref() else {
             continue;
         };
         for handler in guardblox_taint::handlers(&item.parsed.ast) {
+            handler_files.insert(file);
             let key = format!(
                 "@handler:{}",
                 handler
@@ -95,18 +97,11 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
         }
     }
 
+    let mut analyzed = HashSet::new();
     let mut out = Vec::new();
     while let Some(work) = queue.pop_front() {
         if work.analyze {
-            let Some(item) = data[work.file].as_ref() else {
-                continue;
-            };
-            let ctx = FileCtx {
-                file: &item.source,
-                parsed: &item.parsed,
-                dependencies: &[],
-            };
-            analyze_body(work.body.block(), &ctx, &mut out);
+            analyze(&data, work.file, &work.body, &mut analyzed, &mut out);
         }
 
         for call in calls(&work.body) {
@@ -123,9 +118,63 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
         }
     }
 
+    // Dispatcher projects often inject the real module as a field (`deps.market`).
+    // The call graph cannot resolve that field, so fall back to every function in
+    // the files a handler can reach through `require`.
+    let reachable = reachable_files(&data, &handler_files);
+    for file in reachable {
+        let Some(item) = data[file].as_ref() else {
+            continue;
+        };
+        for function in &item.functions {
+            analyze(&data, file, &function.body, &mut analyzed, &mut out);
+        }
+    }
+
     let mut unique = BTreeSet::new();
     out.retain(|finding| unique.insert((finding.path.clone(), finding.span.start)));
     out
+}
+
+fn analyze(
+    data: &[Option<FileData>],
+    file: usize,
+    body: &FunctionBody,
+    analyzed: &mut HashSet<(usize, usize)>,
+    out: &mut Vec<Finding>,
+) {
+    let start = body
+        .start_position()
+        .map_or(0, guardblox_syntax::full_moon::tokenizer::Position::bytes);
+    if !analyzed.insert((file, start)) {
+        return;
+    }
+    let Some(item) = data[file].as_ref() else {
+        return;
+    };
+    let ctx = FileCtx {
+        file: &item.source,
+        parsed: &item.parsed,
+        dependencies: &[],
+    };
+    analyze_body(body.block(), &ctx, out);
+}
+
+fn reachable_files(data: &[Option<FileData>], roots: &BTreeSet<usize>) -> BTreeSet<usize> {
+    let mut reachable = roots.clone();
+    let mut queue: VecDeque<usize> = roots.iter().copied().collect();
+
+    while let Some(file) = queue.pop_front() {
+        let Some(item) = data.get(file).and_then(Option::as_ref) else {
+            continue;
+        };
+        for target in item.requires.values() {
+            if reachable.insert(*target) {
+                queue.push_back(*target);
+            }
+        }
+    }
+    reachable
 }
 
 struct Call {
