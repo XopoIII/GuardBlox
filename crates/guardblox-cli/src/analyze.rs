@@ -21,7 +21,8 @@ pub fn project(
     let collect_modules = guardblox_rules::gb103::enabled(switches)
         || guardblox_rules::gb905::enabled(switches)
         || guardblox_rules::gb906::enabled(switches)
-        || guardblox_rules::gb902::enabled(switches);
+        || guardblox_rules::gb902::enabled(switches)
+        || guardblox_rules::gb116::enabled(switches);
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -62,12 +63,24 @@ pub fn project(
     if guardblox_rules::gb906::enabled(switches) {
         findings.extend(guardblox_rules::gb906::check(project, &modules, switches));
     }
+    let mut specific = Vec::new();
     if guardblox_rules::gb902::enabled(switches) {
-        let specific = guardblox_rules::gb902::check(project, &modules, switches);
-        if !specific.is_empty() {
-            findings.retain(|finding| !guardblox_rules::gb902::supersedes(finding, &specific));
-            findings.extend(specific);
+        specific.extend(guardblox_rules::gb902::check(project, &modules, switches));
+    }
+    if guardblox_rules::gb116::enabled(switches) {
+        let unbounded = guardblox_rules::gb116::check(project, &modules, switches);
+        if !unbounded.is_empty() {
+            specific.retain(|finding: &Finding| {
+                !unbounded
+                    .iter()
+                    .any(|item| item.path == finding.path && item.span == finding.span)
+            });
+            specific.extend(unbounded);
         }
+    }
+    if !specific.is_empty() {
+        findings.retain(|finding| !guardblox_rules::gb902::supersedes(finding, &specific));
+        findings.extend(specific);
     }
 
     findings.sort_by(|left, right| {

@@ -10,7 +10,7 @@
 //! sinks by the handler parameter name. `GB902` is the specific rule for a project with an
 //! IDL, so the analyzer drops the generic finding at the same span and keeps this one.
 
-mod schema;
+pub(crate) mod schema;
 
 #[cfg(test)]
 mod tests;
@@ -43,9 +43,9 @@ pub static GB902: RuleMeta = RuleMeta {
 
 /// A field name from the schema, carried along with the tainted value.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct Label {
-    event: String,
-    field: Option<String>,
+pub(crate) struct Label {
+    pub(crate) event: String,
+    pub(crate) field: Option<String>,
 }
 
 /// One handler body to inspect. `labels` names the parameters that arrived from the schema.
@@ -82,6 +82,20 @@ pub fn check(
     sources: &[(SourceFile, LexedFile)],
     switches: &BTreeMap<String, String>,
 ) -> Vec<Finding> {
+    check_labelled(project, sources, switches)
+        .into_iter()
+        .map(|(finding, _)| finding)
+        .collect()
+}
+
+/// The same findings with the schema label attached, for a rule that needs the field
+/// declaration (`GB116`).
+#[must_use]
+pub(crate) fn check_labelled(
+    project: &Project,
+    sources: &[(SourceFile, LexedFile)],
+    switches: &BTreeMap<String, String>,
+) -> Vec<(Finding, Label)> {
     if !enabled(switches) {
         return Vec::new();
     }
@@ -135,7 +149,8 @@ pub fn check(
                 if !seen.insert((file.relative.clone(), span.start)) {
                     continue;
                 }
-                out.push(finding(file, lexed, span, &label, &sink, &schema, &[]));
+                let item = finding(file, lexed, span, &label, &sink, &schema, &[]);
+                out.push((item, label));
             }
 
             follow(
@@ -161,9 +176,8 @@ pub fn check(
             event: event.clone(),
             field: None,
         };
-        out.push(finding(
-            file, lexed, hit.span, &label, &hit.sink, &schema, &hit.via,
-        ));
+        let item = finding(file, lexed, hit.span, &label, &hit.sink, &schema, &hit.via);
+        out.push((item, label));
     }
 
     out

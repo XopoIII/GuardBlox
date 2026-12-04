@@ -17,6 +17,22 @@ pub struct EventSchema {
     pub path: PathBuf,
     pub line: usize,
     pub shape: Shape,
+    /// Field name to the declared Blink type, for `GB116`.
+    pub fields: BTreeMap<String, String>,
+}
+
+impl EventSchema {
+    /// The declared type of one field.
+    #[must_use]
+    pub fn field_type(&self, field: &str) -> Option<&str> {
+        self.fields.get(field).map(String::as_str)
+    }
+
+    /// Whether the field has no declared range or length bound.
+    #[must_use]
+    pub fn is_unbounded(&self, field: &str) -> bool {
+        self.field_type(field).is_some_and(is_unbounded_type)
+    }
 }
 
 /// The values a handler receives from an event.
@@ -73,7 +89,7 @@ fn collect(idl: &Idl, path: &std::path::Path, events: &mut BTreeMap<String, Even
         if event.from() != Some("Client") {
             continue;
         }
-        let Some(shape) = shape(idl, &event.data) else {
+        let Some((shape, fields)) = shape(idl, &event.data) else {
             continue;
         };
         events
@@ -82,26 +98,68 @@ fn collect(idl: &Idl, path: &std::path::Path, events: &mut BTreeMap<String, Even
                 path: path.to_path_buf(),
                 line: event.line,
                 shape,
+                fields,
             });
     }
 }
 
-fn shape(idl: &Idl, data: &Data) -> Option<Shape> {
+fn shape(idl: &Idl, data: &Data) -> Option<(Shape, BTreeMap<String, String>)> {
     match data {
         Data::None => None,
         Data::Named(name) => idl
             .resolve_struct(name)
-            .and_then(|item| struct_shape(&item.fields))
-            .or(Some(Shape::Value)),
+            .map_or(Some((Shape::Value, BTreeMap::new())), |item| {
+                Some((struct_shape(&item.fields)?, field_types(&item.fields)))
+            }),
         Data::Pack(fields) => {
             let labels = fields
                 .iter()
                 .enumerate()
                 .map(|(index, field)| label(field, index))
                 .collect::<Vec<_>>();
-            (!labels.is_empty()).then_some(Shape::Pack(labels))
+            let types = fields
+                .iter()
+                .enumerate()
+                .map(|(index, field)| (label(field, index), field.ty.clone()))
+                .collect();
+            (!labels.is_empty()).then_some((Shape::Pack(labels), types))
         }
-        Data::Struct(fields) => struct_shape(fields),
+        Data::Struct(fields) => Some((struct_shape(fields)?, field_types(fields))),
+    }
+}
+
+fn field_types(fields: &[Field]) -> BTreeMap<String, String> {
+    fields
+        .iter()
+        .filter_map(|field| field.name.clone().map(|name| (name, field.ty.clone())))
+        .collect()
+}
+
+/// Whether a Blink type has no declared range or length bound.
+///
+/// `u8` and `i16` are bounded by their width. `f32`, `f64`, `f16` and `string`
+/// are unbounded unless the declaration adds `(...)`. An open range (`0..` or
+/// `..100`) is still unbounded.
+#[must_use]
+pub fn is_unbounded_type(ty: &str) -> bool {
+    let ty = ty.trim().trim_end_matches('?');
+    let ty = ty.split('[').next().unwrap_or(ty);
+    let (base, range) = ty.split_once('(').map_or((ty, None), |(base, range)| {
+        (base, Some(range.trim_end_matches(')')))
+    });
+
+    match base.trim() {
+        "f16" | "f32" | "f64" | "string" => range.is_none_or(|range| !bounded_range(range)),
+        _ => false,
+    }
+}
+
+fn bounded_range(range: &str) -> bool {
+    let range = range.trim();
+    if let Some((lower, upper)) = range.split_once("..") {
+        !lower.trim().is_empty() && !upper.trim().is_empty()
+    } else {
+        !range.is_empty()
     }
 }
 
