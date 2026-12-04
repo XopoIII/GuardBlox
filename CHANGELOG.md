@@ -1,5 +1,43 @@
 # Changelog
 
+## v1.9.0 - 2026-12-04
+
+### Added
+
+- `guardblox studio`: analyze the scripts in an open Roblox Studio place through Studio's
+  built-in MCP server. No plugin and no local HTTP bridge; the command reads the place,
+  maps instance paths, skips generated files and runs the normal analyzer.
+- Taint engine: a hand-rolled worklist over a three-value lattice, with tags, sanitizers,
+  branch facts, a per-function CFG, handler discovery and project-level call following.
+- Six opt-in rules built on the engine: `GB110` (untrusted number reaches persistent
+  state), `GB111` (instance spoofing), `GB113` (yield before state commit), `GB114`
+  (unvalidated UTF-8 and table bombs), `GB115` (client-owned character property) and
+  `GB116` (unbounded Blink IDL field).
+- `GB113` follows a handler into local functions, required modules, injected dependency
+  fields, lock wrappers and `pcall` callbacks, and recognises a session recheck after a
+  yield.
+- Structured remediation: every new rule carries `exploit` and `remediation`, printed by
+  the human output and carried by JSON, SARIF `properties` and MCP.
+- `--fix`: dry-run by default, with `Safe`, `Migration` and `ReviewRequired` levels,
+  overlap and UTF-8 checks, and a reparse before writing.
+- `guardblox lsp`: a stdio Language Server that publishes file-level diagnostics for the
+  open document.
+- `--format markdown` for pull requests and step summaries, and `--format badge` for a
+  static SVG shield.
+- GitHub Action `summary` input appends the Markdown table to the step summary.
+- Agent templates: `templates/CLAUDE.md` and `templates/.cursorrules`.
+- The precision corpus now covers 36 recent projects and the report names the rules that
+  fired.
+
+### Changed
+
+- `GB113` became a project-level rule as well as a handler rule; a race inside a required
+  module is reported at the module that contains it.
+- `GB116` supersedes `GB902` at the same span when both are enabled.
+- The LSP is file-level only; project rules that need a sourcemap stay on the command line.
+- New rules remain opt-in until the corpus shows the patterns and the false-positive rate
+  is measured.
+
 ## v1.8.1 - 2026-12-04
 
 - Refresh the GitHub Action listing: update the README, description and tags so the action is discoverable by "luau".

@@ -251,7 +251,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-cli"
-version = "1.8.1"
+version = "1.9.0"
 dependencies = [
  "clap",
  "guardblox-core",
@@ -261,11 +261,12 @@ dependencies = [
  "guardblox-syntax",
  "guardblox-taint",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]
 name = "guardblox-core"
-version = "1.8.1"
+version = "1.9.0"
 dependencies = [
  "globset",
  "ignore",
@@ -277,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-metrics"
-version = "1.8.1"
+version = "1.9.0"
 dependencies = [
  "guardblox-core",
  "guardblox-rules",
@@ -288,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-report"
-version = "1.8.1"
+version = "1.9.0"
 dependencies = [
  "guardblox-core",
  "serde",
@@ -297,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-rules"
-version = "1.8.1"
+version = "1.9.0"
 dependencies = [
  "guardblox-core",
  "guardblox-syntax",
@@ -306,14 +307,14 @@ dependencies = [
 
 [[package]]
 name = "guardblox-syntax"
-version = "1.8.1"
+version = "1.9.0"
 dependencies = [
  "full_moon",
 ]
 
 [[package]]
 name = "guardblox-taint"
-version = "1.8.1"
+version = "1.9.0"
 dependencies = [
  "guardblox-syntax",
 ]

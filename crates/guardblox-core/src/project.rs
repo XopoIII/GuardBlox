@@ -49,6 +49,8 @@ pub enum ModelSource {
     Generated(PathBuf),
     ProjectFile(PathBuf),
     Suffixes,
+    /// The open place in Roblox Studio, read through its MCP server.
+    Studio,
 }
 
 impl ModelSource {
@@ -61,6 +63,7 @@ impl ModelSource {
             Self::Generated(path) => format!("generated with rojo ({})", path.display()),
             Self::ProjectFile(path) => format!("project file ({})", path.display()),
             Self::Suffixes => "filename suffixes only".to_owned(),
+            Self::Studio => "Roblox Studio (MCP)".to_owned(),
         }
     }
 }

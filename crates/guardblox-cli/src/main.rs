@@ -7,6 +7,7 @@ mod fix;
 mod lsp;
 mod mcp;
 mod metrics;
+mod studio;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -86,6 +87,8 @@ enum Command {
     Lsp,
     /// Measure raw lines and cyclomatic complexity, like Radon.
     Metrics(metrics::Args),
+    /// Analyze the scripts in an open Roblox Studio place through its MCP server.
+    Studio(studio::Args),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -133,6 +136,15 @@ fn main() -> ExitCode {
         Some(Command::Mcp) => return mcp::serve(),
         Some(Command::Lsp) => return lsp::serve(),
         Some(Command::Metrics(args)) => return metrics::run(args),
+        Some(Command::Studio(args)) => {
+            return match studio::run(args) {
+                Ok(code) => code,
+                Err(error) => {
+                    eprintln!("guardblox: {error}");
+                    ExitCode::from(2)
+                }
+            };
+        }
         None => {}
     }
 
@@ -284,8 +296,13 @@ fn emit(
 /// Rule switches, with `GUARDBLOX_ALL_RULES=1` turning every rule on. Development mode
 /// shows what the scanner has before a rule's default is decided.
 pub(crate) fn switches(config: &Config) -> BTreeMap<String, String> {
-    let all =
-        std::env::var("GUARDBLOX_ALL_RULES").is_ok_and(|value| value == "1" || value == "true");
+    switches_with(config, false)
+}
+
+/// Rule switches with an explicit `--all-rules` flag in addition to the environment.
+pub(crate) fn switches_with(config: &Config, force_all: bool) -> BTreeMap<String, String> {
+    let all = force_all
+        || std::env::var("GUARDBLOX_ALL_RULES").is_ok_and(|value| value == "1" || value == "true");
 
     if all {
         guardblox_rules::all_on()

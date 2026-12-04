@@ -60,6 +60,7 @@ also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/Guar
 | Baseline | done |
 | BlinkBlox IDL rules | done |
 | MCP server | done |
+| Roblox Studio (read-only, via its MCP server) | done |
 | LSP server | done |
 | Fix suggestions (`--fix`, dry-run by default) | done |
 | Markdown and SVG output | done |
@@ -111,6 +112,9 @@ guardblox mcp
 
 # speak LSP on stdio, for an editor
 guardblox lsp
+
+# analyze the scripts in an open Roblox Studio place
+guardblox studio
 
 # a pull request or step summary
 guardblox --format markdown
@@ -178,7 +182,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.8.1
+      - uses: XopoIII/GuardBlox@v1.9.0
         with:
           path: .
           args: --format sarif
@@ -277,18 +281,20 @@ server trusts.
 follows a remote argument across modules until it reaches a write, a DataStore, a Kick,
 or another module, and reports the crossing of the client-to-server trust boundary.
 
-**Does it support Roblox Studio projects?** Yes, via a Rojo sourcemap. If `sourcemap.json`
-is missing, GuardBlox generates it with `rojo sourcemap`, then caches it under
-`.guardblox/`.
+**Does it support Roblox Studio projects?** Yes, in two ways. A Rojo project is analyzed
+from the filesystem and the sourcemap; if `sourcemap.json` is missing, GuardBlox generates
+it with `rojo sourcemap` and caches it under `.guardblox/`. An open place is analyzed with
+`guardblox studio`, which reads the scripts through Studio's own MCP server, with no plugin
+and no Rojo tree.
 
-**What output formats are supported?** Human, JSON, and SARIF 2.1.0, plus a baseline file
-for adopting it on a legacy codebase.
+**What output formats are supported?** Human, JSON, SARIF 2.1.0, Markdown and an SVG
+badge, plus a baseline file for adopting it on a legacy codebase.
 
 **Can I add my own rules?** Yes. Put Luau files in `.guardblox/rules/`; they run through
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.8.1`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.9.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 
