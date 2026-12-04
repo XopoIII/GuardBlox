@@ -53,7 +53,7 @@ impl Rule for Gb118 {
             return Vec::new();
         }
 
-        let sanitizers = sanitizers();
+        let sanitizers: Vec<String> = SANITIZERS.iter().map(|name| (*name).to_owned()).collect();
         let mut out: Vec<Finding> = Vec::new();
 
         for handler in handlers(&ctx.parsed.ast) {
@@ -93,8 +93,15 @@ pub fn check_project(
         return Vec::new();
     }
 
-    let sanitizers = sanitizers();
-    crate::flow::run(project, sources, project_sink, Some(&sanitizers))
+    let sanitizers: Vec<String> = SANITIZERS.iter().map(|name| (*name).to_owned()).collect();
+    let mut out = crate::flow::run(project, sources, project_sink, Some(&sanitizers));
+    out.sort_by(|left, right| {
+        left.path
+            .cmp(&right.path)
+            .then(left.span.start.cmp(&right.span.start))
+    });
+    out.dedup_by(|left, right| left.path == right.path && left.span == right.span);
+    out
 }
 
 fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State, guarded: bool) -> Vec<Finding> {
@@ -102,10 +109,6 @@ fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State, guarded: bool
         return Vec::new();
     }
     report(ctx, node, state).into_iter().collect()
-}
-
-fn sanitizers() -> Vec<String> {
-    SANITIZERS.iter().map(|name| (*name).to_owned()).collect()
 }
 
 fn report(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Option<Finding> {

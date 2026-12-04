@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.16.0 - 2026-12-04
+
+### Added
+
+- `GB118` follows the client-selected key into a required module. The project pass now
+  carries an ownership-guard flag through `flow::run`; a guard in the caller or the callee
+  suppresses the finding, and one unguarded caller keeps it.
+- Cross-module `GB118` fixtures: sink in a module, caller guard, and two callers where one
+  is unguarded.
+
+### Changed
+
+- `flow::run` takes an optional ownership-marker list and a sink that receives the guard
+  flag. `GB110`, `GB111` and `GB114` pass `None` and ignore the flag, so their behavior is
+  unchanged.
+- `GB118`'s product path is the project pass. The per-file pass remains for the synthetic
+  rule tests and the same-file shape.
+
+### Measurement
+
+- Vulnerable corpus: 9 of 9 expected findings still produced.
+- Public corpus (35 projects, all rules): still quiet for the taint-era rules; `GB118`
+  remains without findings and opt-in.
+- Place corpus: seven real place files, same results as v1.15.0.
+- Cross-module suite: 14 cases.
+
 ## v1.15.0 - 2026-12-04
 
 ### Added
