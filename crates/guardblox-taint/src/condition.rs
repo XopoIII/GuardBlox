@@ -74,7 +74,9 @@ fn binary_facts(lhs: &Expression, binop: &BinOp, rhs: &Expression) -> ConditionF
         BinOp::LessThan(_) | BinOp::LessThanEqual(_) => length_bound(lhs)
             .or_else(|| magnitude_bound(lhs))
             .unwrap_or_default(),
-        BinOp::GreaterThan(_) | BinOp::GreaterThanEqual(_) => length_bound(rhs).unwrap_or_default(),
+        BinOp::GreaterThan(_) | BinOp::GreaterThanEqual(_) => {
+            length_bound_false(lhs).unwrap_or_default()
+        }
         BinOp::And(_) => facts(lhs).merge_true(facts(rhs)),
         BinOp::Or(_) => facts(lhs).merge_false(facts(rhs)),
         _ => ConditionFacts::default(),
@@ -123,14 +125,26 @@ fn parent_binding(expression: &Expression) -> Option<Binding> {
 }
 
 fn length_bound(expression: &Expression) -> Option<ConditionFacts> {
+    let binding = hash_binding(expression)?;
+    Some(ConditionFacts::true_only(binding, Sanitizer::BoundedLength))
+}
+
+fn length_bound_false(expression: &Expression) -> Option<ConditionFacts> {
+    let binding = hash_binding(expression)?;
+    Some(ConditionFacts::false_only(
+        binding,
+        Sanitizer::BoundedLength,
+    ))
+}
+
+fn hash_binding(expression: &Expression) -> Option<Binding> {
     let Expression::UnaryOperator { unop, expression } = expression else {
         return None;
     };
     if !matches!(unop, UnOp::Hash(_)) {
         return None;
     }
-    let binding = binding_of(expression)?;
-    Some(ConditionFacts::true_only(binding, Sanitizer::BoundedLength))
+    binding_of(expression)
 }
 
 fn magnitude_bound(expression: &Expression) -> Option<ConditionFacts> {
@@ -374,6 +388,11 @@ mod tests {
     #[test]
     fn a_hash_bound_sanitizes_the_true_branch() {
         assert!(true_has("#name <= 32", Sanitizer::BoundedLength));
+    }
+
+    #[test]
+    fn an_upper_bound_sanitizes_the_false_branch() {
+        assert!(false_has("#name > 64", Sanitizer::BoundedLength));
     }
 
     #[test]
