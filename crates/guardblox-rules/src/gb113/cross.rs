@@ -14,7 +14,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use guardblox_core::{Finding, Project, SourceFile};
 use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
-    Ast, FunctionBody, FunctionCall, FunctionDeclaration, LocalFunction, Prefix, Suffix,
+    Ast, Expression, FunctionArgs, FunctionBody, FunctionCall, FunctionDeclaration, LocalFunction,
+    Prefix, Suffix,
 };
 use guardblox_syntax::full_moon::node::Node as _;
 use guardblox_syntax::full_moon::visitors::{Visit, Visitor};
@@ -31,22 +32,47 @@ struct FileData {
     functions: Vec<Function>,
     requires: BTreeMap<String, usize>,
     locals: BTreeMap<String, usize>,
+    locked_ranges: Vec<(usize, usize)>,
+    locked_names: BTreeSet<String>,
 }
 
 struct Function {
     name: String,
     body: FunctionBody,
+    locked: bool,
 }
 
 struct Work {
     file: usize,
     body: FunctionBody,
     analyze: bool,
+    locked: bool,
 }
 
 pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> Vec<Finding> {
     let files: Vec<&SourceFile> = sources.iter().map(|(file, _)| file).collect();
     let index = resolve::Index::build(project, &files);
+    let data = build_data(sources, &index);
+
+    let mut queue = VecDeque::new();
+    let mut seen = HashSet::new();
+    let mut handler_files = BTreeSet::new();
+    seed_handlers(&data, &mut queue, &mut seen, &mut handler_files);
+
+    let mut analyzed = HashSet::new();
+    let mut out = Vec::new();
+    run_queue(&data, &mut queue, &mut seen, &mut analyzed, &mut out);
+    fallback(&data, &handler_files, &mut analyzed, &mut out);
+
+    let mut unique = BTreeSet::new();
+    out.retain(|finding| unique.insert((finding.path.clone(), finding.span.start)));
+    out
+}
+
+fn build_data(
+    sources: &[(SourceFile, LexedFile)],
+    index: &resolve::Index<'_>,
+) -> Vec<Option<FileData>> {
     let mut data: Vec<Option<FileData>> = Vec::with_capacity(sources.len());
 
     for (position, (source, lexed)) in sources.iter().enumerate() {
@@ -58,9 +84,20 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
             data.push(None);
             continue;
         };
-        let functions = functions(&parsed.ast);
+        let locked_ranges = lock_ranges(&parsed.ast);
+        let functions = functions(&parsed.ast, &locked_ranges);
+        let mut locked_names = BTreeSet::new();
+        for function in &functions {
+            for call in calls(&function.body, &locked_ranges) {
+                if call.locked
+                    && let Some(name) = call.path.last().or(call.method.as_ref())
+                {
+                    locked_names.insert(name.clone());
+                }
+            }
+        }
         let tokens = Significant::from_lexed(lexed);
-        let requires = requires(&tokens, &index, position);
+        let requires = requires(&tokens, index, position);
         let locals = local_modules(&tokens, &requires);
         data.push(Some(FileData {
             source: source.clone(),
@@ -68,12 +105,20 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
             functions,
             requires,
             locals,
+            locked_ranges,
+            locked_names,
         }));
     }
 
-    let mut queue = VecDeque::new();
-    let mut seen = HashSet::new();
-    let mut handler_files = BTreeSet::new();
+    data
+}
+
+fn seed_handlers(
+    data: &[Option<FileData>],
+    queue: &mut VecDeque<Work>,
+    seen: &mut HashSet<(usize, String)>,
+    handler_files: &mut BTreeSet<usize>,
+) {
     for (file, item) in data.iter().enumerate() {
         let Some(item) = item.as_ref() else {
             continue;
@@ -92,54 +137,72 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
                     file,
                     body: handler.body,
                     analyze: false,
+                    locked: false,
                 });
             }
         }
     }
+}
 
-    let mut analyzed = HashSet::new();
-    let mut out = Vec::new();
+fn run_queue(
+    data: &[Option<FileData>],
+    queue: &mut VecDeque<Work>,
+    seen: &mut HashSet<(usize, String)>,
+    analyzed: &mut HashSet<(usize, usize)>,
+    out: &mut Vec<Finding>,
+) {
     while let Some(work) = queue.pop_front() {
         if work.analyze {
-            analyze(&data, work.file, &work.body, &mut analyzed, &mut out);
+            analyze(data, work.file, &work.body, work.locked, analyzed, out);
         }
 
-        for call in calls(&work.body) {
-            if let Some((file, function)) = resolve_call(&data, work.file, &call) {
+        let Some(item) = data[work.file].as_ref() else {
+            continue;
+        };
+        for call in calls(&work.body, &item.locked_ranges) {
+            if let Some((file, function)) = resolve_call(data, work.file, &call) {
                 let key = format!("{}:{}", file, function.name);
                 if seen.insert((file, key.clone())) {
                     queue.push_back(Work {
                         file,
                         body: function.body.clone(),
                         analyze: true,
+                        locked: work.locked || call.locked,
                     });
                 }
             }
         }
     }
+}
 
-    // Dispatcher projects often inject the real module as a field (`deps.market`).
-    // The call graph cannot resolve that field, so fall back to every function in
-    // the files a handler can reach through `require`.
-    let reachable = reachable_files(&data, &handler_files);
-    for file in reachable {
+fn fallback(
+    data: &[Option<FileData>],
+    handler_files: &BTreeSet<usize>,
+    analyzed: &mut HashSet<(usize, usize)>,
+    out: &mut Vec<Finding>,
+) {
+    for file in reachable_files(data, handler_files) {
         let Some(item) = data[file].as_ref() else {
             continue;
         };
         for function in &item.functions {
-            analyze(&data, file, &function.body, &mut analyzed, &mut out);
+            analyze(
+                data,
+                file,
+                &function.body,
+                function.locked || item.locked_names.contains(&function.name),
+                analyzed,
+                out,
+            );
         }
     }
-
-    let mut unique = BTreeSet::new();
-    out.retain(|finding| unique.insert((finding.path.clone(), finding.span.start)));
-    out
 }
 
 fn analyze(
     data: &[Option<FileData>],
     file: usize,
     body: &FunctionBody,
+    locked: bool,
     analyzed: &mut HashSet<(usize, usize)>,
     out: &mut Vec<Finding>,
 ) {
@@ -157,7 +220,7 @@ fn analyze(
         parsed: &item.parsed,
         dependencies: &[],
     };
-    analyze_body(body.block(), &ctx, out);
+    analyze_body(body.block(), &ctx, locked, out);
 }
 
 fn reachable_files(data: &[Option<FileData>], roots: &BTreeSet<usize>) -> BTreeSet<usize> {
@@ -180,27 +243,32 @@ fn reachable_files(data: &[Option<FileData>], roots: &BTreeSet<usize>) -> BTreeS
 struct Call {
     path: Vec<String>,
     method: Option<String>,
+    locked: bool,
 }
 
-fn calls(body: &FunctionBody) -> Vec<Call> {
-    let mut collect = CallCollector { calls: Vec::new() };
+fn calls(body: &FunctionBody, ranges: &[(usize, usize)]) -> Vec<Call> {
+    let mut collect = CallCollector {
+        calls: Vec::new(),
+        ranges,
+    };
     body.block().visit(&mut collect);
     collect.calls
 }
 
-struct CallCollector {
+struct CallCollector<'a> {
     calls: Vec<Call>,
+    ranges: &'a [(usize, usize)],
 }
 
-impl Visitor for CallCollector {
+impl Visitor for CallCollector<'_> {
     fn visit_function_call(&mut self, call: &FunctionCall) {
-        if let Some(info) = call_info(call) {
+        if let Some(info) = call_info(call, self.ranges) {
             self.calls.push(info);
         }
     }
 }
 
-fn call_info(call: &FunctionCall) -> Option<Call> {
+fn call_info(call: &FunctionCall, ranges: &[(usize, usize)]) -> Option<Call> {
     let mut path = match call.prefix() {
         Prefix::Name(token) => vec![token.token().to_string()],
         _ => return None,
@@ -220,7 +288,17 @@ fn call_info(call: &FunctionCall) -> Option<Call> {
         }
     }
 
-    Some(Call { path, method })
+    let start = call
+        .start_position()
+        .map_or(0, guardblox_syntax::full_moon::tokenizer::Position::bytes);
+    let locked = ranges
+        .iter()
+        .any(|(from, to)| start >= *from && start < *to);
+    Some(Call {
+        path,
+        method,
+        locked,
+    })
 }
 
 fn resolve_call<'a>(
@@ -269,24 +347,27 @@ fn resolve_call<'a>(
     None
 }
 
-fn functions(ast: &Ast) -> Vec<Function> {
+fn functions(ast: &Ast, ranges: &[(usize, usize)]) -> Vec<Function> {
     let mut collect = FunctionCollector {
         functions: Vec::new(),
+        ranges,
     };
     collect.visit_ast(ast);
     collect.functions
 }
 
-struct FunctionCollector {
+struct FunctionCollector<'a> {
     functions: Vec<Function>,
+    ranges: &'a [(usize, usize)],
 }
 
-impl Visitor for FunctionCollector {
+impl Visitor for FunctionCollector<'_> {
     fn visit_function_declaration(&mut self, node: &FunctionDeclaration) {
         if let Some(name) = node.name().names().iter().last() {
             self.functions.push(Function {
                 name: name.token().to_string(),
                 body: node.body().clone(),
+                locked: body_locked(node.body(), self.ranges),
             });
         }
     }
@@ -295,8 +376,85 @@ impl Visitor for FunctionCollector {
         self.functions.push(Function {
             name: node.name().token().to_string(),
             body: node.body().clone(),
+            locked: body_locked(node.body(), self.ranges),
         });
     }
+}
+
+fn body_locked(body: &FunctionBody, ranges: &[(usize, usize)]) -> bool {
+    let start = body
+        .block()
+        .start_position()
+        .map_or(0, guardblox_syntax::full_moon::tokenizer::Position::bytes);
+    ranges
+        .iter()
+        .any(|(from, to)| start >= *from && start < *to)
+}
+
+fn lock_ranges(ast: &Ast) -> Vec<(usize, usize)> {
+    let mut collect = LockCollector { ranges: Vec::new() };
+    collect.visit_ast(ast);
+    collect.ranges
+}
+
+struct LockCollector {
+    ranges: Vec<(usize, usize)>,
+}
+
+impl Visitor for LockCollector {
+    fn visit_function_call(&mut self, call: &FunctionCall) {
+        if !is_lock_wrapper(call) {
+            return;
+        }
+        let Some(arguments) = call.suffixes().find_map(|suffix| match suffix {
+            Suffix::Call(guardblox_syntax::full_moon::ast::Call::AnonymousCall(arguments)) => {
+                Some(arguments.as_ref())
+            }
+            Suffix::Call(guardblox_syntax::full_moon::ast::Call::MethodCall(method)) => {
+                Some(method.args())
+            }
+            _ => None,
+        }) else {
+            return;
+        };
+        let FunctionArgs::Parentheses { arguments, .. } = arguments else {
+            return;
+        };
+        for argument in arguments {
+            if let Expression::Function(function) = argument
+                && let Some((from, to)) = range(function.body().block())
+            {
+                self.ranges.push((from, to));
+            }
+        }
+    }
+}
+
+fn is_lock_wrapper(call: &FunctionCall) -> bool {
+    let name = call
+        .suffixes()
+        .find_map(|suffix| match suffix {
+            Suffix::Call(guardblox_syntax::full_moon::ast::Call::MethodCall(method)) => {
+                Some(method.name().token().to_string())
+            }
+            _ => None,
+        })
+        .or_else(|| match call.prefix() {
+            Prefix::Name(token) => Some(token.token().to_string()),
+            _ => None,
+        });
+    name.is_some_and(|name| {
+        matches!(
+            name.as_str(),
+            "locked" | "withLock" | "lock" | "synchronize" | "with_lock"
+        )
+    })
+}
+
+fn range(node: &impl guardblox_syntax::full_moon::node::Node) -> Option<(usize, usize)> {
+    let start = node.start_position()?.bytes();
+    let end = node.end_position()?.bytes();
+    Some((start, end))
 }
 
 fn local_modules(

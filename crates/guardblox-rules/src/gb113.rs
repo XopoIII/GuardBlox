@@ -47,7 +47,7 @@ impl Rule for Gb113 {
 
         let mut out = Vec::new();
         for handler in guardblox_taint::handlers(&ctx.parsed.ast) {
-            analyze_body(handler.body.block(), ctx, &mut out);
+            analyze_body(handler.body.block(), ctx, false, &mut out);
         }
         out
     }
@@ -78,10 +78,14 @@ pub fn check(
 }
 
 /// Run the race walk over one function body.
-pub(super) fn analyze_body(block: &Block, ctx: &FileCtx<'_>, out: &mut Vec<Finding>) {
+pub(super) fn analyze_body(block: &Block, ctx: &FileCtx<'_>, locked: bool, out: &mut Vec<Finding>) {
     let cfg = Cfg::build(block);
     let mut seen = HashSet::new();
-    walk(&cfg, cfg.entry(), Race::default(), ctx, out, &mut seen);
+    let state = Race {
+        locked,
+        ..Race::default()
+    };
+    walk(&cfg, cfg.entry(), state, ctx, out, &mut seen);
 }
 
 /// Whether a write path is open, and whether a lock was taken before the yield.
@@ -265,11 +269,40 @@ fn call_events(call: &FunctionCall, out: &mut Vec<Event>) {
             }
         }
     }
+    if condition::call_path(call)
+        .last()
+        .is_some_and(|name| matches!(name.as_str(), "pcall" | "xpcall"))
+    {
+        let arguments: Vec<&Expression> = call
+            .suffixes()
+            .filter_map(|suffix| match suffix {
+                Suffix::Call(Call::AnonymousCall(arguments)) => Some(argument_values(arguments)),
+                Suffix::Call(Call::MethodCall(method)) => Some(argument_values(method.args())),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        for argument in arguments {
+            if let Expression::Function(function) = argument {
+                linear_events(function.body().block(), out);
+            }
+        }
+    }
+
     if is_yield_call(call) {
         out.push(Event::Yield);
     }
     if is_lock_call(call) {
         out.push(Event::Lock);
+    }
+}
+
+fn linear_events(block: &Block, out: &mut Vec<Event>) {
+    for statement in block.stmts() {
+        out.extend(events(&Node::Stmt(statement)));
+    }
+    if let Some(last) = block.last_stmt() {
+        out.extend(events(&Node::Last(last)));
     }
 }
 
@@ -610,5 +643,98 @@ mod tests {
 
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].path, PathBuf::from("src/server/Market.luau"));
+    }
+    #[test]
+    fn a_lock_wrapper_suppresses_a_callee_race() {
+        use std::collections::BTreeMap;
+        use std::path::PathBuf;
+
+        use guardblox_core::{FileKind, ModelSource, Project, RunContext, SourceFile};
+        use guardblox_syntax::ParsedFile;
+
+        fn run(locked: bool) -> usize {
+            let root = std::env::temp_dir().join(format!(
+                "guardblox-gb113-lock-{}-{}",
+                std::process::id(),
+                locked
+            ));
+            let source = root.join("src/server");
+            std::fs::create_dir_all(&source).expect("temp project");
+            let main_path = source.join("Main.server.luau");
+            let market_path = source.join("Market.luau");
+            std::fs::write(
+                &main_path,
+                "local Market = require(script.Parent.Market)\n\
+                 Remote.OnServerEvent:Connect(function(player)\n\
+                 \tMarket.buy(player.UserId)\n\
+                 end)\n",
+            )
+            .expect("main");
+            let body = if locked {
+                "return locked(userId, function()\n\
+                 \t\tstake(userId)\n\
+                 \tend)\n"
+            } else {
+                "stake(userId)\n"
+            };
+            let text = format!(
+                "local Market = {{}}\n\
+                 local function locked(_userId, body) return body() end\n\
+                 local function stake(userId)\n\
+                 \tlocal profile = Profiles[userId]\n\
+                 \tif profile.Coins < 10 then return end\n\
+                 \tpcall(function() return Listings:GetAsync(\"k\") end)\n\
+                 \tprofile.Coins -= 10\n\
+                 end\n\
+                 function Market.buy(userId)\n\
+                 \t{body}\
+                 end\n\
+                 return Market\n"
+            );
+            std::fs::write(&market_path, text).expect("market");
+
+            let files = vec![
+                SourceFile {
+                    path: main_path,
+                    relative: PathBuf::from("src/server/Main.server.luau"),
+                    kind: FileKind::Luau,
+                    instance_path: String::new(),
+                    class_name: "Script".to_owned(),
+                    run_context: RunContext::Server,
+                },
+                SourceFile {
+                    path: market_path,
+                    relative: PathBuf::from("src/server/Market.luau"),
+                    kind: FileKind::Luau,
+                    instance_path: String::new(),
+                    class_name: "ModuleScript".to_owned(),
+                    run_context: RunContext::Shared,
+                },
+            ];
+            let project = Project {
+                root: root.clone(),
+                files: files.clone(),
+                generated: 0,
+                dependencies: Vec::new(),
+                aliases: Vec::new(),
+                model: ModelSource::Suffixes,
+                notes: Vec::new(),
+            };
+            let sources = files
+                .iter()
+                .map(|file| {
+                    let text = std::fs::read_to_string(&file.path).expect("read");
+                    let parsed = ParsedFile::parse(&text).expect("parse");
+                    (file.clone(), parsed.lexed())
+                })
+                .collect::<Vec<_>>();
+            let switches = BTreeMap::from([("GB113".to_owned(), "on".to_owned())]);
+            let findings = super::check(&project, &sources, &switches);
+            let _ = std::fs::remove_dir_all(root);
+            findings.len()
+        }
+
+        assert_eq!(run(false), 1);
+        assert_eq!(run(true), 0);
     }
 }
