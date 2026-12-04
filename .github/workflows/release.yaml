@@ -32,10 +32,19 @@ jobs:
           set -eu
           for crate in plut-syntax plut-core plut-taint plut-report plut-rules plut-metrics plut-cli; do
             echo "publishing $crate"
-            cargo publish -p "$crate" --locked
+            attempt=1
+            until cargo publish -p "$crate" --locked; do
+              if [ "$attempt" -ge 6 ]; then
+                echo "publish failed after $attempt attempts"
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              echo "publish failed; retrying in 180s (attempt $attempt of 6)"
+              sleep 180
+            done
             if [ "$crate" != "plut-cli" ]; then
               # Wait for the registry index to expose the new version to dependents.
-              sleep 60
+              sleep 180
             fi
           done
         env:
