@@ -3,6 +3,7 @@
 mod analyze;
 mod custom;
 mod drift;
+mod fix;
 mod mcp;
 mod metrics;
 
@@ -58,6 +59,18 @@ struct Cli {
     /// Severity at which findings fail the run.
     #[arg(long, value_enum, default_value_t = Level::Warning)]
     deny: Level,
+
+    /// Show the machine-readable edits attached to findings, without writing them.
+    #[arg(long)]
+    fix: bool,
+
+    /// Apply the safe edits. Requires --fix.
+    #[arg(long, requires = "fix")]
+    fix_write: bool,
+
+    /// Allow migration edits (such as wait -> task.wait) on write. Requires --fix-write.
+    #[arg(long, requires = "fix_write")]
+    allow_migration: bool,
 
     /// Print where the project model came from.
     #[arg(short, long)]
@@ -149,9 +162,25 @@ fn run(cli: &Cli) -> Result<ExitCode, guardblox_core::Error> {
         files += project.files.len();
         let switches = switches(&config);
         let rules = guardblox_rules::enabled(&switches);
-        findings.extend(analyze::project(&project, &rules, &switches));
-        findings.extend(drift::check(&project, &switches));
-        findings.extend(custom::check(&project, &config, &switches));
+        let mut root_findings = analyze::project(&project, &rules, &switches);
+        root_findings.extend(drift::check(&project, &switches));
+        root_findings.extend(custom::check(&project, &config, &switches));
+
+        if cli.fix {
+            let report = fix::apply_root(
+                root,
+                &root_findings,
+                fix::Options {
+                    write: cli.fix_write,
+                    allow_migration: cli.allow_migration,
+                },
+            )?;
+            if !report.messages.is_empty() || report.applied > 0 {
+                report.print();
+            }
+        }
+
+        findings.extend(root_findings);
     }
 
     findings.sort_by(|left, right| {

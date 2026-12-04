@@ -100,6 +100,9 @@ guardblox
 # analyze another project
 guardblox ../BlinkBlox
 
+# show the machine-readable patches attached to findings
+guardblox --fix
+
 # speak MCP on stdio, for a coding agent
 guardblox mcp
 

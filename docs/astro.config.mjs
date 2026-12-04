@@ -32,6 +32,9 @@ const sidebar = [
 					'rules/gb106',
 					'rules/gb107',
 					'rules/gb108',
+					'rules/gb109',
+					'rules/gb110',
+					'rules/gb111',
 				],
 			},
 			{
@@ -56,6 +59,10 @@ const sidebar = [
 				items: ['rules/gb401', 'rules/gb402', 'rules/gb403', 'rules/gb404'],
 			},
 			{
+				label: 'Data and concurrency',
+				items: ['rules/gb113', 'rules/gb114', 'rules/gb115'],
+			},
+			{
 				label: 'Ecosystem',
 				items: [
 					'rules/gb901',
@@ -67,6 +74,7 @@ const sidebar = [
 					'rules/gb910',
 					'rules/gb911',
 					'rules/gb921',
+					'rules/gb116',
 				],
 			},
 		],
@@ -78,6 +86,7 @@ const sidebar = [
 			'guides/mcp',
 			'guides/github-action',
 			'guides/custom-rules',
+			'guides/fixes',
 			'guides/stability',
 			'changelog',
 		],

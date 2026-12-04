@@ -10,11 +10,11 @@
 //! and one data flow at a time; a value stored in another module is GB905/GB906's
 //! territory.
 
-use guardblox_core::{Finding, Severity, Span};
+use guardblox_core::{Finding, FixSafety, Severity, Span, TextEdit};
 use guardblox_syntax::full_moon::ast::{
     Call, Expression, FunctionArgs, FunctionCall, Index, Stmt, Suffix, Var,
 };
-use guardblox_syntax::full_moon::node::Node as _;
+use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_taint::condition;
 use guardblox_taint::{Cfg, Node, Sanitizer, State, Tags, transfer};
 
@@ -61,7 +61,7 @@ impl Rule for Gb110 {
                     continue;
                 }
 
-                out.push(with_remediation(
+                let mut item = with_remediation(
                     finding(
                         &META,
                         ctx,
@@ -81,11 +81,39 @@ impl Rule for Gb110 {
                      back, which lets a client duplicate an item that was already traded.",
                     "Check `value == value` and `math.abs(value) ~= math.huge`, then clamp the \
                      range. A `typeof` check alone does not prove the number is finite.",
-                ));
+                );
+                if let Some(edit) = review_edit(&handler, &value) {
+                    item.edits.push(edit);
+                    item.fix_safety = Some(FixSafety::ReviewRequired);
+                }
+                out.push(item);
             }
         }
         out
     }
+}
+
+fn review_edit(handler: &guardblox_taint::Handler, value: &str) -> Option<TextEdit> {
+    if !value
+        .chars()
+        .all(|character| character.is_ascii_alphanumeric() || character == '_')
+    {
+        return None;
+    }
+    let start = handler
+        .body
+        .block()
+        .stmts()
+        .next()?
+        .start_position()?
+        .bytes();
+    Some(TextEdit {
+        start,
+        end: start,
+        replacement: format!(
+            "if {value} ~= {value} or math.abs({value}) == math.huge then return end\n\t"
+        ),
+    })
 }
 
 fn datastore_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {

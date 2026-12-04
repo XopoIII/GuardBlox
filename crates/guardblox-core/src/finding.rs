@@ -64,6 +64,21 @@ pub struct Finding {
     /// Machine-applicable edits. Empty means "suggestion only".
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub edits: Vec<TextEdit>,
+    /// How safe the edits are. Absent means review-required.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix_safety: Option<FixSafety>,
+}
+
+/// How safe it is to apply the edits without a human reading the diff.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FixSafety {
+    /// No behaviour change by construction.
+    Safe,
+    /// A mechanical API migration, such as `wait` to `task.wait`.
+    Migration,
+    /// A patch that needs a human or an agent to review it first.
+    ReviewRequired,
 }
 
 /// A byte-range replacement suggested by a rule.
