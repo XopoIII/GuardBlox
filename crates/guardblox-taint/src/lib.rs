@@ -12,14 +12,21 @@
 //! A rule builds the graph from `full_moon`, supplies a transfer function and a
 //! sink detector, and asks [`solver::solve`] for the state at every node.
 
+pub mod cfg;
+pub mod condition;
 pub mod graph;
+pub mod handler;
 pub mod lattice;
 pub mod sanitizer;
 pub mod solver;
 pub mod state;
 pub mod tags;
+pub mod transfer;
 
+pub use cfg::{Cfg, Node};
+pub use condition::{ConditionFacts, facts};
 pub use graph::{Edge, FlowGraph, NodeId};
+pub use handler::{Handler, handlers};
 pub use lattice::{Taint, TaintValue};
 pub use sanitizer::{Sanitizer, SanitizerFact, SanitizerSet, SanitizerUse};
 pub use solver::solve;

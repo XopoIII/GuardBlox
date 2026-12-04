@@ -9,5 +9,8 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[dependencies]
+guardblox-syntax.workspace = true
+
 [lints]
 workspace = true

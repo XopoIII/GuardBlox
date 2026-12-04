@@ -50,6 +50,13 @@ impl FlowGraph {
         self.edges.len()
     }
 
+    /// Append a node and return its id.
+    pub fn push_node(&mut self) -> NodeId {
+        let id = self.edges.len();
+        self.edges.push(Vec::new());
+        id
+    }
+
     /// Add an edge. Both endpoints must exist.
     pub fn add_edge(&mut self, from: NodeId, to: NodeId, facts: Vec<SanitizerFact>) {
         assert!(from < self.node_count(), "edge from an unknown node");

@@ -313,6 +313,9 @@ dependencies = [
 [[package]]
 name = "guardblox-taint"
 version = "1.8.1"
+dependencies = [
+ "guardblox-syntax",
+]
 
 [[package]]
 name = "hashbrown"
