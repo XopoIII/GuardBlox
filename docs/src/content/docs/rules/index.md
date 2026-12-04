@@ -18,6 +18,7 @@ Custom rules have their own IDs and their own [guide](/GuardBlox/guides/custom-r
 | [GB108](/GuardBlox/rules/gb108/) | instance-new-computed-class | warning | off |
 | [GB109](/GuardBlox/rules/gb109/) | client-value-sets-transform | error | on |
 | [GB110](/GuardBlox/rules/gb110/) | untrusted-number-reaches-persistent-state | warning | off |
+| [GB111](/GuardBlox/rules/gb111/) | unvalidated-instance-spoofing | warning | off |
 | [GB201](/GuardBlox/rules/gb201/) | loadstring-computed-string | error | on |
 | [GB202](/GuardBlox/rules/gb202/) | require-computed-id | warning | on |
 | [GB203](/GuardBlox/rules/gb203/) | obfuscated-loadstring | error | off |

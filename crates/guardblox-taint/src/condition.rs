@@ -98,6 +98,10 @@ fn equal_facts(lhs: &Expression, rhs: &Expression) -> ConditionFacts {
         return ConditionFacts::true_only(binding, Sanitizer::NotNan);
     }
 
+    if let (Some(binding), Some(_)) = (parent_binding(lhs), binding_of(rhs)) {
+        return ConditionFacts::true_only(binding, Sanitizer::IsDescendantOf);
+    }
+
     if let (Some(binding), true) = (abs_argument(lhs), is_math_huge(rhs)) {
         return ConditionFacts::false_only(binding, Sanitizer::Finite);
     }
@@ -107,6 +111,15 @@ fn equal_facts(lhs: &Expression, rhs: &Expression) -> ConditionFacts {
     }
 
     ConditionFacts::default()
+}
+
+fn parent_binding(expression: &Expression) -> Option<Binding> {
+    let binding = binding_of(expression)?;
+    if binding.as_str().ends_with(".Parent") {
+        binding.parent()
+    } else {
+        None
+    }
 }
 
 fn length_bound(expression: &Expression) -> Option<ConditionFacts> {
@@ -377,6 +390,14 @@ mod tests {
     fn is_descendant_of_sanitizes_the_true_branch() {
         assert!(true_has(
             "item:IsDescendantOf(workspace.Drops)",
+            Sanitizer::IsDescendantOf
+        ));
+    }
+
+    #[test]
+    fn a_parent_check_sanitizes_the_true_branch() {
+        assert!(true_has(
+            "item.Parent == workspace.Drops",
             Sanitizer::IsDescendantOf
         ));
     }
