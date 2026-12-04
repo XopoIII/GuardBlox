@@ -30,6 +30,8 @@ mask only treats type, nil, length and literal-bound checks as sanitizers.
 ## What it prints
 
 - **handlers**: the body's parameter list, including the player parameter.
+- **handler targets**: a dotted name such as `Handlers.onMoney`. A scan resolves it
+  through `require`; `trace` only names it, because it walks one file at a time.
 - **calls**: the dotted path, `[sink]` for a known authoritative call, `[yield]` for a
   call that can suspend the handler.
 - **arguments**: the taint level and tags of every argument that is tainted or has a

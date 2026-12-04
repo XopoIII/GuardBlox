@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use guardblox_core::{FileKind, ModelSource, Project, RunContext, SourceFile};
-use guardblox_rules::{gb110, gb111, gb114};
+use guardblox_rules::{gb110, gb111, gb113, gb114};
 use guardblox_syntax::{LexedFile, ParsedFile};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -96,6 +96,53 @@ fn gb110_follows_a_number_into_a_module() {
 
     let switches = BTreeMap::from([("GB110".to_owned(), "on".to_owned())]);
     let findings = gb110::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Handlers.luau")
+    );
+}
+
+#[test]
+fn gb110_follows_a_named_handler_in_a_module() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         Remote.OnServerEvent:Connect(Handlers.onMoney)",
+        "local Handlers = {}\n\
+         function Handlers.onMoney(player, amount)\n\
+         \tDataStore:SetAsync(\"key\", amount)\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB110".to_owned(), "on".to_owned())]);
+    let findings = gb110::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Handlers.luau")
+    );
+}
+
+#[test]
+fn gb113_follows_a_named_handler_in_a_module() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         Remote.OnServerEvent:Connect(Handlers.onMoney)",
+        "local Handlers = {}\n\
+         function Handlers.onMoney(player)\n\
+         \tlocal profile = Profiles[player]\n\
+         \tif profile.Coins < 10 then return end\n\
+         \tMarketplaceService:UserOwnsGamePassAsync(player, 123)\n\
+         \tprofile.Coins -= 10\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB113".to_owned(), "on".to_owned())]);
+    let findings = gb113::check(&fixture.project, &fixture.sources, &switches);
 
     assert_eq!(findings.len(), 1, "{findings:?}");
     assert_eq!(

@@ -26,7 +26,7 @@ pub mod transfer;
 pub use cfg::{Cfg, Node};
 pub use condition::{ConditionFacts, facts};
 pub use graph::{Edge, FlowGraph, NodeId};
-pub use handler::{Handler, handlers};
+pub use handler::{Handler, handler_paths, handlers};
 pub use lattice::{Taint, TaintValue};
 pub use sanitizer::{Sanitizer, SanitizerFact, SanitizerSet, SanitizerUse};
 pub use solver::solve;

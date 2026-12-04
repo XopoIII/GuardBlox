@@ -14,7 +14,9 @@ use guardblox_syntax::full_moon::ast::{
     Call, Expression, FunctionArgs, FunctionCall, Stmt, Suffix,
 };
 use guardblox_syntax::full_moon::tokenizer::Position;
-use guardblox_taint::{Cfg, Node, Sanitizer, SanitizerSet, State, condition, handlers, transfer};
+use guardblox_taint::{
+    Cfg, Node, Sanitizer, SanitizerSet, State, condition, handler_paths, handlers, transfer,
+};
 
 /// Arguments for `guardblox trace`.
 #[derive(Debug, ClapArgs)]
@@ -53,7 +55,8 @@ pub fn run(args: &Args) -> Result<(), guardblox_core::Error> {
             };
 
             let found = handlers(&parsed.ast);
-            if found.is_empty() {
+            let targets = handler_paths(&parsed.ast);
+            if found.is_empty() && targets.is_empty() {
                 continue;
             }
 
@@ -62,6 +65,13 @@ pub fn run(args: &Args) -> Result<(), guardblox_core::Error> {
                 file.relative.display(),
                 file.run_context.as_str()
             );
+
+            for path in targets {
+                println!(
+                    "  handler target {} (resolved by the project scan, not by trace)",
+                    path.join(".")
+                );
+            }
 
             for handler in found {
                 let params: Vec<String> = handler

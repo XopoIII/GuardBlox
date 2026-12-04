@@ -220,14 +220,7 @@ fn walk(
 
         match instance.properties.get(&ustr("Source")) {
             Some(Variant::String(source)) => {
-                let run_context = match class.as_str() {
-                    "LocalScript" => RunContext::Client,
-                    "Script" => RunContext::Server,
-                    _ => RunContext::resolve(
-                        Path::new(&format!("{instance_path}.luau")),
-                        &instance_path,
-                    ),
-                };
+                let run_context = run_context(instance, &class, &instance_path);
 
                 scripts.push(VirtualScript {
                     instance_path,
@@ -257,6 +250,30 @@ fn dump(scripts: &[VirtualScript], directory: &Path) -> Result<(), Error> {
     }
 
     Ok(())
+}
+
+/// The context a script runs in. `Script` carries a serialized `RunContext` property in
+/// modern places; when it is absent or `Legacy`, the container decides, exactly as it
+/// does for a file in a Rojo tree.
+fn run_context(instance: &rbx_dom_weak::Instance, class: &str, instance_path: &str) -> RunContext {
+    if class == "LocalScript" {
+        return RunContext::Client;
+    }
+
+    if class == "Script"
+        && let Some(Variant::Enum(value)) = instance.properties.get(&ustr("RunContext"))
+    {
+        match value.to_u32() {
+            // RunContext: Legacy = 0, Server = 1, Client = 2, Plugin = 3.
+            1 => return RunContext::Server,
+            2 => return RunContext::Client,
+            // A plugin script does not run in a live place, so no live-place rule applies.
+            3 => return RunContext::Unknown,
+            _ => {}
+        }
+    }
+
+    RunContext::resolve(Path::new(&format!("{instance_path}.luau")), instance_path)
 }
 
 fn disabled(instance: &rbx_dom_weak::Instance) -> bool {
@@ -328,5 +345,70 @@ end)]]></ProtectedString>
         assert_eq!(scripts[1].run_context, RunContext::Shared);
 
         let _ = std::fs::remove_file(path);
+    }
+
+    const CONTEXTS: &str = r#"<roblox version="4">
+  <Item class="DataModel" referent="RBX0">
+    <Properties><string name="Name">Place</string></Properties>
+    <Item class="ReplicatedStorage" referent="RBX1">
+      <Properties><string name="Name">ReplicatedStorage</string></Properties>
+      <Item class="Script" referent="RBX2">
+        <Properties>
+          <string name="Name">ClientScript</string>
+          <token name="RunContext">2</token>
+          <ProtectedString name="Source"><![CDATA[print("client")]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX3">
+        <Properties>
+          <string name="Name">LegacyScript</string>
+          <ProtectedString name="Source"><![CDATA[print("legacy")]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="ServerScriptService" referent="RBX4">
+      <Properties><string name="Name">ServerScriptService</string></Properties>
+      <Item class="Script" referent="RBX5">
+        <Properties>
+          <string name="Name">ServerScript</string>
+          <token name="RunContext">1</token>
+          <ProtectedString name="Source"><![CDATA[print("server")]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>"#;
+
+    fn read_fixture(contents: &str) -> Vec<super::VirtualScript> {
+        let path = std::env::temp_dir().join(format!(
+            "guardblox-place-{}-{}.rbxlx",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        std::fs::write(&path, contents).expect("fixture");
+
+        let (scripts, _) = read(&path).expect("place");
+        let _ = std::fs::remove_file(path);
+        scripts
+    }
+
+    #[test]
+    fn reads_the_run_context_enum_and_falls_back_to_the_container() {
+        let scripts = read_fixture(CONTEXTS);
+        let context = |name: &str| {
+            scripts
+                .iter()
+                .find(|script| script.instance_path.ends_with(name))
+                .map(|script| script.run_context)
+                .expect("script")
+        };
+
+        assert_eq!(context("ClientScript"), RunContext::Client);
+        assert_eq!(context("ServerScript"), RunContext::Server);
+        // A legacy Script inherits its container: ReplicatedStorage is shared.
+        assert_eq!(context("LegacyScript"), RunContext::Shared);
     }
 }

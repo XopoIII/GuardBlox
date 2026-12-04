@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.12.0"
+version = "1.13.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/XopoIII/GuardBlox"
@@ -21,12 +21,12 @@ keywords = ["roblox", "luau", "security", "static-analysis", "linter"]
 categories = ["development-tools", "command-line-utilities"]
 
 [workspace.dependencies]
-guardblox-core = { version = "1.12.0", path = "crates/guardblox-core" }
-guardblox-metrics = { version = "1.12.0", path = "crates/guardblox-metrics" }
-guardblox-report = { version = "1.12.0", path = "crates/guardblox-report" }
-guardblox-rules = { version = "1.12.0", path = "crates/guardblox-rules" }
-guardblox-syntax = { version = "1.12.0", path = "crates/guardblox-syntax" }
-guardblox-taint = { version = "1.12.0", path = "crates/guardblox-taint" }
+guardblox-core = { version = "1.13.0", path = "crates/guardblox-core" }
+guardblox-metrics = { version = "1.13.0", path = "crates/guardblox-metrics" }
+guardblox-report = { version = "1.13.0", path = "crates/guardblox-report" }
+guardblox-rules = { version = "1.13.0", path = "crates/guardblox-rules" }
+guardblox-syntax = { version = "1.13.0", path = "crates/guardblox-syntax" }
+guardblox-taint = { version = "1.13.0", path = "crates/guardblox-taint" }
 
 clap = { version = "4.5", features = ["derive"] }
 full_moon = { version = "3.1", features = ["luau"] }

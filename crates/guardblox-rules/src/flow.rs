@@ -53,30 +53,7 @@ pub(crate) fn run(
 
     let mut seeds: BTreeMap<Key, State> = BTreeMap::new();
     let mut queue: VecDeque<Work> = VecDeque::new();
-
-    for (file, item) in data.iter().enumerate() {
-        let Some(item) = item else {
-            continue;
-        };
-
-        for handler in guardblox_taint::handlers(&item.parsed.ast) {
-            let key = Key {
-                file,
-                start: start(&handler.body),
-            };
-            if seeds.contains_key(&key) {
-                continue;
-            }
-
-            let state = handler.initial_state();
-            seeds.insert(key, state.clone());
-            queue.push_back(Work {
-                key,
-                body: handler.body,
-                state,
-            });
-        }
-    }
+    seed_handlers(&data, &fields, &mut seeds, &mut queue);
 
     let mut out = Vec::new();
 
@@ -164,6 +141,69 @@ pub(crate) fn run(
     }
 
     out
+}
+
+fn seed_handlers(
+    data: &[Option<cross::FileData>],
+    fields: &BTreeMap<String, usize>,
+    seeds: &mut BTreeMap<Key, State>,
+    queue: &mut VecDeque<Work>,
+) {
+    for (file, item) in data.iter().enumerate() {
+        let Some(item) = item else {
+            continue;
+        };
+
+        for handler in guardblox_taint::handlers(&item.parsed.ast) {
+            enqueue(file, handler, seeds, queue);
+        }
+
+        for path in guardblox_taint::handler_paths(&item.parsed.ast) {
+            let Some((target, function)) = cross::resolve_handler(data, fields, file, &path) else {
+                continue;
+            };
+
+            // A handler's first parameter is the player, and a method also receives
+            // `self` before that.
+            let skip = if function.params.first().is_some_and(|name| name == "self") {
+                2
+            } else {
+                1
+            };
+            enqueue(
+                target,
+                guardblox_taint::Handler {
+                    params: function.params.iter().skip(skip).cloned().collect(),
+                    body: function.body.clone(),
+                },
+                seeds,
+                queue,
+            );
+        }
+    }
+}
+
+fn enqueue(
+    file: usize,
+    handler: guardblox_taint::Handler,
+    seeds: &mut BTreeMap<Key, State>,
+    queue: &mut VecDeque<Work>,
+) {
+    let key = Key {
+        file,
+        start: start(&handler.body),
+    };
+    if seeds.contains_key(&key) {
+        return;
+    }
+
+    let state = handler.initial_state();
+    seeds.insert(key, state.clone());
+    queue.push_back(Work {
+        key,
+        body: handler.body,
+        state,
+    });
 }
 
 fn start(body: &FunctionBody) -> usize {

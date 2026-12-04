@@ -58,7 +58,7 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
 
     let mut queue = VecDeque::new();
     let mut seen = HashSet::new();
-    seed_handlers(&data, &mut queue, &mut seen);
+    seed_handlers(&data, &fields, &mut queue, &mut seen);
 
     let mut analyzed = HashSet::new();
     let mut out = Vec::new();
@@ -111,6 +111,7 @@ pub(crate) fn build_data(
 
 fn seed_handlers(
     data: &[Option<FileData>],
+    fields: &BTreeMap<String, usize>,
     queue: &mut VecDeque<Work>,
     seen: &mut HashSet<(usize, String)>,
 ) {
@@ -131,6 +132,29 @@ fn seed_handlers(
                     file,
                     body: handler.body,
                     analyze: false,
+                    locked: false,
+                });
+            }
+        }
+
+        // A dotted handler lives in another module, so the per-file check never sees
+        // it. Queue its body for analysis directly.
+        for path in guardblox_taint::handler_paths(&item.parsed.ast) {
+            let Some((target, function)) = resolve_handler(data, fields, file, &path) else {
+                continue;
+            };
+            let key = format!(
+                "@handler:{}",
+                function
+                    .body
+                    .start_position()
+                    .map_or(0, guardblox_syntax::full_moon::tokenizer::Position::bytes)
+            );
+            if seen.insert((target, key.clone())) {
+                queue.push_back(Work {
+                    file: target,
+                    body: function.body.clone(),
+                    analyze: true,
                     locked: false,
                 });
             }
@@ -304,6 +328,45 @@ pub(crate) fn resolve_call<'a>(
     }
 
     None
+}
+
+/// Resolve a dotted remote handler target such as `Handlers.onValue`.
+///
+/// One segment is a function in the same file; two resolve the first through a local
+/// `require` and look the second up as a function in that module. A deeper path or a
+/// `require(...)` used inline is not resolved.
+pub(crate) fn resolve_handler<'a>(
+    data: &'a [Option<FileData>],
+    fields: &BTreeMap<String, usize>,
+    file: usize,
+    path: &[String],
+) -> Option<(usize, &'a Function)> {
+    let item = data.get(file)?.as_ref()?;
+
+    match path {
+        [name] => {
+            let function = item
+                .functions
+                .iter()
+                .find(|function| &function.name == name)?;
+            Some((file, function))
+        }
+        [module, name] => {
+            let target = *item
+                .requires
+                .get(module)
+                .or_else(|| item.locals.get(module))
+                .or_else(|| fields.get(module))?;
+            let function = data
+                .get(target)?
+                .as_ref()?
+                .functions
+                .iter()
+                .find(|function| &function.name == name)?;
+            Some((target, function))
+        }
+        _ => None,
+    }
 }
 
 /// Resolve a call node against the project. The returned [`Call`] carries the receiver

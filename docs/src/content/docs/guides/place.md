@@ -26,9 +26,13 @@ reader; the extension is case-insensitive.
   silently treated as clean.
 - The instance path is the parent chain, so `ServerScriptService/Shop` stays the path used
   by findings and by cross-module `require` resolution.
-- `LocalScript` is client, `Script` is server, and a `ModuleScript` follows its service
-  (`ServerScriptService` is server, `ReplicatedStorage` is shared, `StarterPlayer` is
-  client). A `Script` whose `RunContext` property says client is not read yet.
+- `LocalScript` is client. A `Script` uses its serialized `RunContext` property when
+  present: `Server` and `Client` are honored, and `Plugin` is treated as unknown because
+  a plugin does not run in a live place. `Legacy` or a missing property falls back to the
+  container: `ServerScriptService` is server, `ReplicatedStorage` is shared,
+  `StarterPlayer` is client.
+- A `ModuleScript` follows its service in the same way, because a module has no
+  `RunContext` of its own.
 
 The scripts are mirrored into a temporary project and analyzed by the same pipeline as a
 Rojo tree. Project rules such as `GB103` and the cross-module sink rules work because the
@@ -39,7 +43,8 @@ still live next to the source, not inside the place, so those rules stay quiet.
 
 - A place that stores bytecode or strips `Source` gives nothing to analyze. The count is
   reported.
-- The `RunContext` enum property on a `Script` is not read in this version.
+- A `Script` in an unrecognized container with a missing or `Legacy` `RunContext` stays
+  unknown rather than guessing.
 - Generated files are detected and skipped, the same as a filesystem scan.
 
 ## Exit codes

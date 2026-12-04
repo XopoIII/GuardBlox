@@ -5,8 +5,10 @@
 //! `OnServerEvent:Connect`, `OnServerInvoke =` and the `BlinkBlox` `.On(...)` shape.
 //!
 //! A handler can be anonymous or named: `Connect(function(player, value) ... end)` and
-//! `Connect(onValue)` are both followed. A named handler is resolved in the same file,
-//! which covers the common `local function onValue(player, value)` shape.
+//! `Connect(onValue)` are both followed. A name is resolved in the same file, which
+//! covers the common `local function onValue(player, value)` shape. A dotted target such
+//! as `Connect(Handlers.onValue)` is returned by [`handler_paths`] so the project layer
+//! can resolve it across a `require`.
 
 use std::collections::BTreeMap;
 
@@ -65,10 +67,20 @@ pub fn handlers(ast: &Ast) -> Vec<Handler> {
     visitor.handlers
 }
 
+/// Dotted handler targets such as `Connect(Handlers.onValue)`, which a single file
+/// cannot resolve. The project layer follows the first name through `require`.
+#[must_use]
+pub fn handler_paths(ast: &Ast) -> Vec<Vec<String>> {
+    let mut visitor = Collect::default();
+    visitor.visit_ast(ast);
+    visitor.paths
+}
+
 #[derive(Default)]
 struct Collect {
     handlers: Vec<Handler>,
     named: Vec<String>,
+    paths: Vec<Vec<String>>,
 }
 
 impl Collect {
@@ -92,10 +104,7 @@ impl Collect {
 impl Visitor for Collect {
     fn visit_function_call(&mut self, call: &FunctionCall) {
         if let Some(target) = call_handler(call) {
-            match target {
-                Target::Body(body) => self.push(body, 1),
-                Target::Name(name) => self.named.push(name),
-            }
+            self.found(target);
         }
     }
 
@@ -104,10 +113,17 @@ impl Visitor for Collect {
             return;
         }
         if let Some(target) = assignment.expressions().iter().find_map(target) {
-            match target {
-                Target::Body(body) => self.push(body, 1),
-                Target::Name(name) => self.named.push(name),
-            }
+            self.found(target);
+        }
+    }
+}
+
+impl Collect {
+    fn found(&mut self, target: Target<'_>) {
+        match target {
+            Target::Body(body) => self.push(body, 1),
+            Target::Name(name) => self.named.push(name),
+            Target::Path(path) => self.paths.push(path),
         }
     }
 }
@@ -157,6 +173,7 @@ fn is_self(body: &FunctionBody) -> bool {
 enum Target<'a> {
     Body(&'a FunctionBody),
     Name(String),
+    Path(Vec<String>),
 }
 
 fn target(expression: &Expression) -> Option<Target<'_>> {
@@ -164,7 +181,11 @@ fn target(expression: &Expression) -> Option<Target<'_>> {
         return Some(Target::Body(body));
     }
 
-    named_function(expression).map(Target::Name)
+    if let Some(name) = named_function(expression) {
+        return Some(Target::Name(name));
+    }
+
+    named_path(expression).map(Target::Path)
 }
 
 fn call_handler(call: &FunctionCall) -> Option<Target<'_>> {
@@ -201,6 +222,27 @@ fn named_function(expression: &Expression) -> Option<String> {
         Expression::Var(Var::Name(token)) => Some(token.token().to_string()),
         _ => None,
     }
+}
+
+/// A dotted variable such as `Handlers.onValue`. A path with one segment is a plain
+/// name and was already handled by [`named_function`].
+fn named_path(expression: &Expression) -> Option<Vec<String>> {
+    let Expression::Var(Var::Expression(variable)) = expression else {
+        return None;
+    };
+    let Prefix::Name(token) = variable.prefix() else {
+        return None;
+    };
+    let mut path = vec![token.token().to_string()];
+
+    for suffix in variable.suffixes() {
+        let Suffix::Index(Index::Dot { name, .. }) = suffix else {
+            return None;
+        };
+        path.push(name.token().to_string());
+    }
+
+    (path.len() > 1).then_some(path)
 }
 
 fn is_server_invoke(variable: &Var) -> bool {
@@ -263,7 +305,7 @@ fn named_argument(arguments: &guardblox_syntax::full_moon::ast::FunctionArgs) ->
 mod tests {
     use guardblox_syntax::ParsedFile;
 
-    use super::handlers;
+    use super::{handler_paths, handlers};
 
     #[test]
     fn finds_an_on_server_event_handler() {
@@ -372,6 +414,35 @@ mod tests {
         let handlers = handlers(&parsed.ast);
         assert_eq!(handlers.len(), 1);
         assert_eq!(handlers[0].params, ["amount"]);
+    }
+
+    #[test]
+    fn records_a_dotted_handler_for_the_project_layer() {
+        let parsed = ParsedFile::parse(
+            "local Handlers = require(script.Parent.Handlers)\n\
+             Remote.OnServerEvent:Connect(Handlers.onMoney)",
+        )
+        .expect("parse");
+
+        assert!(handlers(&parsed.ast).is_empty());
+        assert_eq!(
+            handler_paths(&parsed.ast),
+            [vec!["Handlers".to_owned(), "onMoney".to_owned()]]
+        );
+    }
+
+    #[test]
+    fn records_a_dotted_on_server_invoke_for_the_project_layer() {
+        let parsed = ParsedFile::parse(
+            "local Handlers = require(script.Parent.Handlers)\n\
+             Remote.OnServerInvoke = Handlers.onMoney",
+        )
+        .expect("parse");
+
+        assert_eq!(
+            handler_paths(&parsed.ast),
+            [vec!["Handlers".to_owned(), "onMoney".to_owned()]]
+        );
     }
 
     #[test]

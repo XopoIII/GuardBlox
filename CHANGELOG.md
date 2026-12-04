@@ -1,5 +1,33 @@
 # Changelog
 
+## v1.13.0 - 2026-12-04
+
+### Added
+
+- Cross-module named handlers: `Connect(Handlers.onMoney)` and
+  `OnServerInvoke = Handlers.onMoney` are resolved through a local `require`, so `GB110`,
+  `GB111`, `GB113` and `GB114` follow a handler defined in another module. The target must
+  be a dotted name whose first segment is a local `require`; an inline
+  `require(...).onMoney` is not followed.
+- `guardblox place` reads the serialized `RunContext` enum on a `Script`: `Server` and
+  `Client` are honored, `Plugin` is treated as unknown, and `Legacy` or a missing property
+  falls back to the container. A legacy `Script` in `ReplicatedStorage` is now shared
+  instead of being labelled server.
+
+### Changed
+
+- The documented limits for `GB109`, `GB110` and `GB117` now match the code: the
+  key/value lookup distinction, the exact handler-target shapes that are followed, and
+  the fixed A-Chassis remote list with no named-handler follow.
+
+### Measurement
+
+- Vulnerable corpus: 9 of 9 expected findings still produced.
+- Place corpus: seven real place files still read; the 2022 combat place keeps its
+  `GB401` findings.
+- New tests: a `RunContext` fixture, two dotted-handler fixtures, and a cross-module
+  `GB113` handler fixture.
+
 ## v1.12.0 - 2026-12-04
 
 ### Added
