@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.17.0"
+version = "2.0.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/XopoIII/Plut"
@@ -21,12 +21,12 @@ keywords = ["roblox", "luau", "security", "static-analysis", "linter"]
 categories = ["development-tools", "command-line-utilities"]
 
 [workspace.dependencies]
-plut-core = { version = "1.17.0", path = "crates/plut-core" }
-plut-metrics = { version = "1.17.0", path = "crates/plut-metrics" }
-plut-report = { version = "1.17.0", path = "crates/plut-report" }
-plut-rules = { version = "1.17.0", path = "crates/plut-rules" }
-plut-syntax = { version = "1.17.0", path = "crates/plut-syntax" }
-plut-taint = { version = "1.17.0", path = "crates/plut-taint" }
+plut-core = { version = "2.0.0", path = "crates/plut-core" }
+plut-metrics = { version = "2.0.0", path = "crates/plut-metrics" }
+plut-report = { version = "2.0.0", path = "crates/plut-report" }
+plut-rules = { version = "2.0.0", path = "crates/plut-rules" }
+plut-syntax = { version = "2.0.0", path = "crates/plut-syntax" }
+plut-taint = { version = "2.0.0", path = "crates/plut-taint" }
 
 clap = { version = "4.5", features = ["derive"] }
 full_moon = { version = "3.1", features = ["luau"] }

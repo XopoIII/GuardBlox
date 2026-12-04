@@ -21,13 +21,23 @@ jobs:
           changelog: CHANGELOG.md
           token: ${{ secrets.GITHUB_TOKEN }}
 
-  publish-crate:
-    name: publish plut-core to crates.io
+  publish-crates:
+    name: publish crates to crates.io
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo publish -p plut-core --locked
+      - name: Publish in dependency order
+        run: |
+          set -eu
+          for crate in plut-syntax plut-core plut-taint plut-report plut-rules plut-metrics plut-cli; do
+            echo "publishing $crate"
+            cargo publish -p "$crate" --locked
+            if [ "$crate" != "plut-cli" ]; then
+              # Wait for the registry index to expose the new version to dependents.
+              sleep 60
+            fi
+          done
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
