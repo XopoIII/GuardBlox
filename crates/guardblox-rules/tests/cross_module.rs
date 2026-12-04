@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use guardblox_core::{FileKind, Gb117Options, ModelSource, Project, RunContext, SourceFile};
-use guardblox_rules::{gb110, gb111, gb113, gb114, gb117};
+use guardblox_rules::{gb110, gb111, gb113, gb114, gb117, gb118};
 use guardblox_syntax::{LexedFile, ParsedFile};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -283,6 +283,80 @@ fn gb117_uses_the_configured_remote_names() {
         sanitizers: vec!["owner".to_owned()],
     };
     let findings = gb117::check_project(&fixture.project, &fixture.sources, &switches, &options);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}
+
+#[test]
+fn gb118_follows_the_key_into_a_module() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tHandlers.destroy(player, id)\n\
+         end)",
+        "local Handlers = {}\n\
+         function Handlers.destroy(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \titem:Destroy()\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Handlers.luau")
+    );
+}
+
+#[test]
+fn gb118_keeps_the_caller_guard() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \tif item.Owner.Value ~= player then return end\n\
+         \tHandlers.destroy(player, id)\n\
+         end)",
+        "local Handlers = {}\n\
+         function Handlers.destroy(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \titem:Destroy()\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert!(findings.is_empty(), "{findings:?}");
+}
+
+#[test]
+fn gb118_fires_when_one_caller_is_unguarded() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         Safe.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \tif item.Owner.Value ~= player then return end\n\
+         \tHandlers.destroy(player, id)\n\
+         end)\n\
+         Unsafe.OnServerEvent:Connect(function(player, id)\n\
+         \tHandlers.destroy(player, id)\n\
+         end)",
+        "local Handlers = {}\n\
+         function Handlers.destroy(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \titem:Destroy()\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
 
     assert_eq!(findings.len(), 1, "{findings:?}");
 }

@@ -33,10 +33,16 @@ struct Key {
     start: usize,
 }
 
+struct Seed {
+    state: State,
+    guarded: bool,
+}
+
 struct Work {
     key: Key,
     body: FunctionBody,
     state: State,
+    guarded: bool,
 }
 
 /// Run `sink` over every node reachable from a remote handler. The sink returns the
@@ -44,16 +50,17 @@ struct Work {
 pub(crate) fn run(
     project: &Project,
     sources: &[(SourceFile, LexedFile)],
-    sink: fn(&FileCtx<'_>, &Node<'_>, &State) -> Vec<Finding>,
+    sink: fn(&FileCtx<'_>, &Node<'_>, &State, bool) -> Vec<Finding>,
+    ownership: Option<&[String]>,
 ) -> Vec<Finding> {
     let files: Vec<&SourceFile> = sources.iter().map(|(file, _)| file).collect();
     let index = resolve::Index::build(project, &files);
     let data = cross::build_data(sources, &index);
     let fields = cross::collect_fields(&data);
 
-    let mut seeds: BTreeMap<Key, State> = BTreeMap::new();
+    let mut seeds: BTreeMap<Key, Seed> = BTreeMap::new();
     let mut queue: VecDeque<Work> = VecDeque::new();
-    seed_handlers(&data, &fields, &mut seeds, &mut queue);
+    seed_handlers(&data, &fields, &mut seeds, &mut queue, ownership);
 
     let mut out = Vec::new();
 
@@ -75,7 +82,7 @@ pub(crate) fn run(
                 continue;
             };
 
-            out.extend(sink(&ctx, cfg.node(id), state));
+            out.extend(sink(&ctx, cfg.node(id), state, work.guarded));
 
             let Node::Stmt(Stmt::FunctionCall(call)) = cfg.node(id) else {
                 continue;
@@ -123,18 +130,33 @@ pub(crate) fn run(
                 file: target,
                 start: start(&function.body),
             };
+            let guarded = work.guarded
+                || ownership.is_some_and(|sanitizers| {
+                    crate::guard::has_ownership_check(&function.body, sanitizers)
+                });
             let changed = if let Some(existing) = seeds.get_mut(&key) {
-                existing.join(&next)
+                let state_changed = existing.state.join(&next);
+                let guard_changed = existing.guarded && !guarded;
+                existing.guarded &= guarded;
+                state_changed || guard_changed
             } else {
-                seeds.insert(key, next.clone());
+                seeds.insert(
+                    key,
+                    Seed {
+                        state: next.clone(),
+                        guarded,
+                    },
+                );
                 true
             };
 
             if changed {
+                let seed = &seeds[&key];
                 queue.push_back(Work {
                     key,
                     body: function.body.clone(),
-                    state: seeds[&key].clone(),
+                    state: seed.state.clone(),
+                    guarded: seed.guarded,
                 });
             }
         }
@@ -146,8 +168,9 @@ pub(crate) fn run(
 fn seed_handlers(
     data: &[Option<cross::FileData>],
     fields: &BTreeMap<String, usize>,
-    seeds: &mut BTreeMap<Key, State>,
+    seeds: &mut BTreeMap<Key, Seed>,
     queue: &mut VecDeque<Work>,
+    ownership: Option<&[String]>,
 ) {
     for (file, item) in data.iter().enumerate() {
         let Some(item) = item else {
@@ -155,7 +178,10 @@ fn seed_handlers(
         };
 
         for handler in guardblox_taint::handlers(&item.parsed.ast) {
-            enqueue(file, handler, seeds, queue);
+            let guarded = ownership.is_some_and(|sanitizers| {
+                crate::guard::has_ownership_check(&handler.body, sanitizers)
+            });
+            enqueue(file, handler, guarded, seeds, queue);
         }
 
         for path in guardblox_taint::handler_paths(&item.parsed.ast) {
@@ -170,12 +196,16 @@ fn seed_handlers(
             } else {
                 1
             };
+            let guarded = ownership.is_some_and(|sanitizers| {
+                crate::guard::has_ownership_check(&function.body, sanitizers)
+            });
             enqueue(
                 target,
                 guardblox_taint::Handler {
                     params: function.params.iter().skip(skip).cloned().collect(),
                     body: function.body.clone(),
                 },
+                guarded,
                 seeds,
                 queue,
             );
@@ -186,23 +216,41 @@ fn seed_handlers(
 fn enqueue(
     file: usize,
     handler: guardblox_taint::Handler,
-    seeds: &mut BTreeMap<Key, State>,
+    guarded: bool,
+    seeds: &mut BTreeMap<Key, Seed>,
     queue: &mut VecDeque<Work>,
 ) {
     let key = Key {
         file,
         start: start(&handler.body),
     };
-    if seeds.contains_key(&key) {
+    if let Some(existing) = seeds.get_mut(&key) {
+        let changed = existing.guarded && !guarded;
+        existing.guarded &= guarded;
+        if changed {
+            queue.push_back(Work {
+                key,
+                body: handler.body,
+                state: existing.state.clone(),
+                guarded: existing.guarded,
+            });
+        }
         return;
     }
 
     let state = handler.initial_state();
-    seeds.insert(key, state.clone());
+    seeds.insert(
+        key,
+        Seed {
+            state: state.clone(),
+            guarded,
+        },
+    );
     queue.push_back(Work {
         key,
         body: handler.body,
         state,
+        guarded,
     });
 }
 

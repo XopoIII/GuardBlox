@@ -12,7 +12,7 @@
 
 use std::collections::BTreeMap;
 
-use guardblox_core::{Finding, Severity, Span};
+use guardblox_core::{Finding, Severity, SourceFile, Span};
 use guardblox_syntax::full_moon::ast::{
     Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix,
 };
@@ -68,43 +68,77 @@ impl Rule for Gb118 {
                 let Some(state) = state else {
                     continue;
                 };
-                let Node::Stmt(Stmt::FunctionCall(call)) = cfg.node(id) else {
+                let Some(item) = report(ctx, cfg.node(id), state) else {
                     continue;
                 };
-                let Some((span, label)) = destroy_sink(call, state) else {
-                    continue;
-                };
-                if out.iter().any(|known| known.span == span) {
+                if out.iter().any(|known| known.span == item.span) {
                     continue;
                 }
-
-                out.push(with_remediation(
-                    finding(
-                        &META,
-                        ctx,
-                        span,
-                        format!(
-                            "the client-selected server instance '{label}' is destroyed \
-                             without an ownership check"
-                        ),
-                        Some(
-                            "Check that the instance belongs to the player before acting: \
-                             `item.Owner.Value == player`, \
-                             `item:IsDescendantOf(player.Backpack)`, or an equivalent \
-                             server-side check."
-                                .to_owned(),
-                        ),
-                    ),
-                    "A client can send any key, so it can select and destroy another \
-                     player's item or a map object instead of the one it claims.",
-                    "Select the instance from server state, or verify its owner against \
-                     the player before destroying it.",
-                ));
+                out.push(item);
             }
         }
 
         out
     }
+}
+
+/// Follow a handler into a local or required function and check the sink there.
+#[must_use]
+pub fn check_project(
+    project: &guardblox_core::Project,
+    sources: &[(SourceFile, guardblox_syntax::LexedFile)],
+    switches: &BTreeMap<String, String>,
+) -> Vec<Finding> {
+    if !enabled(switches) {
+        return Vec::new();
+    }
+
+    let sanitizers: Vec<String> = SANITIZERS.iter().map(|name| (*name).to_owned()).collect();
+    let mut out = crate::flow::run(project, sources, project_sink, Some(&sanitizers));
+    out.sort_by(|left, right| {
+        left.path
+            .cmp(&right.path)
+            .then(left.span.start.cmp(&right.span.start))
+    });
+    out.dedup_by(|left, right| left.path == right.path && left.span == right.span);
+    out
+}
+
+fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State, guarded: bool) -> Vec<Finding> {
+    if guarded {
+        return Vec::new();
+    }
+    report(ctx, node, state).into_iter().collect()
+}
+
+fn report(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Option<Finding> {
+    let Node::Stmt(Stmt::FunctionCall(call)) = node else {
+        return None;
+    };
+    let (span, label) = destroy_sink(call, state)?;
+
+    Some(with_remediation(
+        finding(
+            &META,
+            ctx,
+            span,
+            format!(
+                "the client-selected server instance '{label}' is destroyed \
+                 without an ownership check"
+            ),
+            Some(
+                "Check that the instance belongs to the player before acting: \
+                 `item.Owner.Value == player`, \
+                 `item:IsDescendantOf(player.Backpack)`, or an equivalent \
+                 server-side check."
+                    .to_owned(),
+            ),
+        ),
+        "A client can send any key, so it can select and destroy another \
+         player's item or a map object instead of the one it claims.",
+        "Select the instance from server state, or verify its owner against \
+         the player before destroying it.",
+    ))
 }
 
 /// Whether the rule should run under these switches.

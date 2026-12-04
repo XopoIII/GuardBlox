@@ -31,7 +31,8 @@ pub fn project(
         || guardblox_rules::gb110::enabled(switches)
         || guardblox_rules::gb111::enabled(switches)
         || guardblox_rules::gb114::enabled(switches)
-        || guardblox_rules::gb117::enabled(switches);
+        || guardblox_rules::gb117::enabled(switches)
+        || guardblox_rules::gb118::enabled(switches);
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -135,6 +136,13 @@ fn project_rules(
             modules,
             switches,
             &config.rule.gb117,
+        ));
+    }
+    if guardblox_rules::gb118::enabled(switches) {
+        // The project pass follows the client-selected key into a required module.
+        findings.retain(|finding| finding.rule != "GB118");
+        findings.extend(guardblox_rules::gb118::check_project(
+            project, modules, switches,
         ));
     }
     let mut specific = Vec::new();

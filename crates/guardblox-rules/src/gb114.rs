@@ -83,10 +83,10 @@ pub fn check_project(
         return Vec::new();
     }
 
-    crate::flow::run(project, sources, project_sink)
+    crate::flow::run(project, sources, project_sink, None)
 }
 
-fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Vec<Finding> {
+fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State, _guarded: bool) -> Vec<Finding> {
     report(ctx, node, state).into_iter().collect()
 }
 
