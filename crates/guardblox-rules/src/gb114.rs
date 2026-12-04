@@ -13,7 +13,7 @@ use guardblox_syntax::full_moon::ast::{
 use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_taint::{Cfg, Node, Sanitizer, State, Tags, condition, transfer};
 
-use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
 static META: RuleMeta = RuleMeta {
     id: "GB114",
@@ -56,20 +56,27 @@ impl Rule for Gb114 {
                     continue;
                 }
 
-                out.push(finding(
-                    &META,
-                    ctx,
-                    span,
-                    format!(
-                        "the client-controlled {what} '{value}' reaches {sink} without a \
-                         length and shape check"
+                out.push(with_remediation(
+                    finding(
+                        &META,
+                        ctx,
+                        span,
+                        format!(
+                            "the client-controlled {what} '{value}' reaches {sink} without \
+                             a length and shape check"
+                        ),
+                        Some(
+                            "A client can send invalid UTF-8, a very long string or a \
+                             deeply nested table. Check `utf8.len(value) ~= nil`, bound \
+                             `#value`, and accept only the fields the server expects."
+                                .to_owned(),
+                        ),
                     ),
-                    Some(
-                        "A client can send invalid UTF-8, a very long string or a deeply \
-                         nested table. Check `utf8.len(value) ~= nil`, bound `#value`, and \
-                         accept only the fields the server expects."
-                            .to_owned(),
-                    ),
+                    "Invalid UTF-8 makes the save fail; a long string or a nested table \
+                     spends server time and memory, and a recursive serializer can exhaust \
+                     the stack.",
+                    "Validate `utf8.len(value) ~= nil`, bound `#value`, and accept only the \
+                     fields the server expects instead of passing the client table through.",
                 ));
             }
         }

@@ -18,7 +18,7 @@ use guardblox_syntax::full_moon::node::Node as _;
 use guardblox_taint::condition;
 use guardblox_taint::{Cfg, Node, Sanitizer, State, Tags, transfer};
 
-use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
 static META: RuleMeta = RuleMeta {
     id: "GB110",
@@ -61,20 +61,26 @@ impl Rule for Gb110 {
                     continue;
                 }
 
-                out.push(finding(
-                    &META,
-                    ctx,
-                    span,
-                    format!(
-                        "the client-controlled number '{value}' reaches DataStore without a \
-                         NaN/Infinity check"
+                out.push(with_remediation(
+                    finding(
+                        &META,
+                        ctx,
+                        span,
+                        format!(
+                            "the client-controlled number '{value}' reaches DataStore without \
+                             a NaN/Infinity check"
+                        ),
+                        Some(
+                            "A client can send NaN or infinity. Check `value == value` and \
+                             `math.abs(value) ~= math.huge`, then clamp the range before saving. \
+                             A `typeof` check alone does not prove the number is finite."
+                                .to_owned(),
+                        ),
                     ),
-                    Some(
-                        "A client can send NaN or infinity. Check `value == value` and \
-                         `math.abs(value) ~= math.huge`, then clamp the range before saving. \
-                         A `typeof` check alone does not prove the number is finite."
-                            .to_owned(),
-                    ),
+                    "A NaN or infinity makes the DataStore save fail and the profile roll \
+                     back, which lets a client duplicate an item that was already traded.",
+                    "Check `value == value` and `math.abs(value) ~= math.huge`, then clamp the \
+                     range. A `typeof` check alone does not prove the number is finite.",
                 ));
             }
         }

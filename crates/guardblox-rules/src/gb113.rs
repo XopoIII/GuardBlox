@@ -18,7 +18,7 @@ use guardblox_syntax::full_moon::ast::{
 use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_taint::{Cfg, Node, NodeId, condition};
 
-use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
 static META: RuleMeta = RuleMeta {
     id: "GB113",
@@ -100,21 +100,27 @@ fn walk(
                     && let Some(span) = node_span(cfg.node(node))
                     && !out.iter().any(|known: &Finding| known.span == span)
                 {
-                    out.push(finding(
-                        &META,
-                        ctx,
-                        span,
-                        format!(
-                            "the handler reads '{base}', yields, then writes it again \
-                             without a lock"
+                    out.push(with_remediation(
+                        finding(
+                            &META,
+                            ctx,
+                            span,
+                            format!(
+                                "the handler reads '{base}', yields, then writes it again \
+                                 without a lock"
+                            ),
+                            Some(
+                                "Another request can pass the same read before the first \
+                                 write returns. Take a per-player lock before the yield, or \
+                                 make the update atomic (for example `UpdateAsync` on the \
+                                 server-owned value)."
+                                    .to_owned(),
+                            ),
                         ),
-                        Some(
-                            "Another request can pass the same read before the first write \
-                             returns. Take a per-player lock before the yield, or make the \
-                             update atomic (for example `UpdateAsync` on the server-owned \
-                             value)."
-                                .to_owned(),
-                        ),
+                        "Two requests pass the same balance check before the first write \
+                         lands, so both grants are applied.",
+                        "Take a per-player lock before the read and release it after the write, \
+                         or make the state change atomic on the server.",
                     ));
                 }
             }

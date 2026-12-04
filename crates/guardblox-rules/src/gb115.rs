@@ -19,7 +19,7 @@ use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_syntax::full_moon::visitors::Visitor;
 use guardblox_taint::condition;
 
-use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
 static META: RuleMeta = RuleMeta {
     id: "GB115",
@@ -51,20 +51,26 @@ impl Rule for Gb115 {
             if out.iter().any(|known: &Finding| known.span == span) {
                 continue;
             }
-            out.push(finding(
-                &META,
-                ctx,
-                span,
-                format!(
-                    "the server makes a decision from the client-owned character state \
-                     '{subject}.{property}'"
+            out.push(with_remediation(
+                finding(
+                    &META,
+                    ctx,
+                    span,
+                    format!(
+                        "the server makes a decision from the client-owned character state \
+                         '{subject}.{property}'"
+                    ),
+                    Some(
+                        "The client can change its Character and its children. Keep the \
+                         state on the server, for example in an attribute or a server-side \
+                         table, and read that instead."
+                            .to_owned(),
+                    ),
                 ),
-                Some(
-                    "The client can change its Character and its children. Keep the state \
-                     on the server, for example in an attribute or a server-side table, and \
-                     read that instead."
-                        .to_owned(),
-                ),
+                "The client changes the character property locally, so the server sees the \
+                 value the client chose.",
+                "Store the flag on the server (`player:SetAttribute`, a server table or a \
+                 server-set CollectionService tag) and read that instead.",
             ));
         }
         out

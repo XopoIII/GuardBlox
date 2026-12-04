@@ -70,4 +70,24 @@ mod tests {
     fn renders_nothing_as_an_empty_string() {
         assert_eq!(render(&[]), "");
     }
+    #[test]
+    fn renders_the_structured_remediation() {
+        let finding = Finding {
+            rule: "GB110".to_owned(),
+            severity: Severity::Warning,
+            path: "Shop.server.luau".into(),
+            line: 4,
+            column: 2,
+            span: Span::new(20, 30),
+            message: "a number reaches DataStore".to_owned(),
+            help: None,
+            exploit: Some("The save fails and the profile rolls back.".to_owned()),
+            remediation: Some("Check NaN and infinity.".to_owned()),
+            ..Default::default()
+        };
+
+        let text = render(&[finding]);
+        assert!(text.contains("exploit: The save fails"));
+        assert!(text.contains("remediation: Check NaN"));
+    }
 }

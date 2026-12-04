@@ -114,6 +114,13 @@ pub trait Rule: Sync {
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding>;
 }
 
+/// Attach the structured explanation used by human output and MCP.
+pub(crate) fn with_remediation(mut finding: Finding, exploit: &str, remediation: &str) -> Finding {
+    finding.exploit = Some(exploit.to_owned());
+    finding.remediation = Some(remediation.to_owned());
+    finding
+}
+
 /// Build a finding at a byte span, resolving the line and column from the file.
 pub(crate) fn finding(
     meta: &RuleMeta,

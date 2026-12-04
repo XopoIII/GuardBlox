@@ -19,7 +19,7 @@ use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_taint::condition;
 use guardblox_taint::{Binding, Cfg, Node, Sanitizer, State, Tags};
 
-use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding};
+use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
 static META: RuleMeta = RuleMeta {
     id: "GB111",
@@ -69,20 +69,26 @@ impl Rule for Gb111 {
                     continue;
                 }
 
-                out.push(finding(
-                    &META,
-                    ctx,
-                    span,
-                    format!(
-                        "the client-controlled Instance '{value}' reaches {sink} without a \
-                         type, class and ownership check"
+                out.push(with_remediation(
+                    finding(
+                        &META,
+                        ctx,
+                        span,
+                        format!(
+                            "the client-controlled Instance '{value}' reaches {sink} without \
+                             a type, class and ownership check"
+                        ),
+                        Some(
+                            "A client can send any Instance it can reference. Check \
+                             `typeof(value) == \"Instance\"`, `value:IsA(...)` and \
+                             `value:IsDescendantOf(server_owned_root)` before acting on it."
+                                .to_owned(),
+                        ),
                     ),
-                    Some(
-                        "A client can send any Instance it can reference. Check \
-                         `typeof(value) == \"Instance\"`, `value:IsA(...)` and \
-                         `value:IsDescendantOf(server_owned_root)` before acting on it."
-                            .to_owned(),
-                    ),
+                    "The client can point a destructive call at the baseplate, another \
+                     player's character or a service instead of the object it claims.",
+                    "Require `typeof(value) == \"Instance\"`, `value:IsA(...)` and a boundary \
+                     check against a server-owned root before the destructive call.",
                 ));
             }
         }

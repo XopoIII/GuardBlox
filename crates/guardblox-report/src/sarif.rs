@@ -31,7 +31,7 @@ pub fn render(findings: &[Finding]) -> Result<String, serde_json::Error> {
 }
 
 fn result(finding: &Finding) -> Value {
-    json!({
+    let mut result = json!({
         "ruleId": finding.rule,
         "level": level(finding.severity),
         "message": { "text": finding.message },
@@ -46,7 +46,20 @@ fn result(finding: &Finding) -> Value {
                 }
             }
         }],
-    })
+    });
+
+    let mut properties = serde_json::Map::new();
+    if let Some(exploit) = &finding.exploit {
+        properties.insert("exploit".to_owned(), Value::String(exploit.clone()));
+    }
+    if let Some(remediation) = &finding.remediation {
+        properties.insert("remediation".to_owned(), Value::String(remediation.clone()));
+    }
+    if !properties.is_empty() {
+        result["properties"] = Value::Object(properties);
+    }
+
+    result
 }
 
 const fn level(severity: Severity) -> &'static str {

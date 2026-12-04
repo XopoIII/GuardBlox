@@ -93,6 +93,9 @@ fn refine(mut finding: Finding, label: &gb902::Label, schema: &Schema) -> Option
          reject it."
             .to_owned(),
     );
+    finding.remediation = Some(format!(
+        "Declare the range in the IDL (`{field}: {ty}(0..100)` or          `{field}: string(0..64)`), or validate the field in the handler before the sink."
+    ));
 
     Some(finding)
 }
