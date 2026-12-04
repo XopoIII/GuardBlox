@@ -6,7 +6,10 @@
 //! limited to narrow sinks: `DataStore:SetAsync`, `TextService:FilterStringAsync`,
 //! `FireAllClients` and a small set of serializer names.
 
-use guardblox_core::{Finding, Severity, Span};
+use std::collections::BTreeMap;
+
+use guardblox_core::{Finding, Project, Severity, SourceFile, Span};
+use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
     Call, Expression, FunctionArgs, FunctionCall, Index, Stmt, Suffix, Var,
 };
@@ -46,44 +49,76 @@ impl Rule for Gb114 {
                 let Some(state) = state.as_ref() else {
                     continue;
                 };
-                let Node::Stmt(Stmt::FunctionCall(call)) = cfg.node(id) else {
+                let Some(item) = report(ctx, cfg.node(id), state) else {
                     continue;
                 };
-                let Some((span, value, sink, what)) = call_sink(call, state) else {
-                    continue;
-                };
-                if out.iter().any(|known: &Finding| known.span == span) {
+                if out.iter().any(|known: &Finding| known.span == item.span) {
                     continue;
                 }
-
-                out.push(with_remediation(
-                    finding(
-                        &META,
-                        ctx,
-                        span,
-                        format!(
-                            "the client-controlled {what} '{value}' reaches {sink} without \
-                             a length and shape check"
-                        ),
-                        Some(
-                            "A client can send invalid UTF-8, a very long string or a \
-                             deeply nested table. Check `utf8.len(value) ~= nil`, bound \
-                             `#value`, and accept only the fields the server expects."
-                                .to_owned(),
-                        ),
-                    ),
-                    "Invalid UTF-8 makes the save fail; a long string or a nested table \
-                     spends server time and memory, and a recursive serializer can exhaust \
-                     the stack.",
-                    "Validate `utf8.len(value) ~= nil`, bound `#value`, and accept only the \
-                     fields the server expects instead of passing the client table through.",
-                ));
+                out.push(item);
             }
         }
         out
     }
 }
 
+/// Whether the rule should run under these switches.
+#[must_use]
+pub fn enabled(switches: &BTreeMap<String, String>) -> bool {
+    match switches.get(META.id).map(String::as_str) {
+        Some("off") => false,
+        Some("on") => true,
+        _ => META.default_enabled,
+    }
+}
+
+/// Follow a handler into the functions it calls and check their sinks too.
+#[must_use]
+pub fn check_project(
+    project: &Project,
+    sources: &[(SourceFile, LexedFile)],
+    switches: &BTreeMap<String, String>,
+) -> Vec<Finding> {
+    if !enabled(switches) {
+        return Vec::new();
+    }
+
+    crate::flow::run(project, sources, project_sink)
+}
+
+fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Vec<Finding> {
+    report(ctx, node, state).into_iter().collect()
+}
+
+fn report(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Option<Finding> {
+    let Node::Stmt(Stmt::FunctionCall(call)) = node else {
+        return None;
+    };
+    let (span, value, sink, what) = call_sink(call, state)?;
+
+    Some(with_remediation(
+        finding(
+            &META,
+            ctx,
+            span,
+            format!(
+                "the client-controlled {what} '{value}' reaches {sink} without \
+                 a length and shape check"
+            ),
+            Some(
+                "A client can send invalid UTF-8, a very long string or a \
+                 deeply nested table. Check `utf8.len(value) ~= nil`, bound \
+                 `#value`, and accept only the fields the server expects."
+                    .to_owned(),
+            ),
+        ),
+        "Invalid UTF-8 makes the save fail; a long string or a nested table \
+         spends server time and memory, and a recursive serializer can exhaust \
+         the stack.",
+        "Validate `utf8.len(value) ~= nil`, bound `#value`, and accept only the \
+         fields the server expects instead of passing the client table through.",
+    ))
+}
 fn call_sink(call: &FunctionCall, state: &State) -> Option<(Span, String, String, String)> {
     let method = last_method(call);
     let path = condition::call_path(call);

@@ -2,10 +2,12 @@
 //! context. A file that cannot be read or parsed becomes `GB000`; it is never dropped
 //! (ADR-006).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
-use guardblox_core::{FileKind, Finding, Project, RunContext, Severity, SourceFile, Span};
+use guardblox_core::{
+    FileKind, Finding, Project, RunContext, Severity, SourceFile, Span, source_hash,
+};
 use guardblox_rules::FileCtx;
 use guardblox_syntax::{LexedFile, ParsedFile};
 
@@ -18,12 +20,16 @@ pub fn project(
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut modules = Vec::new();
+    let mut hashes: BTreeMap<std::path::PathBuf, String> = BTreeMap::new();
     let collect_modules = guardblox_rules::gb103::enabled(switches)
         || guardblox_rules::gb905::enabled(switches)
         || guardblox_rules::gb906::enabled(switches)
         || guardblox_rules::gb902::enabled(switches)
         || guardblox_rules::gb116::enabled(switches)
-        || guardblox_rules::gb113::enabled(switches);
+        || guardblox_rules::gb113::enabled(switches)
+        || guardblox_rules::gb110::enabled(switches)
+        || guardblox_rules::gb111::enabled(switches)
+        || guardblox_rules::gb114::enabled(switches);
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -33,6 +39,7 @@ pub fn project(
                 continue;
             }
         };
+        hashes.insert(file.relative.clone(), source_hash(&source));
 
         match file.kind {
             FileKind::Blink => findings.extend(blink(file, &source, switches)),
@@ -55,24 +62,72 @@ pub fn project(
             .then(left.line.cmp(&right.line))
     });
 
+    project_rules(project, &modules, switches, &mut findings);
+
+    let mut unique = BTreeSet::new();
+    findings.retain(|finding| {
+        unique.insert((
+            finding.rule.clone(),
+            finding.path.clone(),
+            finding.span.start,
+        ))
+    });
+
+    for finding in &mut findings {
+        if finding.source_hash.is_none() {
+            finding.source_hash = hashes.get(&finding.path).cloned();
+        }
+    }
+
+    findings.sort_by(|left, right| {
+        left.path
+            .cmp(&right.path)
+            .then(left.span.start.cmp(&right.span.start))
+            .then(left.line.cmp(&right.line))
+    });
+
+    findings
+}
+
+fn project_rules(
+    project: &Project,
+    modules: &[(SourceFile, LexedFile)],
+    switches: &BTreeMap<String, String>,
+    findings: &mut Vec<Finding>,
+) {
     if guardblox_rules::gb103::enabled(switches) {
-        findings.extend(guardblox_rules::gb103::check(project, &modules, switches));
+        findings.extend(guardblox_rules::gb103::check(project, modules, switches));
     }
     if guardblox_rules::gb905::enabled(switches) {
-        findings.extend(guardblox_rules::gb905::check(project, &modules, switches));
+        findings.extend(guardblox_rules::gb905::check(project, modules, switches));
+    }
+    if guardblox_rules::gb110::enabled(switches) {
+        findings.extend(guardblox_rules::gb110::check_project(
+            project, modules, switches,
+        ));
+    }
+    if guardblox_rules::gb111::enabled(switches) {
+        findings.extend(guardblox_rules::gb111::check_project(
+            project, modules, switches,
+        ));
     }
     if guardblox_rules::gb113::enabled(switches) {
-        findings.extend(guardblox_rules::gb113::check(project, &modules, switches));
+        findings.extend(guardblox_rules::gb113::check(project, modules, switches));
+    }
+    if guardblox_rules::gb114::enabled(switches) {
+        findings.extend(guardblox_rules::gb114::check_project(
+            project, modules, switches,
+        ));
     }
     if guardblox_rules::gb906::enabled(switches) {
-        findings.extend(guardblox_rules::gb906::check(project, &modules, switches));
+        findings.extend(guardblox_rules::gb906::check(project, modules, switches));
     }
     let mut specific = Vec::new();
     if guardblox_rules::gb902::enabled(switches) {
-        specific.extend(guardblox_rules::gb902::check(project, &modules, switches));
+        specific.extend(guardblox_rules::gb902::check(project, modules, switches));
     }
     if guardblox_rules::gb116::enabled(switches) {
-        let unbounded = guardblox_rules::gb116::check(project, &modules, switches);
+        let unbounded = guardblox_rules::gb116::check(project, modules, switches);
         if !unbounded.is_empty() {
             specific.retain(|finding: &Finding| {
                 !unbounded
@@ -86,15 +141,6 @@ pub fn project(
         findings.retain(|finding| !guardblox_rules::gb902::supersedes(finding, &specific));
         findings.extend(specific);
     }
-
-    findings.sort_by(|left, right| {
-        left.path
-            .cmp(&right.path)
-            .then(left.span.start.cmp(&right.span.start))
-            .then(left.line.cmp(&right.line))
-    });
-
-    findings
 }
 
 fn luau(

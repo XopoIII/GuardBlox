@@ -67,6 +67,10 @@ pub struct Finding {
     /// How safe the edits are. Absent means review-required.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix_safety: Option<FixSafety>,
+    /// Hash of the source the finding was produced from. Internal to `--fix`: it is
+    /// not part of the report schema.
+    #[serde(skip)]
+    pub source_hash: Option<String>,
 }
 
 /// How safe it is to apply the edits without a human reading the diff.
@@ -87,4 +91,19 @@ pub struct TextEdit {
     pub start: usize,
     pub end: usize,
     pub replacement: String,
+}
+
+/// A stable hash of a source text, used to detect a file that changed between the
+/// analysis and a fix. This is not a cryptographic hash; it only needs to change when
+/// the bytes change, and to stay the same across processes.
+#[must_use]
+pub fn source_hash(source: &str) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+
+    for byte in source.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+
+    format!("{hash:016x}")
 }

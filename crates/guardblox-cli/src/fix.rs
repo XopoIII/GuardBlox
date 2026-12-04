@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use guardblox_core::{Error, Finding, FixSafety, TextEdit};
+use guardblox_core::{Error, Finding, FixSafety, TextEdit, source_hash};
 use guardblox_syntax::ParsedFile;
 
 /// How the caller wants fixes handled.
@@ -69,7 +69,19 @@ pub fn apply_root(root: &Path, findings: &[Finding], options: Options) -> Result
             path: path.clone(),
             source,
         })?;
-        apply_file(&relative, &path, &source, edits, options, &mut report)?;
+        let expected = edits
+            .iter()
+            .find_map(|(finding, _)| finding.source_hash.clone());
+
+        apply_file(
+            &relative,
+            &path,
+            &source,
+            expected.as_deref(),
+            edits,
+            options,
+            &mut report,
+        )?;
     }
 
     Ok(report)
@@ -79,10 +91,22 @@ fn apply_file(
     relative: &Path,
     path: &Path,
     source: &str,
+    expected: Option<&str>,
     edits: Vec<(&Finding, &TextEdit)>,
     options: Options,
     report: &mut Report,
 ) -> Result<(), Error> {
+    if let Some(expected) = expected
+        && source_hash(source) != expected
+    {
+        report.skipped += edits.len();
+        report.messages.push(format!(
+            "{}: skipped because the file changed since the analysis; re-run the scan",
+            relative.display()
+        ));
+        return Ok(());
+    }
+
     let mut allowed = Vec::new();
 
     for (finding, edit) in edits {
@@ -209,7 +233,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use guardblox_core::{Finding, FixSafety, TextEdit};
+    use guardblox_core::{Finding, FixSafety, TextEdit, source_hash};
 
     use super::{Options, apply_root};
 
@@ -328,6 +352,56 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(root.join(&relative)).expect("read"),
             "local x = 1\n"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn a_file_changed_after_analysis_is_not_written() {
+        let (root, relative) = file("local x = 1\n");
+        let mut finding = finding(&relative, 10, 11, "2");
+        finding.source_hash = Some(source_hash("local x = 1\n"));
+        std::fs::write(root.join(&relative), "local x = 9\n").expect("change");
+
+        let report = apply_root(
+            &root,
+            &[finding],
+            Options {
+                write: true,
+                allow_migration: false,
+            },
+        )
+        .expect("fix");
+
+        assert_eq!(report.applied, 0);
+        assert_eq!(report.skipped, 1);
+        assert!(report.messages.iter().any(|line| line.contains("changed")));
+        assert_eq!(
+            std::fs::read_to_string(root.join(&relative)).expect("read"),
+            "local x = 9\n"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_matching_hash_is_applied() {
+        let (root, relative) = file("local x = 1\n");
+        let mut finding = finding(&relative, 10, 11, "2");
+        finding.source_hash = Some(source_hash("local x = 1\n"));
+
+        let report = apply_root(
+            &root,
+            &[finding],
+            Options {
+                write: true,
+                allow_migration: false,
+            },
+        )
+        .expect("fix");
+
+        assert_eq!(report.applied, 1);
+        assert_eq!(
+            std::fs::read_to_string(root.join(&relative)).expect("read"),
+            "local x = 2\n"
         );
         let _ = std::fs::remove_dir_all(root);
     }

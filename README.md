@@ -54,7 +54,7 @@ also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/Guar
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB110`, `GB111`, `GB113`, `GB114`, `GB115`, `GB116`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905`, `GB906` |
+| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB110`, `GB111`, `GB112`, `GB113`, `GB114`, `GB115`, `GB116`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905`, `GB906` |
 | Custom rules in Luau (LuneBlox) | done |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
@@ -182,7 +182,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.9.0
+      - uses: XopoIII/GuardBlox@v1.10.0
         with:
           path: .
           args: --format sarif
@@ -294,7 +294,7 @@ badge, plus a baseline file for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.9.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.10.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

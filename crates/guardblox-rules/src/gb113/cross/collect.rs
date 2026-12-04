@@ -17,7 +17,7 @@ use super::{FileData, Function};
 use crate::gb103::{modules, resolve};
 use crate::tokens::Significant;
 
-pub(super) fn collect_fields(data: &[Option<FileData>]) -> BTreeMap<String, usize> {
+pub(crate) fn collect_fields(data: &[Option<FileData>]) -> BTreeMap<String, usize> {
     let mut fields = BTreeMap::new();
     for item in data.iter().flatten() {
         let mut collect = FieldCollector {
@@ -73,6 +73,7 @@ impl Visitor for FunctionCollector<'_> {
         if let Some(name) = node.name().names().iter().last() {
             self.functions.push(Function {
                 name: name.token().to_string(),
+                params: parameters(node.body()),
                 body: node.body().clone(),
                 locked: body_locked(node.body(), self.ranges),
             });
@@ -82,10 +83,23 @@ impl Visitor for FunctionCollector<'_> {
     fn visit_local_function(&mut self, node: &LocalFunction) {
         self.functions.push(Function {
             name: node.name().token().to_string(),
+            params: parameters(node.body()),
             body: node.body().clone(),
             locked: body_locked(node.body(), self.ranges),
         });
     }
+}
+
+fn parameters(body: &FunctionBody) -> Vec<String> {
+    body.parameters()
+        .iter()
+        .filter_map(|parameter| match parameter {
+            guardblox_syntax::full_moon::ast::Parameter::Name(token) => {
+                Some(token.token().to_string())
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 fn body_locked(body: &FunctionBody, ranges: &[(usize, usize)]) -> bool {

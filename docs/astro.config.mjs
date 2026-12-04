@@ -60,7 +60,7 @@ const sidebar = [
 			},
 			{
 				label: 'Data and concurrency',
-				items: ['rules/gb113', 'rules/gb114', 'rules/gb115'],
+				items: ['rules/gb112', 'rules/gb113', 'rules/gb114', 'rules/gb115'],
 			},
 			{
 				label: 'Ecosystem',

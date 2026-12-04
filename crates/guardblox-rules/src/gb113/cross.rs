@@ -25,22 +25,24 @@ use super::events::analyze_body;
 
 mod collect;
 
-use collect::{collect_fields, functions, local_modules, lock_ranges, requires};
+pub(crate) use collect::collect_fields;
+use collect::{functions, local_modules, lock_ranges, requires};
 
-struct FileData {
-    source: SourceFile,
-    parsed: guardblox_syntax::ParsedFile,
-    functions: Vec<Function>,
-    requires: BTreeMap<String, usize>,
-    locals: BTreeMap<String, usize>,
-    locked_ranges: Vec<(usize, usize)>,
-    locked_names: BTreeSet<String>,
+pub(crate) struct FileData {
+    pub(crate) source: SourceFile,
+    pub(crate) parsed: guardblox_syntax::ParsedFile,
+    pub(crate) functions: Vec<Function>,
+    pub(crate) requires: BTreeMap<String, usize>,
+    pub(crate) locals: BTreeMap<String, usize>,
+    pub(crate) locked_ranges: Vec<(usize, usize)>,
+    pub(crate) locked_names: BTreeSet<String>,
 }
 
-struct Function {
-    name: String,
-    body: FunctionBody,
-    locked: bool,
+pub(crate) struct Function {
+    pub(crate) name: String,
+    pub(crate) params: Vec<String>,
+    pub(crate) body: FunctionBody,
+    pub(crate) locked: bool,
 }
 
 struct Work {
@@ -78,7 +80,7 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
     out
 }
 
-fn build_data(
+pub(crate) fn build_data(
     sources: &[(SourceFile, LexedFile)],
     index: &resolve::Index<'_>,
 ) -> Vec<Option<FileData>> {
@@ -250,10 +252,11 @@ fn reachable_files(data: &[Option<FileData>], roots: &BTreeSet<usize>) -> BTreeS
     reachable
 }
 
-struct Call {
-    path: Vec<String>,
-    method: Option<String>,
-    locked: bool,
+#[derive(Clone)]
+pub(crate) struct Call {
+    pub(crate) path: Vec<String>,
+    pub(crate) method: Option<String>,
+    pub(crate) locked: bool,
 }
 
 fn calls(body: &FunctionBody, ranges: &[(usize, usize)]) -> Vec<Call> {
@@ -278,7 +281,7 @@ impl Visitor for CallCollector<'_> {
     }
 }
 
-fn call_info(call: &FunctionCall, ranges: &[(usize, usize)]) -> Option<Call> {
+pub(crate) fn call_info(call: &FunctionCall, ranges: &[(usize, usize)]) -> Option<Call> {
     let mut path = match call.prefix() {
         Prefix::Name(token) => vec![token.token().to_string()],
         _ => return None,
@@ -311,7 +314,7 @@ fn call_info(call: &FunctionCall, ranges: &[(usize, usize)]) -> Option<Call> {
     })
 }
 
-fn resolve_call<'a>(
+pub(crate) fn resolve_call<'a>(
     data: &'a [Option<FileData>],
     fields: &BTreeMap<String, usize>,
     file: usize,
@@ -358,4 +361,18 @@ fn resolve_call<'a>(
     }
 
     None
+}
+
+/// Resolve a call node against the project. The returned [`Call`] carries the receiver
+/// path and whether the call used method syntax, which tells the caller how arguments
+/// map onto parameters.
+pub(crate) fn resolve_ast<'a>(
+    data: &'a [Option<FileData>],
+    fields: &BTreeMap<String, usize>,
+    file: usize,
+    call: &FunctionCall,
+) -> Option<(usize, &'a Function, Call)> {
+    let info = call_info(call, &[])?;
+    let (target, function) = resolve_call(data, fields, file, &info)?;
+    Some((target, function, info))
 }

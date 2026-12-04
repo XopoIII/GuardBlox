@@ -32,13 +32,15 @@ Start the server on stdio:
 guardblox lsp
 ```
 
-The first version synchronises the open document, re-parses it on every change and
-publishes diagnostics for the file-level rules in the document's run context. A file named
+The server synchronises the open document, re-parses it on every change and publishes
+diagnostics for the file-level rules in the document's run context. A file named
 `Foo.server.luau` is analyzed as server code, `Foo.client.luau` as client code, and an
 unresolved file as shared.
 
-Project rules that need a sourcemap are not part of the LSP yet; run the command line for
-the full project scan.
+On `initialize` and on save it also runs the project analysis, so rules that need the
+sourcemap (`GB113` and the cross-module sink rules) appear as diagnostics too. The project
+scan reads the files on disk; an unsaved buffer is only covered by the file-level pass
+until it is saved.
 
 ## Markdown
 

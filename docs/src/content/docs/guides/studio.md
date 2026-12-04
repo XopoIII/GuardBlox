@@ -39,6 +39,7 @@ guardblox studio --all-rules --deny warning
 | `--all-rules` | Turn every rule on, including opt-in rules. |
 | `--format human\|json\|sarif\|markdown\|badge` | Output format. |
 | `--deny info\|warning\|error` | Severity that fails the run. |
+| `--filter <GLOB>` | Only scripts whose instance path matches the glob. Repeatable. |
 | `--timeout <SECONDS>` | Wait for one MCP response. Defaults to 60. |
 
 When more than one Studio window is connected, the command fails with the list of
@@ -69,8 +70,38 @@ example) are detected and skipped, the same way the command line skips them.
 ## Play mode
 
 A place in play mode has no `Edit` datamodel. The command then analyzes the `Server`
-datamodel and says so in the log. Client-only scripts, such as the contents of
-`StarterPlayerScripts`, are missing from that view. Stop play for a full scan.
+datamodel, merges the `Client` datamodel for client-only scripts, and says so in the log.
+`script_read` still reads the saved place. Stop play for the exact saved datamodel.
+
+## Filter and metadata
+
+`--filter` accepts a glob over the instance path, so a large place can be scanned in
+pieces:
+
+```sh
+guardblox studio --filter 'ServerScriptService/**'
+guardblox studio --filter '**/Handlers'
+```
+
+With `--format json`, the document carries the Studio context next to the findings:
+
+```json
+{
+  "schema": 1,
+  "files": 992,
+  "findings": [],
+  "studio": {
+    "id": "...",
+    "name": "fish_test",
+    "place": "73872426258887",
+    "mode": "Play",
+    "datamodel": "Server",
+    "discovered": 1005,
+    "generated": 13,
+    "unreadable": 0
+  }
+}
+```
 
 ## Exit codes
 

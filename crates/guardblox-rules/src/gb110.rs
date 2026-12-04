@@ -10,7 +10,10 @@
 //! and one data flow at a time; a value stored in another module is GB905/GB906's
 //! territory.
 
-use guardblox_core::{Finding, FixSafety, Severity, Span, TextEdit};
+use std::collections::BTreeMap;
+
+use guardblox_core::{Finding, FixSafety, Project, Severity, SourceFile, Span, TextEdit};
+use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
     Call, Expression, FunctionArgs, FunctionCall, Index, Stmt, Suffix, Var,
 };
@@ -51,46 +54,88 @@ impl Rule for Gb110 {
                 let Some(state) = state.as_ref() else {
                     continue;
                 };
-                let Node::Stmt(Stmt::FunctionCall(call)) = cfg.node(id) else {
+                let Some(item) = report(ctx, cfg.node(id), state, Some(&handler)) else {
                     continue;
                 };
-                let Some((span, value)) = datastore_sink(call, state) else {
+                if out.iter().any(|known: &Finding| known.span == item.span) {
                     continue;
-                };
-                if out.iter().any(|known: &Finding| known.span == span) {
-                    continue;
-                }
-
-                let mut item = with_remediation(
-                    finding(
-                        &META,
-                        ctx,
-                        span,
-                        format!(
-                            "the client-controlled number '{value}' reaches DataStore without \
-                             a NaN/Infinity check"
-                        ),
-                        Some(
-                            "A client can send NaN or infinity. Check `value == value` and \
-                             `math.abs(value) ~= math.huge`, then clamp the range before saving. \
-                             A `typeof` check alone does not prove the number is finite."
-                                .to_owned(),
-                        ),
-                    ),
-                    "A NaN or infinity makes the DataStore save fail and the profile roll \
-                     back, which lets a client duplicate an item that was already traded.",
-                    "Check `value == value` and `math.abs(value) ~= math.huge`, then clamp the \
-                     range. A `typeof` check alone does not prove the number is finite.",
-                );
-                if let Some(edit) = review_edit(&handler, &value) {
-                    item.edits.push(edit);
-                    item.fix_safety = Some(FixSafety::ReviewRequired);
                 }
                 out.push(item);
             }
         }
         out
     }
+}
+
+/// Whether the rule should run under these switches.
+#[must_use]
+pub fn enabled(switches: &BTreeMap<String, String>) -> bool {
+    match switches.get(META.id).map(String::as_str) {
+        Some("off") => false,
+        Some("on") => true,
+        _ => META.default_enabled,
+    }
+}
+
+/// Follow a handler into the functions it calls and check their sinks too.
+#[must_use]
+pub fn check_project(
+    project: &Project,
+    sources: &[(SourceFile, LexedFile)],
+    switches: &BTreeMap<String, String>,
+) -> Vec<Finding> {
+    if !enabled(switches) {
+        return Vec::new();
+    }
+
+    crate::flow::run(project, sources, project_sink)
+}
+
+fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Vec<Finding> {
+    report(ctx, node, state, None).into_iter().collect()
+}
+
+fn report(
+    ctx: &FileCtx<'_>,
+    node: &Node<'_>,
+    state: &State,
+    anchor: Option<&guardblox_taint::Handler>,
+) -> Option<Finding> {
+    let Node::Stmt(Stmt::FunctionCall(call)) = node else {
+        return None;
+    };
+    let (span, value) = datastore_sink(call, state)?;
+
+    let mut item = with_remediation(
+        finding(
+            &META,
+            ctx,
+            span,
+            format!(
+                "the client-controlled number '{value}' reaches DataStore without \
+                 a NaN/Infinity check"
+            ),
+            Some(
+                "A client can send NaN or infinity. Check `value == value` and \
+                 `math.abs(value) ~= math.huge`, then clamp the range before saving. \
+                 A `typeof` check alone does not prove the number is finite."
+                    .to_owned(),
+            ),
+        ),
+        "A NaN or infinity makes the DataStore save fail and the profile roll \
+         back, which lets a client duplicate an item that was already traded.",
+        "Check `value == value` and `math.abs(value) ~= math.huge`, then clamp the \
+         range. A `typeof` check alone does not prove the number is finite.",
+    );
+
+    if let Some(handler) = anchor
+        && let Some(edit) = review_edit(handler, &value)
+    {
+        item.edits.push(edit);
+        item.fix_safety = Some(FixSafety::ReviewRequired);
+    }
+
+    Some(item)
 }
 
 fn review_edit(handler: &guardblox_taint::Handler, value: &str) -> Option<TextEdit> {

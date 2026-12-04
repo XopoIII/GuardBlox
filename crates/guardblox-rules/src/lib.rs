@@ -2,6 +2,7 @@
 //! findings for one file. Rules never touch the filesystem and never panic on user input.
 
 pub mod blinknet;
+mod flow;
 pub mod gb101;
 pub mod gb102;
 pub mod gb103;
@@ -13,6 +14,7 @@ pub mod gb108;
 pub mod gb109;
 pub mod gb110;
 pub mod gb111;
+pub mod gb112;
 pub mod gb113;
 pub mod gb114;
 pub mod gb115;
@@ -155,6 +157,7 @@ static RULES: &[&dyn Rule] = &[
     &gb109::Gb109,
     &gb110::Gb110,
     &gb111::Gb111,
+    &gb112::Gb112,
     &gb113::Gb113,
     &gb114::Gb114,
     &gb115::Gb115,

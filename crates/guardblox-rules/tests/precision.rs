@@ -12,6 +12,7 @@ use guardblox_syntax::ParsedFile;
 
 use guardblox_rules::gb110::Gb110;
 use guardblox_rules::gb111::Gb111;
+use guardblox_rules::gb112::Gb112;
 use guardblox_rules::gb113::Gb113;
 use guardblox_rules::gb114::Gb114;
 use guardblox_rules::gb115::Gb115;
@@ -336,4 +337,36 @@ fn gb116_unbounded_blink_field_reaches_sink() {
     assert_eq!(check_blink("u8(..100)", sink), 0, "bounded integer");
     assert_eq!(check_blink("f64(0..100)", sink), 0, "closed range");
     assert_eq!(check_blink("string(0..64)", sink), 0, "bounded string");
+}
+
+#[test]
+fn gb112_missing_server_rate_limit() {
+    let remote =
+        |body: &str| format!("Remote.OnServerEvent:Connect(function(player)\n{body}\nend)");
+
+    expect(
+        &Gb112,
+        "DataStore write without a cooldown",
+        &remote("\tDataStore:SetAsync(\"key\", 1)"),
+        1,
+    );
+    expect(
+        &Gb112,
+        "cooldown guard before the write",
+        &remote(
+            "\tif os.clock() - cooldowns[player] < 1 then return end\n\
+             \tDataStore:SetAsync(\"key\", 1)",
+        ),
+        0,
+    );
+    expect(
+        &Gb112,
+        "named guard",
+        &remote(
+            "\tif not canUse(player) then return end\n\
+             \tMessagingService:PublishAsync(\"topic\", \"message\")",
+        ),
+        0,
+    );
+    expect(&Gb112, "no expensive call", &remote("\tprint(player)"), 0);
 }

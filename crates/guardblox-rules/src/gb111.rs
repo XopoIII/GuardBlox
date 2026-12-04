@@ -11,7 +11,10 @@
 //! opt-in and only follows a direct receiver; a chain that calls a method before
 //! the dangerous one is left to a later rule.
 
-use guardblox_core::{Finding, Severity, Span};
+use std::collections::BTreeMap;
+
+use guardblox_core::{Finding, Project, Severity, SourceFile, Span};
+use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
     Call, Expression, FunctionArgs, FunctionCall, Stmt, Suffix, Var,
 };
@@ -52,50 +55,82 @@ impl Rule for Gb111 {
                 let Some(state) = state.as_ref() else {
                     continue;
                 };
-                let sink = match cfg.node(id) {
-                    Node::Stmt(Stmt::FunctionCall(call)) => call_sink(call, state),
-                    Node::Stmt(Stmt::Assignment(assignment)) => {
-                        assignment_sink(assignment.variables().iter(), state)
-                    }
-                    Node::Stmt(Stmt::CompoundAssignment(assignment)) => {
-                        assignment_sink(std::iter::once(assignment.lhs()), state)
-                    }
-                    _ => None,
-                };
-                let Some((span, value, sink)) = sink else {
+                let Some(item) = report(ctx, cfg.node(id), state) else {
                     continue;
                 };
-                if out.iter().any(|known: &Finding| known.span == span) {
+                if out.iter().any(|known: &Finding| known.span == item.span) {
                     continue;
                 }
-
-                out.push(with_remediation(
-                    finding(
-                        &META,
-                        ctx,
-                        span,
-                        format!(
-                            "the client-controlled Instance '{value}' reaches {sink} without \
-                             a type, class and ownership check"
-                        ),
-                        Some(
-                            "A client can send any Instance it can reference. Check \
-                             `typeof(value) == \"Instance\"`, `value:IsA(...)` and \
-                             `value:IsDescendantOf(server_owned_root)` before acting on it."
-                                .to_owned(),
-                        ),
-                    ),
-                    "The client can point a destructive call at the baseplate, another \
-                     player's character or a service instead of the object it claims.",
-                    "Require `typeof(value) == \"Instance\"`, `value:IsA(...)` and a boundary \
-                     check against a server-owned root before the destructive call.",
-                ));
+                out.push(item);
             }
         }
         out
     }
 }
 
+/// Whether the rule should run under these switches.
+#[must_use]
+pub fn enabled(switches: &BTreeMap<String, String>) -> bool {
+    match switches.get(META.id).map(String::as_str) {
+        Some("off") => false,
+        Some("on") => true,
+        _ => META.default_enabled,
+    }
+}
+
+/// Follow a handler into the functions it calls and check their sinks too.
+#[must_use]
+pub fn check_project(
+    project: &Project,
+    sources: &[(SourceFile, LexedFile)],
+    switches: &BTreeMap<String, String>,
+) -> Vec<Finding> {
+    if !enabled(switches) {
+        return Vec::new();
+    }
+
+    crate::flow::run(project, sources, project_sink)
+}
+
+fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Vec<Finding> {
+    report(ctx, node, state).into_iter().collect()
+}
+
+fn report(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Option<Finding> {
+    let sink = match node {
+        Node::Stmt(Stmt::FunctionCall(call)) => call_sink(call, state),
+        Node::Stmt(Stmt::Assignment(assignment)) => {
+            assignment_sink(assignment.variables().iter(), state)
+        }
+        Node::Stmt(Stmt::CompoundAssignment(assignment)) => {
+            assignment_sink(std::iter::once(assignment.lhs()), state)
+        }
+        _ => None,
+    };
+    let (span, value, sink) = sink?;
+
+    Some(with_remediation(
+        finding(
+            &META,
+            ctx,
+            span,
+            format!(
+                "the client-controlled Instance '{value}' reaches {sink} without \
+                 a type, class and ownership check"
+            ),
+            Some(
+                "A client can send any Instance it can reference. Check \
+                 `typeof(value) == \"Instance\"`, `value:IsA(...)` and \
+                 `value:IsDescendantOf(server_owned_root)` before acting on it."
+                    .to_owned(),
+            ),
+        ),
+        "The client can point a destructive call at the baseplate, another \
+         player's character or a service instead of the object it claims.",
+        "Require `typeof(value) == \"Instance\"`, `value:IsA(...)` and a boundary \
+         check against a server-owned root before the destructive call.",
+    ))
+}
 fn call_sink(call: &FunctionCall, state: &State) -> Option<(Span, String, String)> {
     let mut receiver = match call.prefix() {
         guardblox_syntax::full_moon::ast::Prefix::Name(token) => {

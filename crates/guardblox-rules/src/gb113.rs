@@ -16,7 +16,7 @@ use guardblox_syntax::LexedFile;
 
 use crate::{ContextMask, FileCtx, Rule, RuleMeta};
 
-mod cross;
+pub(crate) mod cross;
 mod events;
 #[cfg(test)]
 mod tests;

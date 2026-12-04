@@ -25,3 +25,25 @@ pub fn document(files: usize, findings: &[Finding]) -> Value {
         "findings": findings,
     })
 }
+
+/// The same document with extra top-level fields, such as the Studio context.
+pub fn document_with(files: usize, findings: &[Finding], extra: Value) -> Value {
+    let mut document = document(files, findings);
+
+    if let (Some(object), Some(extra)) = (document.as_object_mut(), extra.as_object()) {
+        for (key, value) in extra {
+            object.insert(key.clone(), value.clone());
+        }
+    }
+
+    document
+}
+
+/// Render the document with extra top-level fields.
+pub fn render_with(
+    files: usize,
+    findings: &[Finding],
+    extra: Value,
+) -> Result<String, serde_json::Error> {
+    serde_json::to_string_pretty(&document_with(files, findings, extra))
+}

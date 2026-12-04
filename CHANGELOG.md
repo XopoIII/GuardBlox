@@ -1,5 +1,36 @@
 # Changelog
 
+## v1.10.0 - 2026-12-04
+
+### Added
+
+- `GB112` `missing-server-rate-limit` (opt-in): a remote handler reaches a DataStore,
+  MemoryStore, MessagingService, TeleportService, HttpService or `InvokeClient` call with
+  no cooldown guard before it.
+- Cross-module sinks for `GB110`, `GB111` and `GB114`: the rules follow a tainted handler
+  argument into local functions and required modules, map the argument onto the callee
+  parameter, and report the sink at the module that contains it. A sanitizer applied in
+  the caller is copied to the parameter.
+- `--fix` refuses to write a file whose content changed since the analysis. The finding
+  carries a stable FNV-1a source hash and the file is skipped with a message.
+- The LSP runs the project analysis on `initialize` and on save, so sourcemap and
+  cross-module findings appear as diagnostics next to the file-level ones.
+- `guardblox studio --filter <GLOB>` scans a subset of a place by instance path.
+- JSON output from `guardblox studio` carries a `studio` object with the instance, mode,
+  datamodel and read counts.
+- Play mode merges the `Server` and `Client` datamodels, so client-only scripts are not
+  missing from a live scan.
+- A mutation suite removes the guard from a guarded shape and asserts that the rule fires,
+  covering `GB110`-`GB115`.
+
+### Changed
+
+- `GB110`, `GB111` and `GB114` are project-level rules as well as handler rules; the
+  handler body is still checked by the per-file pass.
+- The six taint-era rules remain opt-in. The 35-project corpus and the live place still
+  produce no findings from them; the mutation and precision suites are the evidence that
+  the guards are what silence them.
+
 ## v1.9.0 - 2026-12-04
 
 ### Added

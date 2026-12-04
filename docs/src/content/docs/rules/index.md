@@ -19,6 +19,7 @@ Custom rules have their own IDs and their own [guide](/GuardBlox/guides/custom-r
 | [GB109](/GuardBlox/rules/gb109/) | client-value-sets-transform | error | on |
 | [GB110](/GuardBlox/rules/gb110/) | untrusted-number-reaches-persistent-state | warning | off |
 | [GB111](/GuardBlox/rules/gb111/) | unvalidated-instance-spoofing | warning | off |
+| [GB112](/GuardBlox/rules/gb112/) | missing-server-rate-limit | warning | off |
 | [GB113](/GuardBlox/rules/gb113/) | yield-before-state-commit | warning | off |
 | [GB114](/GuardBlox/rules/gb114/) | unvalidated-utf8-and-table-bomb | warning | off |
 | [GB115](/GuardBlox/rules/gb115/) | client-owned-character-state | warning | off |

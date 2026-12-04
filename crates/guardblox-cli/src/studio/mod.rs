@@ -41,6 +41,10 @@ pub struct Args {
     #[arg(long)]
     pub all_rules: bool,
 
+    /// Only analyze scripts whose instance path matches this glob. Repeatable.
+    #[arg(long, value_name = "GLOB")]
+    pub filter: Vec<String>,
+
     /// Output format.
     #[arg(long, value_enum, default_value_t = crate::OutputFormat::Human)]
     pub format: crate::OutputFormat,
@@ -99,6 +103,9 @@ pub enum Error {
     #[error("could not write the Studio project: {0}")]
     Temp(String),
 
+    #[error("invalid --filter pattern '{pattern}': {reason}")]
+    Filter { pattern: String, reason: String },
+
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
@@ -133,7 +140,32 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
         );
     }
 
-    let scripts = place::enumerate(&mut client, &studio, state.datamodel)?;
+    let mut scripts = place::enumerate(&mut client, &studio, state.datamodel)?;
+
+    // In play mode the server datamodel misses client-only scripts. The client
+    // datamodel has runtime copies of the shared ones; merge by path.
+    if state.datamodel == place::Datamodel::Server {
+        match place::enumerate(&mut client, &studio, place::Datamodel::Client) {
+            Ok(client) => {
+                scripts.extend(client);
+                scripts.sort_by(|left, right| left.path.cmp(&right.path));
+                scripts.dedup_by(|left, right| left.path == right.path);
+            }
+            Err(error) => {
+                eprintln!("guardblox: studio: client datamodel not scanned: {error}");
+            }
+        }
+    }
+
+    let discovered = scripts.len();
+    let scripts = filter_scripts(scripts, &args.filter)?;
+    if scripts.len() != discovered {
+        eprintln!(
+            "guardblox: studio: {} of {} scripts match --filter",
+            scripts.len(),
+            discovered
+        );
+    }
     if scripts.is_empty() {
         eprintln!("guardblox: studio: the place has no Lua source containers");
     }
@@ -169,15 +201,32 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
 
     let files = place.project.files.len();
     let tally = Tally::new(files, &findings);
-    crate::emit(
-        args.format.into(),
-        files,
-        &findings,
-        &tally,
-        started.elapsed(),
-    );
 
-    report_failures(&failures, scripts.len());
+    if args.format == crate::OutputFormat::Json {
+        let extra = serde_json::json!({
+            "studio": metadata(
+                &studio,
+                &state,
+                discovered,
+                place.project.generated,
+                failures.len(),
+            )
+        });
+
+        if let Ok(text) = guardblox_report::json::render_with(files, &findings, extra) {
+            println!("{text}");
+        }
+    } else {
+        crate::emit(
+            args.format.into(),
+            files,
+            &findings,
+            &tally,
+            started.elapsed(),
+        );
+    }
+
+    report_failures(&failures, discovered);
 
     if tally.at_least(args.deny.into()) > 0 {
         Ok(ExitCode::from(1))
@@ -198,6 +247,55 @@ fn ensure_tools(tools: &[serde_json::Value]) -> Result<(), Error> {
     }
 
     Ok(())
+}
+
+fn metadata(
+    studio: &place::Studio,
+    state: &place::PlaceState,
+    discovered: usize,
+    generated: usize,
+    unreadable: usize,
+) -> serde_json::Value {
+    serde_json::json!({
+        "id": studio.id,
+        "name": studio.name,
+        "place": studio.place,
+        "mode": state.mode,
+        "datamodel": state.datamodel.as_str(),
+        "discovered": discovered,
+        "generated": generated,
+        "unreadable": unreadable,
+    })
+}
+
+fn filter_scripts(
+    scripts: Vec<place::ScriptRef>,
+    patterns: &[String],
+) -> Result<Vec<place::ScriptRef>, Error> {
+    if patterns.is_empty() {
+        return Ok(scripts);
+    }
+
+    let mut builder = globset::GlobSetBuilder::new();
+    for pattern in patterns {
+        let glob = globset::Glob::new(pattern).map_err(|error| Error::Filter {
+            pattern: pattern.clone(),
+            reason: error.to_string(),
+        })?;
+        builder.add(glob);
+    }
+    let set = builder.build().map_err(|error| Error::Filter {
+        pattern: patterns.join(", "),
+        reason: error.to_string(),
+    })?;
+
+    Ok(scripts
+        .into_iter()
+        .filter(|script| {
+            let instance = script.instance_path();
+            set.is_match(&instance) || set.is_match(&script.path)
+        })
+        .collect())
 }
 
 fn report_failures(failures: &[(String, String)], discovered: usize) {
@@ -248,7 +346,8 @@ fn default_server() -> Result<PathBuf, Error> {
 mod tests {
     use serde_json::json;
 
-    use super::{Error, ensure_tools};
+    use super::place::ScriptRef;
+    use super::{Error, ensure_tools, filter_scripts};
 
     #[test]
     fn the_required_tools_must_be_present() {
@@ -267,5 +366,33 @@ mod tests {
         let error = ensure_tools(&tools).expect_err("missing tool");
 
         assert!(matches!(error, Error::MissingTool(name) if name == "list_roblox_studios"));
+    }
+    #[test]
+    fn a_filter_matches_an_instance_path() {
+        let scripts = vec![
+            ScriptRef {
+                path: "game.ServerScriptService.Shop".to_owned(),
+                parts: vec!["ServerScriptService".to_owned(), "Shop".to_owned()],
+                class: "Script".to_owned(),
+                run_context: Some("Server".to_owned()),
+            },
+            ScriptRef {
+                path: "game.ReplicatedStorage.Util".to_owned(),
+                parts: vec!["ReplicatedStorage".to_owned(), "Util".to_owned()],
+                class: "ModuleScript".to_owned(),
+                run_context: None,
+            },
+        ];
+
+        let filtered =
+            filter_scripts(scripts, &["ServerScriptService/**".to_owned()]).expect("filter");
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].instance_path(), "ServerScriptService/Shop");
+    }
+
+    #[test]
+    fn an_invalid_filter_is_reported() {
+        let error = filter_scripts(Vec::new(), &["[".to_owned()]).expect_err("invalid");
+        assert!(matches!(error, Error::Filter { .. }));
     }
 }
