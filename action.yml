@@ -1,4 +1,4 @@
-name: GuardBlox Luau Security Scanner
+name: Luau Security Scanner
 description: Static security scanner for Luau and Roblox projects: finds client-to-server trust-boundary findings. Keywords: luau, roblox, security, static-analysis, code-quality.
 author: XopoIII
 branding:
