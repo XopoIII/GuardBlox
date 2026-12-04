@@ -106,22 +106,16 @@ fn project_rules(
         findings.extend(plut_rules::gb905::check(project, modules, switches));
     }
     if plut_rules::gb110::enabled(switches) {
-        findings.extend(plut_rules::gb110::check_project(
-            project, modules, switches,
-        ));
+        findings.extend(plut_rules::gb110::check_project(project, modules, switches));
     }
     if plut_rules::gb111::enabled(switches) {
-        findings.extend(plut_rules::gb111::check_project(
-            project, modules, switches,
-        ));
+        findings.extend(plut_rules::gb111::check_project(project, modules, switches));
     }
     if plut_rules::gb113::enabled(switches) {
         findings.extend(plut_rules::gb113::check(project, modules, switches));
     }
     if plut_rules::gb114::enabled(switches) {
-        findings.extend(plut_rules::gb114::check_project(
-            project, modules, switches,
-        ));
+        findings.extend(plut_rules::gb114::check_project(project, modules, switches));
     }
     if plut_rules::gb906::enabled(switches) {
         findings.extend(plut_rules::gb906::check(project, modules, switches));
@@ -141,9 +135,7 @@ fn project_rules(
     if plut_rules::gb118::enabled(switches) {
         // The project pass follows the client-selected key into a required module.
         findings.retain(|finding| finding.rule != "GB118");
-        findings.extend(plut_rules::gb118::check_project(
-            project, modules, switches,
-        ));
+        findings.extend(plut_rules::gb118::check_project(project, modules, switches));
     }
     let mut specific = Vec::new();
     if plut_rules::gb902::enabled(switches) {
@@ -212,11 +204,7 @@ fn blink(file: &SourceFile, source: &str, switches: &BTreeMap<String, String>) -
         if !enabled {
             continue;
         }
-        out.extend(plut_rules::idl::check(
-            &file.relative,
-            rule.meta,
-            source,
-        ));
+        out.extend(plut_rules::idl::check(&file.relative, rule.meta, source));
     }
 
     out

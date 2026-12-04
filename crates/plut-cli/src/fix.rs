@@ -241,8 +241,7 @@ mod tests {
 
     fn file(source: &str) -> (PathBuf, PathBuf) {
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let root =
-            std::env::temp_dir().join(format!("plut-fix-{}-{number}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("plut-fix-{}-{number}", std::process::id()));
         std::fs::create_dir_all(&root).expect("temp root");
         let relative = PathBuf::from("test.luau");
         std::fs::write(root.join(&relative), source).expect("temp file");

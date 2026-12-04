@@ -185,11 +185,8 @@ fn a_lock_wrapper_suppresses_a_callee_race() {
     use plut_syntax::ParsedFile;
 
     fn run(locked: bool) -> usize {
-        let root = std::env::temp_dir().join(format!(
-            "plut-gb113-lock-{}-{}",
-            std::process::id(),
-            locked
-        ));
+        let root =
+            std::env::temp_dir().join(format!("plut-gb113-lock-{}-{}", std::process::id(), locked));
         let source = root.join("src/server");
         std::fs::create_dir_all(&source).expect("temp project");
         let main_path = source.join("Main.server.luau");

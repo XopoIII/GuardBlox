@@ -10,9 +10,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use plut_core::{Config, FileKind, Project, RunContext};
 use plut_syntax::ParsedFile;
-use plut_syntax::full_moon::ast::{
-    Call, Expression, FunctionArgs, FunctionCall, Stmt, Suffix,
-};
+use plut_syntax::full_moon::ast::{Call, Expression, FunctionArgs, FunctionCall, Stmt, Suffix};
 use plut_syntax::full_moon::tokenizer::Position;
 use plut_taint::{
     Cfg, Node, Sanitizer, SanitizerSet, State, condition, handler_paths, handlers, transfer,
@@ -35,8 +33,8 @@ pub fn run(args: &Args) -> Result<(), plut_core::Error> {
     };
 
     for path in paths {
-        let root = std::fs::canonicalize(&path)
-            .map_err(|_| plut_core::Error::NotFound(path.clone()))?;
+        let root =
+            std::fs::canonicalize(&path).map_err(|_| plut_core::Error::NotFound(path.clone()))?;
         let config = Config::load(None, &root)?;
         let project = Project::load(&root, &config, None, true)?;
 
@@ -164,10 +162,7 @@ fn print_call(parsed: &ParsedFile, call: &FunctionCall, state: &State) {
     }
 }
 
-fn line_col(
-    parsed: &ParsedFile,
-    node: &impl plut_syntax::full_moon::node::Node,
-) -> (usize, usize) {
+fn line_col(parsed: &ParsedFile, node: &impl plut_syntax::full_moon::node::Node) -> (usize, usize) {
     let bytes = node.start_position().map_or(0, Position::bytes);
     parsed.line_index.line_col(bytes)
 }

@@ -13,9 +13,7 @@
 use std::collections::BTreeMap;
 
 use plut_core::{Finding, Severity, SourceFile, Span};
-use plut_syntax::full_moon::ast::{
-    Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix,
-};
+use plut_syntax::full_moon::ast::{Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix};
 use plut_syntax::full_moon::node::Node as _;
 use plut_taint::{Binding, Cfg, Node, State, Tags, TaintValue, condition, handlers, transfer};
 

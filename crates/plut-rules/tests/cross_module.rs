@@ -26,8 +26,7 @@ impl Drop for Fixture {
 
 fn fixture(handler: &str, module: &str) -> Fixture {
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    let root =
-        std::env::temp_dir().join(format!("plut-cross-{}-{number}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("plut-cross-{}-{number}", std::process::id()));
     fs::create_dir_all(&root).expect("temp root");
 
     let shop_path = root.join("Shop.server.luau");

@@ -271,8 +271,7 @@ fn scan_call(
         match suffix {
             Suffix::Call(Call::AnonymousCall(arguments)) => {
                 if let plut_syntax::full_moon::ast::FunctionArgs::Parentheses {
-                    arguments,
-                    ..
+                    arguments, ..
                 } = arguments.as_ref()
                 {
                     for argument in arguments {
@@ -282,8 +281,7 @@ fn scan_call(
             }
             Suffix::Call(Call::MethodCall(method)) => {
                 if let plut_syntax::full_moon::ast::FunctionArgs::Parentheses {
-                    arguments,
-                    ..
+                    arguments, ..
                 } = method.args()
                 {
                     for argument in arguments {
@@ -331,8 +329,7 @@ fn child_gate(call: &FunctionCall, chars: &BTreeSet<String>) -> Option<(String, 
 }
 
 fn string_argument(arguments: &plut_syntax::full_moon::ast::FunctionArgs) -> Option<String> {
-    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
-    else {
+    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments else {
         return None;
     };
     let expression = arguments.iter().next()?;

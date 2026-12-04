@@ -178,11 +178,7 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
         }
 
         if (index + 1) % 50 == 0 {
-            eprintln!(
-                "plut: studio: read {}/{} scripts",
-                index + 1,
-                scripts.len()
-            );
+            eprintln!("plut: studio: read {}/{} scripts", index + 1, scripts.len());
         }
     }
 

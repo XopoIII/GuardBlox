@@ -119,10 +119,8 @@ mod tests {
 
     fn project_with_blink(source: &str) -> Project {
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "plut-gb116-{}-{number}.blink",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("plut-gb116-{}-{number}.blink", std::process::id()));
         std::fs::write(&path, source).expect("temporary schema is writable");
 
         Project {

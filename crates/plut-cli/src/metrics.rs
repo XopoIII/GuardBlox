@@ -152,11 +152,7 @@ fn inner(args: &Args) -> Result<ExitCode, Error> {
     if let Some(max) = args.max_cc {
         let over = report.above(max);
         if !over.is_empty() {
-            eprintln!(
-                "plut: {} function(s) exceed --max-cc {}",
-                over.len(),
-                max
-            );
+            eprintln!("plut: {} function(s) exceed --max-cc {}", over.len(), max);
             failed = true;
         }
     }

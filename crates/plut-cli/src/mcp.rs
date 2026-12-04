@@ -182,8 +182,8 @@ fn scan(path: &Path) -> Result<Value, String> {
     let root =
         std::fs::canonicalize(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let config = Config::load(None, &root).map_err(|error| error.to_string())?;
-    let project = plut_core::Project::load(&root, &config, None, true)
-        .map_err(|error| error.to_string())?;
+    let project =
+        plut_core::Project::load(&root, &config, None, true).map_err(|error| error.to_string())?;
     let rules = plut_rules::enabled(&config.rules);
     let mut findings = analyze::project(&project, &rules, &config.rules, &config);
     findings.extend(crate::custom::check(&project, &config, &config.rules));

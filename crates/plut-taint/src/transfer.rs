@@ -239,10 +239,7 @@ fn call_value(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -
     maybe_payload(arguments)
 }
 
-fn if_value(
-    input: &plut_syntax::full_moon::ast::luau::IfExpression,
-    state: &State,
-) -> TaintValue {
+fn if_value(input: &plut_syntax::full_moon::ast::luau::IfExpression, state: &State) -> TaintValue {
     let mut value = expression(input.if_expression(), state);
     if let Some(branches) = input.else_if_expressions() {
         for branch in branches {

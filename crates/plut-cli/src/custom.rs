@@ -329,8 +329,7 @@ impl Workspace {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |duration| duration.as_nanos());
-        let path =
-            std::env::temp_dir().join(format!("plut-rules-{}-{nanos}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("plut-rules-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&path)
             .map_err(|error| format!("could not create {}: {error}", path.display()))?;
         Ok(Self { path })
@@ -394,10 +393,8 @@ return {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |duration| duration.as_nanos());
-        let root = std::env::temp_dir().join(format!(
-            "plut-custom-test-{}-{nanos}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("plut-custom-test-{}-{nanos}", std::process::id()));
         let rules = root.join(".plut/rules");
         let file = root.join("src/Main.client.luau");
         std::fs::create_dir_all(&rules).expect("rules dir");

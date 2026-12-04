@@ -174,8 +174,7 @@ pub(super) fn is_server_invoke(variable: &Var) -> bool {
 fn first_argument_expression(
     arguments: &plut_syntax::full_moon::ast::FunctionArgs,
 ) -> Option<&Expression> {
-    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
-    else {
+    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments else {
         return None;
     };
     arguments.iter().next()
@@ -196,16 +195,14 @@ fn anonymous_function(expression: &Expression) -> Option<&FunctionBody> {
 fn anonymous_argument(
     arguments: &plut_syntax::full_moon::ast::FunctionArgs,
 ) -> Option<&FunctionBody> {
-    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
-    else {
+    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments else {
         return None;
     };
     arguments.iter().find_map(anonymous_function)
 }
 
 fn named_argument(arguments: &plut_syntax::full_moon::ast::FunctionArgs) -> Option<String> {
-    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
-    else {
+    let plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments else {
         return None;
     };
     arguments.iter().find_map(named_function)

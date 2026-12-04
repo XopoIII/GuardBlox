@@ -297,10 +297,7 @@ fn read_parts(
             .replace("__LIMIT__", &READ_CHUNK.to_string());
 
         if std::env::var_os("PLUT_STUDIO_DEBUG").is_some() {
-            eprintln!(
-                "plut: studio: fallback code for {}: {}",
-                script.path, code
-            );
+            eprintln!("plut: studio: fallback code for {}: {}", script.path, code);
         }
 
         let result = client.call(

@@ -142,9 +142,7 @@ fn parameters(body: &FunctionBody) -> Vec<String> {
     body.parameters()
         .iter()
         .filter_map(|parameter| match parameter {
-            plut_syntax::full_moon::ast::Parameter::Name(token) => {
-                Some(token.token().to_string())
-            }
+            plut_syntax::full_moon::ast::Parameter::Name(token) => Some(token.token().to_string()),
             _ => None,
         })
         .collect()
@@ -223,10 +221,7 @@ pub(super) fn local_modules(
     let mut out = BTreeMap::new();
     for index in 0..tokens.len() {
         if !tokens.symbol(index, plut_syntax::full_moon::tokenizer::Symbol::Local)
-            || !tokens.symbol(
-                index + 2,
-                plut_syntax::full_moon::tokenizer::Symbol::Equal,
-            )
+            || !tokens.symbol(index + 2, plut_syntax::full_moon::tokenizer::Symbol::Equal)
         {
             continue;
         }
