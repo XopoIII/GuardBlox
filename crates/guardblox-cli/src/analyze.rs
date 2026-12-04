@@ -22,7 +22,8 @@ pub fn project(
         || guardblox_rules::gb905::enabled(switches)
         || guardblox_rules::gb906::enabled(switches)
         || guardblox_rules::gb902::enabled(switches)
-        || guardblox_rules::gb116::enabled(switches);
+        || guardblox_rules::gb116::enabled(switches)
+        || guardblox_rules::gb113::enabled(switches);
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -59,6 +60,9 @@ pub fn project(
     }
     if guardblox_rules::gb905::enabled(switches) {
         findings.extend(guardblox_rules::gb905::check(project, &modules, switches));
+    }
+    if guardblox_rules::gb113::enabled(switches) {
+        findings.extend(guardblox_rules::gb113::check(project, &modules, switches));
     }
     if guardblox_rules::gb906::enabled(switches) {
         findings.extend(guardblox_rules::gb906::check(project, &modules, switches));

@@ -22,8 +22,8 @@ use crate::RuleMeta;
 use crate::gb101::handler::Handler;
 
 pub(crate) mod flow;
-mod modules;
-mod resolve;
+pub(crate) mod modules;
+pub(crate) mod resolve;
 
 /// `GB103` is a project-level rule: it needs the code on both sides of a `require`.
 pub static GB103: RuleMeta = RuleMeta {

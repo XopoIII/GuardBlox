@@ -9,16 +9,19 @@
 //! Opt-in until measured. The state-root list is deliberately narrow: a read and
 //! write of an unrelated table should not become a race finding.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use guardblox_core::{Finding, Severity, Span};
+use guardblox_core::{Finding, Project, Severity, SourceFile, Span};
+use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
-    Call, Expression, FunctionArgs, FunctionCall, Prefix, Stmt, Suffix, Var,
+    Block, Call, Expression, FunctionArgs, FunctionCall, Prefix, Stmt, Suffix, Var,
 };
 use guardblox_syntax::full_moon::node::Node as NodeTrait;
 use guardblox_taint::{Cfg, Node, NodeId, condition};
 
 use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
+
+mod cross;
 
 static META: RuleMeta = RuleMeta {
     id: "GB113",
@@ -44,12 +47,41 @@ impl Rule for Gb113 {
 
         let mut out = Vec::new();
         for handler in guardblox_taint::handlers(&ctx.parsed.ast) {
-            let cfg = Cfg::build(handler.body.block());
-            let mut seen = HashSet::new();
-            walk(&cfg, cfg.entry(), Race::default(), ctx, &mut out, &mut seen);
+            analyze_body(handler.body.block(), ctx, &mut out);
         }
         out
     }
+}
+
+/// Whether the rule should run under these switches.
+#[must_use]
+pub fn enabled(switches: &BTreeMap<String, String>) -> bool {
+    match switches.get(META.id).map(String::as_str) {
+        Some("off") => false,
+        Some("on") => true,
+        _ => META.default_enabled,
+    }
+}
+
+/// Follow a remote handler into local and required functions, and report a race
+/// in a callee body.
+#[must_use]
+pub fn check(
+    project: &Project,
+    sources: &[(SourceFile, LexedFile)],
+    switches: &BTreeMap<String, String>,
+) -> Vec<Finding> {
+    if !enabled(switches) {
+        return Vec::new();
+    }
+    cross::check(project, sources)
+}
+
+/// Run the race walk over one function body.
+pub(super) fn analyze_body(block: &Block, ctx: &FileCtx<'_>, out: &mut Vec<Finding>) {
+    let cfg = Cfg::build(block);
+    let mut seen = HashSet::new();
+    walk(&cfg, cfg.entry(), Race::default(), ctx, out, &mut seen);
 }
 
 /// Whether a write path is open, and whether a lock was taken before the yield.
@@ -501,5 +533,82 @@ mod tests {
             ),
             0
         );
+    }
+    #[test]
+    fn follows_a_dispatcher_into_a_required_module() {
+        use std::collections::BTreeMap;
+        use std::path::PathBuf;
+
+        use guardblox_core::{FileKind, ModelSource, Project, RunContext, SourceFile};
+        use guardblox_syntax::ParsedFile;
+
+        let root =
+            std::env::temp_dir().join(format!("guardblox-gb113-cross-{}", std::process::id()));
+        let source = root.join("src/server");
+        std::fs::create_dir_all(&source).expect("temp project");
+        let main_path = source.join("Main.server.luau");
+        let market_path = source.join("Market.luau");
+        std::fs::write(
+            &main_path,
+            "local Market = require(script.Parent.Market)\n\
+             Remote.OnServerEvent:Connect(function(player)\n\
+             \tMarket.buy(player)\n\
+             end)\n",
+        )
+        .expect("main");
+        std::fs::write(
+            &market_path,
+            "local Market = {}\n\
+             function Market.buy(player)\n\
+             \tlocal profile = Profiles[player]\n\
+             \tif profile.Coins < 10 then return end\n\
+             \tMarketplaceService:UserOwnsGamePassAsync(player, 123)\n\
+             \tprofile.Coins -= 10\n\
+             end\n\
+             return Market\n",
+        )
+        .expect("market");
+
+        let files = vec![
+            SourceFile {
+                path: main_path.clone(),
+                relative: PathBuf::from("src/server/Main.server.luau"),
+                kind: FileKind::Luau,
+                instance_path: String::new(),
+                class_name: "Script".to_owned(),
+                run_context: RunContext::Server,
+            },
+            SourceFile {
+                path: market_path.clone(),
+                relative: PathBuf::from("src/server/Market.luau"),
+                kind: FileKind::Luau,
+                instance_path: String::new(),
+                class_name: "ModuleScript".to_owned(),
+                run_context: RunContext::Shared,
+            },
+        ];
+        let project = Project {
+            root: root.clone(),
+            files: files.clone(),
+            generated: 0,
+            dependencies: Vec::new(),
+            aliases: Vec::new(),
+            model: ModelSource::Suffixes,
+            notes: Vec::new(),
+        };
+        let sources = files
+            .iter()
+            .map(|file| {
+                let text = std::fs::read_to_string(&file.path).expect("read");
+                let parsed = ParsedFile::parse(&text).expect("parse");
+                (file.clone(), parsed.lexed())
+            })
+            .collect::<Vec<_>>();
+        let switches = BTreeMap::from([("GB113".to_owned(), "on".to_owned())]);
+        let findings = super::check(&project, &sources, &switches);
+        let _ = std::fs::remove_dir_all(root);
+
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].path, PathBuf::from("src/server/Market.luau"));
     }
 }

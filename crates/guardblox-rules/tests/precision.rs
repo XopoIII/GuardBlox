@@ -49,9 +49,8 @@ fn expect(rule: &dyn Rule, name: &str, source: &str, expected: usize) {
 
 #[test]
 fn gb110_untested_number_reaches_persistent_state() {
-    let remote = |body: &str| {
-        format!("Remote.OnServerEvent:Connect(function(player, amount)\n{body}\nend)")
-    };
+    let remote =
+        |body: &str| format!("Remote.OnServerEvent:Connect(function(player, amount)\n{body}\nend)");
 
     expect(
         &Gb110,
@@ -99,9 +98,8 @@ fn gb110_untested_number_reaches_persistent_state() {
 
 #[test]
 fn gb111_unvalidated_instance_spoofing() {
-    let remote = |body: &str| {
-        format!("Remote.OnServerEvent:Connect(function(player, item)\n{body}\nend)")
-    };
+    let remote =
+        |body: &str| format!("Remote.OnServerEvent:Connect(function(player, item)\n{body}\nend)");
     let guard = "\tif typeof(item) ~= \"Instance\"\n\
                  \t\tor not item:IsA(\"BasePart\")\n\
                  \t\tor not item:IsDescendantOf(workspace.Drops) then return end\n";
@@ -113,12 +111,7 @@ fn gb111_unvalidated_instance_spoofing() {
         &remote("\titem.Parent = workspace"),
         1,
     );
-    expect(
-        &Gb111,
-        "debris",
-        &remote("\tDebris:AddItem(item, 1)"),
-        1,
-    );
+    expect(&Gb111, "debris", &remote("\tDebris:AddItem(item, 1)"), 1);
     expect(
         &Gb111,
         "full guard",
@@ -144,7 +137,8 @@ fn gb111_unvalidated_instance_spoofing() {
 
 #[test]
 fn gb113_yield_before_state_commit() {
-    let remote = |body: &str| format!("Remote.OnServerEvent:Connect(function(player)\n{body}\nend)");
+    let remote =
+        |body: &str| format!("Remote.OnServerEvent:Connect(function(player)\n{body}\nend)");
     let yield_call = "\tMarketplaceService:UserOwnsGamePassAsync(player, 123)";
 
     expect(
@@ -245,9 +239,8 @@ fn gb114_unvalidated_utf8_and_table_bomb() {
 
 #[test]
 fn gb115_client_owned_character_state() {
-    let remote = |body: &str| {
-        format!("Remote.OnServerEvent:Connect(function(player)\n{body}\nend)")
-    };
+    let remote =
+        |body: &str| format!("Remote.OnServerEvent:Connect(function(player)\n{body}\nend)");
 
     expect(
         &Gb115,
@@ -334,7 +327,8 @@ fn check_blink(ty: &str, source: &str) -> usize {
 
 #[test]
 fn gb116_unbounded_blink_field_reaches_sink() {
-    let sink = "Net.Hit.On(function(player, damage)\n\tplayer.leaderstats.Coins.Value += damage\nend)";
+    let sink =
+        "Net.Hit.On(function(player, damage)\n\tplayer.leaderstats.Coins.Value += damage\nend)";
 
     assert_eq!(check_blink("f64", sink), 1, "unbounded f64");
     assert_eq!(check_blink("string", sink), 1, "unbounded string");

@@ -383,7 +383,11 @@ return {
 
     #[test]
     fn runs_a_rule_when_the_runtime_is_available() {
-        if Command::new("luneblox").arg("--version").output().is_err() {
+        if !Command::new("luneblox")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
             return;
         }
 
@@ -398,6 +402,11 @@ return {
         let file = root.join("src/Main.client.luau");
         std::fs::create_dir_all(&rules).expect("rules dir");
         std::fs::create_dir_all(file.parent().expect("parent")).expect("src dir");
+        std::fs::write(
+            root.join("rokit.toml"),
+            "[tools]\nluneblox = \"XopoIII/LuneBlox@0.13.0\"\n",
+        )
+        .expect("rokit manifest");
         std::fs::write(rules.join("no_print.luau"), RULE).expect("rule");
         std::fs::write(&file, "print(\"hello\")\n").expect("source");
 
