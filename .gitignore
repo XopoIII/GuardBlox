@@ -29,3 +29,6 @@ CLAUDE.local.md
 /docs/.astro
 /tests/vulnerable
 /tests/places
+
+# Pinned GB118 corpus, downloaded by scripts/fetch-gb118.sh.
+/tests/gb118

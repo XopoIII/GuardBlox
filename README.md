@@ -281,6 +281,18 @@ It is a load and robustness target, not an expected-finding list. One known fals
 for `GB109`: a client choice of checkpoint is not a client-chosen `CFrame`, but the taint
 model follows the table index into the server object.
 
+A fourth corpus targets `GB118` with pinned public projects:
+
+```sh
+sh scripts/fetch-gb118.sh
+sh scripts/gb118-report.sh
+```
+
+`BSheII/KatsCafe` is the confirmed positive: `DeleteItem` accepts a client UUID, looks it
+up in the global item table and destroys the item without an ownership check. The same
+project reaches the trash-bin manager with a client cup id. The other rows are negatives
+and edge cases; the report fails if a project's `GB118` count changes.
+
 ## Design
 
 Three principles, in order:

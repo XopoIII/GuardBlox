@@ -192,13 +192,15 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
             Suffix::Index(Index::Brackets {
                 expression: key_expression,
                 ..
-            }) if value.tags.contains(Tags::SERVER_CHILDREN) => {
+            }) => {
                 let key = expression(key_expression, state);
-                value = if key.is_tainted() {
-                    TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
-                } else {
-                    TaintValue::tainted(Tags::INSTANCE)
-                };
+                if key.is_tainted() {
+                    // A client key into a server table selects an element the same way a
+                    // `FindFirstChild` lookup does.
+                    value = TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED);
+                } else if value.tags.contains(Tags::SERVER_CHILDREN) {
+                    value = TaintValue::tainted(Tags::INSTANCE);
+                }
             }
             _ => {}
         }

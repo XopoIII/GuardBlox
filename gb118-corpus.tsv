@@ -1,0 +1,27 @@
+# GB118 corpus: public Roblox/Luau projects, pinned by commit.
+#
+# A positive row is a project where a client-controlled key selects a server-owned
+# instance and the handler destroys or unparents it without an ownership check. A
+# negative row is a project with the same remote shape but an ownership, ancestry,
+# server-state or fixed-name guard. An edge row is a boundary case: a direct instance
+# (GB111), a wrapper/library, or a deliberately vulnerable demo.
+#
+# Format: slug <TAB> repository <TAB> commit <TAB> kind <TAB> expected GB118 <TAB> note
+kats-cafe	BSheII/KatsCafe	f464e3aff8fa6d7b72b5b87867cd307457389020	positive	2	client UUID indexes the global item table and destroys the item
+engine-bay-remove	ethanfejos/Engine-Bay2	d72dc721bffc73b210d0c3215a908980933f8248	negative	0	client Instance is checked by ancestry and CarUtils.CanWorkOn
+lastisland-build	midas3500/LastIsland	90e6daf0b1dc318b098f3b03329d59f45be68df6	negative	0	build removal checks OwnerUserId and the server record
+shawerma-build	west0eq/shawerma-tycoon	7d6e9296c40f764a17b3198f450c85cd150f2512	negative	0	uid lookup checks entry.player before despawn
+stocktycoon-plot	Reece-Porter/StockTycoon	3090d3272a53252d458d72abd4835592f445e595	negative	0	plot key is validated and the pickup is server state
+ngmi-inventory	teddycitrus/ngmi	ab014471bb76c50283f74a6411da8dcf74b60ba4	negative	0	slot index selects from the server inventory, not an instance table
+fortune-vehicles	s-wick/FORTUNE_Products	57cf1c3a1e7a621c06890b78d218f4e6f434556f	negative	0	DeleteCars removes only playerCars[player.UserId]
+neumann-admin	CsPS0/Neumann-Survival-Week	d8af4d82526297b835602007b5a9058937bbb948	negative	0	AdminAction checks Admin attribute, isAdmin and AdminRules
+zombie-plot	Asort97/zombie-farm-tycoon	cc5acbbfe4451028f90a2a9ca52b01da8c719cd3	negative	0	inventory action removes a zombie from server state by id
+native-btools	Builder-Pals/native-legacy	2cbbafe5899556aa6142df0591b1ad388d5472f2	negative	0	btools checks the per-player active key before moving a part
+a-chassis	lisphm/A-Chassis	4b54eaa2f4f8cf9dcf6e76caad197ad32fdb3d0a	negative	0	vehicle shutdown cleans only the player's own PlayerGui
+chrono	Parihsz/Chrono	422d19744ad411f5de517d92c2525732c376b3dd	negative	0	death remote checks entity.networkOwner against the player
+fratgame-delete	EricPerez05/FratGame	05e3cd9e2be2d6e3fd1495c2ece9f9acc057594f	edge	0	direct client Instance is GB111, not a key-selected server instance
+luau-shield-demo	Topogamer0/luau-shield	ed6ece352aa804b7872e72629dfdd4011383bd8b	edge	0	deliberately vulnerable demo; its DeleteObject is a direct GB111 case
+replicaservice	MadStudioRoblox/ReplicaService	aaeb1c6bae232b428b07d15f260a0c97b3ef1569	edge	0	network wrapper; useful for checking analysis at an abstraction boundary
+roblox-gear	Roblox/gear	7960b7733ab46696ce1ab6c15fecabb11c40fd52	edge	0	official gear scripts; broad negative for the destructive-remote shape
+aegis	Pannu2009/Aegis	814d1f070308a6be3f866e85a344ca21cdc4faa3	edge	0	remote validation library; checked as a wrapper, not a game
+shprotect	sorrelhub/shprotect-ac	b1bed5a4c773eddca3246a8f6a8b6a0f4845544f	edge	0	anticheat with server RemoteEvent handling; no key-selected destroy

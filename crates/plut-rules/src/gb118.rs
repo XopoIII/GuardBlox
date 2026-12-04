@@ -201,18 +201,13 @@ fn destroy_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {
                 expression: key_expression,
                 ..
             }) => {
-                if value.tags.contains(Tags::SERVER_CHILDREN) {
-                    let key = transfer::expression(key_expression, state);
-                    value = if key.is_tainted() {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
-                    } else {
-                        TaintValue::tainted(Tags::INSTANCE)
-                    };
-                    label = if key.is_tainted() {
-                        "the selected child".to_owned()
-                    } else {
-                        "the child".to_owned()
-                    };
+                let key = transfer::expression(key_expression, state);
+                if key.is_tainted() {
+                    value = TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED);
+                    "the selected item".clone_into(&mut label);
+                } else if value.tags.contains(Tags::SERVER_CHILDREN) {
+                    value = TaintValue::tainted(Tags::INSTANCE);
+                    "the child".clone_into(&mut label);
                 }
             }
             Suffix::Call(Call::MethodCall(method)) => {
@@ -329,6 +324,32 @@ mod tests {
                  end)"
             ),
             1
+        );
+    }
+
+    #[test]
+    fn fires_on_a_client_key_into_a_server_table() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, id)\n\
+                 \tlocal item = Items.itemsLUT[id]\n\
+                 \titem:Destroy()\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn stays_quiet_on_a_constant_table_key() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tlocal item = Items.itemsLUT[1]\n\
+                 \titem:Destroy()\n\
+                 end)"
+            ),
+            0
         );
     }
 

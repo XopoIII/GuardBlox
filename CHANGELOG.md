@@ -9,13 +9,21 @@
   carries `SERVER_CHILDREN`; an element indexed by a tainted value becomes
   `CLIENT_SELECTED`, a constant index stays a server-selected instance.
 - `GB118` covers `item.Parent = nil` in addition to `Destroy`/`Remove`/`ClearAllChildren`.
+- `GB118` treats a client-key index into a server table (`Items.itemsLUT[uuid]`) as a
+  selected instance, which is the shape of the first confirmed public positive.
 - `GB118` follows these forms into a helper module through `require`.
 - Golden and precision fixtures for the new forms.
+- `gb118-corpus.tsv`: a pinned public corpus with one confirmed positive project,
+  negatives, and edge cases. `scripts/fetch-gb118.sh` downloads it;
+  `scripts/gb118-report.sh` checks the expected GB118 count per project.
 
 ### Measurement
 
+- GB118 public corpus: `BSheII/KatsCafe` produces 2 findings; 11 negative and 6 edge
+  projects produce 0. `scripts/gb118-report.sh` passes every expected count.
 - Vulnerable corpus: 9 of 9 expected findings still produced.
-- Public corpus (35 projects, all rules): `GB118` still has no findings.
+- Public corpus (35 projects, all rules): the new generic table index still has no
+  findings there.
 - Place corpus: seven real place files, same results as v1.16.0.
 - Cross-module suite: 16 cases.
 
