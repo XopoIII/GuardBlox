@@ -26,6 +26,12 @@ pub fn render(findings: &[Finding]) -> String {
         if let Some(help) = &finding.help {
             writeln!(out, "  help: {help}").expect("writing to a String cannot fail");
         }
+        if let Some(exploit) = &finding.exploit {
+            writeln!(out, "  exploit: {exploit}").expect("writing to a String cannot fail");
+        }
+        if let Some(remediation) = &finding.remediation {
+            writeln!(out, "  remediation: {remediation}").expect("writing to a String cannot fail");
+        }
 
         out.push('\n');
     }
@@ -50,6 +56,7 @@ mod tests {
             span: Span::new(120, 140),
             message: "loadstring is called with a string built at runtime".to_owned(),
             help: Some("Remove it.".to_owned()),
+            ..Default::default()
         };
 
         assert_eq!(

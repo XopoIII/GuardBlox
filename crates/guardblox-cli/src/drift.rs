@@ -154,6 +154,7 @@ fn finding(path: &std::path::Path, line: usize, message: String, help: &str) -> 
         span: Span::new(0, 0),
         message,
         help: Some(help.to_owned()),
+        ..Default::default()
     }
 }
 

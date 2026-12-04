@@ -100,6 +100,7 @@ fn finding(path: &Path, rule: &RuleMeta, line: usize, message: String, help: &st
         span: Span::new(0, 0),
         message,
         help: Some(help.to_owned()),
+        ..Default::default()
     }
 }
 

@@ -143,6 +143,7 @@ pub fn check(
                      or derive it from server state, before it reaches the saved profile."
                         .to_owned(),
                 ),
+                ..Default::default()
             }
         })
         .collect()

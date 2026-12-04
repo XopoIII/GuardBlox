@@ -425,6 +425,7 @@ mod tests {
             span: Span::new(0, 1),
             message: String::new(),
             help: None,
+            ..Default::default()
         };
         report.add_hotspots(&[finding]);
 

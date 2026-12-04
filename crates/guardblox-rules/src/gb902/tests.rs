@@ -298,6 +298,7 @@ fn supersedes_a_generic_finding_at_the_same_span() {
         span: Span::new(10, 30),
         message: String::new(),
         help: None,
+        ..Default::default()
     };
     let generic = Finding {
         rule: "GB101".to_owned(),

@@ -146,6 +146,7 @@ fn unreadable(path: &std::path::Path, error: &std::io::Error) -> Finding {
         span: Span::new(0, 0),
         message: format!("file could not be read: {error}"),
         help: None,
+        ..Default::default()
     }
 }
 
@@ -161,5 +162,6 @@ fn unparseable(path: &std::path::Path, error: &guardblox_syntax::ParseError) -> 
         help: Some(
             "A file that does not parse is not analyzed. Fix the syntax, then re-run.".to_owned(),
         ),
+        ..Default::default()
     }
 }

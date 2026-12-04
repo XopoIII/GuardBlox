@@ -261,6 +261,7 @@ fn finding_from(
         span,
         message: message.to_owned(),
         help,
+        ..Default::default()
     })
 }
 

@@ -455,5 +455,6 @@ fn finding(
              Derive the value from server state, or clamp it against the game's rules, before \
              writing it."
         )),
+        ..Default::default()
     }
 }

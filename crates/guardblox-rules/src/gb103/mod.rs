@@ -98,6 +98,7 @@ fn finding(module: &Module<'_>, span: Span, via: &[String], sink: &str, value: &
              the module that acts on it, or decide the amount on the server."
                 .to_owned(),
         ),
+        ..Default::default()
     }
 }
 

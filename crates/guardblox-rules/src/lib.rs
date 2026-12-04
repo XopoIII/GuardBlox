@@ -127,6 +127,7 @@ pub(crate) fn finding(
         span,
         message,
         help,
+        ..Default::default()
     }
 }
 

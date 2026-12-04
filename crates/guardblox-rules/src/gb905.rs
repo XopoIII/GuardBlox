@@ -155,6 +155,7 @@ fn finding_at(
              derive it from server state, before it reaches the saved profile."
                 .to_owned(),
         ),
+        ..Default::default()
     }
 }
 
