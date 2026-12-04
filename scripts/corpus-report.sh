@@ -21,8 +21,8 @@ if [ ! -x "$bin" ]; then
 fi
 
 {
-    echo "| Project | Files | server | client | shared | unknown | Findings | ms |"
-    echo "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+    echo "| Project | Files | server | client | shared | unknown | Findings | Rules | ms |"
+    echo "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |"
 } > "$out"
 
 for dir in "$dest"/*/; do
@@ -66,7 +66,7 @@ print(" ".join(f"{k}:{v}" for k, v in sorted(c.items())))
     line="$name$tab$files$tab$server$tab$client$tab$shared$tab$unknown$tab$findings"
     printf '%-34s files=%-5s s=%-4s c=%-4s sh=%-4s u=%-4s findings=%-4s %s\n' \
         "$name" "$files" "$server" "$client" "$shared" "$unknown" "$findings" "$rule_counts"
-    echo "| $name | $files | $server | $client | $shared | $unknown | $findings | - |" >> "$out"
+    echo "| $name | $files | $server | $client | $shared | $unknown | $findings | $rule_counts | - |" >> "$out"
 done
 
 echo

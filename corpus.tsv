@@ -40,3 +40,13 @@ c	DLinacre/slime-factory-tycoon	67dae480587a2960554e822cdb547716736f4a9b	claimed
 c	thegamerbay/simple-roblox-game	4956ffbc3051bf72586d83ba4c1d4b4fd2897836	MIT, small game with server shop and leaderboard
 c	Holmes-99/GrowABrainrot	416b960c712c927419670a1ff1fa4d39f6d1ebf4	MIT, battle/trade/shop server modules
 c	Skekdog/Imperium	ff2ba4e0e30b92ffbdd9a9acaae23b23ea0c20bf	MPL-2.0, Monopoly clone with remotes
+b	Provokke/saleyards	8a0a87b5368de12493822fddf15fafb82845c7a3	cross-server marketplace: ordered writes, profile claims, listings
+b	Provokke/tally	4af2827b06cd44ce77fc4865d9fc4af335f9292f	season rewards and payouts, profile mutations
+b	Provokke/tithe	9c7191d1c61380c60fcfe87a9369c961bdb7a90c	clans and a shared treasury, profile economy
+b	SmiledPolecat34/Boom-Battle	bba240947c700e1c0dfc2e92d2035750289d6b3d	shop, rewards and player profile services
+b	wilfgrainger/tinyworld	3adce63990f4efab2986250f23cc2cea53a08971	economy and progression modules over a profile
+b	Baldyl66/Arcana-Bestia	f29eedae5cad202421cfd6b62b9cb8c35559b4a2	card game data service and shop
+b	safazi/ledger-rbxts	a58b480e02be9a0b299afed21241c30228481d80	DataStore ledger with serialization
+b	shrx74/roblox-datasystem	366b42f49cd7555eeecb03167e6b4d4f0b61b71f	ProfileStore and Replica data service
+b	turtlesoupy/robloquake	a87af878bd2b3acf3df329247d95f634ccdd0cc4	stat store and player state
+c	7thcapitalist/egg-champions	693e8103991672a0fdc007ad75045921563dc885	small game with economy rules
