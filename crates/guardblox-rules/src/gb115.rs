@@ -313,11 +313,12 @@ fn child_gate(call: &FunctionCall, chars: &BTreeSet<String>) -> Option<(String, 
         _ => return None,
     };
     let method = call.suffixes().find_map(|suffix| match suffix {
-        Suffix::Call(Call::MethodCall(method)) => Some(method.name().token().to_string()),
+        Suffix::Call(Call::MethodCall(method)) => Some(method),
         _ => None,
     })?;
+    let method_name = method.name().token().to_string();
     if !matches!(
-        method.as_str(),
+        method_name.as_str(),
         "FindFirstChild" | "WaitForChild" | "FindFirstChildOfClass"
     ) {
         return None;
@@ -325,7 +326,71 @@ fn child_gate(call: &FunctionCall, chars: &BTreeSet<String>) -> Option<(String, 
     if !chars.contains(&base) && base != "Character" {
         return None;
     }
-    Some((base, method))
+    let child = string_argument(method.args())?;
+    is_status_child(&child).then_some((base, child))
+}
+
+fn string_argument(arguments: &guardblox_syntax::full_moon::ast::FunctionArgs) -> Option<String> {
+    let guardblox_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
+    else {
+        return None;
+    };
+    let expression = arguments.iter().next()?;
+    let Expression::String(token) = expression else {
+        return None;
+    };
+    match token.token().token_type() {
+        guardblox_syntax::full_moon::tokenizer::TokenType::StringLiteral { literal, .. } => {
+            Some(literal.to_string())
+        }
+        _ => None,
+    }
+}
+
+fn is_status_child(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    if [
+        "head",
+        "humanoid",
+        "humanoidrootpart",
+        "torso",
+        "upper torso",
+        "lowertorso",
+        "arm",
+        "leg",
+        "face",
+        "mesh",
+        "shirt",
+        "pants",
+        "accessory",
+        "animation",
+    ]
+    .iter()
+    .any(|part| name.contains(part))
+    {
+        return false;
+    }
+    [
+        "stun",
+        "debuff",
+        "buff",
+        "effect",
+        "status",
+        "state",
+        "flag",
+        "cooldown",
+        "invuln",
+        "shield",
+        "immune",
+        "frozen",
+        "burn",
+        "poison",
+        "slow",
+        "admin",
+        "permission",
+    ]
+    .iter()
+    .any(|word| name.contains(word))
 }
 
 fn character_base<'a>(path: &'a str, chars: &'a BTreeSet<String>) -> Option<String> {
@@ -445,6 +510,18 @@ mod tests {
             check(
                 "Remote.OnServerEvent:Connect(function(player)\n\
                  \tif player:GetAttribute(\"Stunned\") then return end\n\
+                 end)"
+            ),
+            0
+        );
+    }
+    #[test]
+    fn ignores_a_structural_child_gate() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tlocal character = player.Character\n\
+                 \tif character:FindFirstChild(\"HumanoidRootPart\") then return end\n\
                  end)"
             ),
             0
