@@ -737,4 +737,106 @@ mod tests {
         assert_eq!(run(false), 1);
         assert_eq!(run(true), 0);
     }
+    #[test]
+    fn follows_an_injected_dependency_field() {
+        use std::collections::BTreeMap;
+        use std::path::PathBuf;
+
+        use guardblox_core::{FileKind, ModelSource, Project, RunContext, SourceFile};
+        use guardblox_syntax::ParsedFile;
+
+        let root =
+            std::env::temp_dir().join(format!("guardblox-gb113-field-{}", std::process::id()));
+        let dir = root.join("src/server");
+        std::fs::create_dir_all(&dir).expect("temp project");
+        let main_path = dir.join("Main.server.luau");
+        let handlers_path = dir.join("Handlers.luau");
+        let market_path = dir.join("Market.luau");
+        std::fs::write(
+            &main_path,
+            "local Handlers = require(script.Parent.Handlers)\n\
+             local Market = require(script.Parent.Market)\n\
+             local handlers = Handlers.new({ market = Market })\n\
+             Remote.OnServerEvent:Connect(function(player)\n\
+             \thandlers:handle(player)\n\
+             end)\n",
+        )
+        .expect("main");
+        std::fs::write(
+            &handlers_path,
+            "local Handlers = {}\n\
+             function Handlers.new(deps) return { deps = deps } end\n\
+             function Handlers.handle(self, player)\n\
+             \tself.deps.market:buy(player)\n\
+             end\n\
+             return Handlers\n",
+        )
+        .expect("handlers");
+        std::fs::write(
+            &market_path,
+            "local Market = {}\n\
+             function Market.buy(player)\n\
+             \tlocal profile = Profiles[player]\n\
+             \tif profile.Coins < 10 then return end\n\
+             \tpcall(function() return Listings:GetAsync(\"k\") end)\n\
+             \tprofile.Coins -= 10\n\
+             end\n\
+             return Market\n",
+        )
+        .expect("market");
+
+        let files = vec![
+            (
+                main_path,
+                PathBuf::from("src/server/Main.server.luau"),
+                "Script",
+                RunContext::Server,
+            ),
+            (
+                handlers_path,
+                PathBuf::from("src/server/Handlers.luau"),
+                "ModuleScript",
+                RunContext::Shared,
+            ),
+            (
+                market_path,
+                PathBuf::from("src/server/Market.luau"),
+                "ModuleScript",
+                RunContext::Shared,
+            ),
+        ]
+        .into_iter()
+        .map(|(path, relative, class_name, run_context)| SourceFile {
+            path,
+            relative,
+            kind: FileKind::Luau,
+            instance_path: String::new(),
+            class_name: class_name.to_owned(),
+            run_context,
+        })
+        .collect::<Vec<_>>();
+        let project = Project {
+            root: root.clone(),
+            files: files.clone(),
+            generated: 0,
+            dependencies: Vec::new(),
+            aliases: Vec::new(),
+            model: ModelSource::Suffixes,
+            notes: Vec::new(),
+        };
+        let sources = files
+            .iter()
+            .map(|file| {
+                let text = std::fs::read_to_string(&file.path).expect("read");
+                let parsed = ParsedFile::parse(&text).expect("parse");
+                (file.clone(), parsed.lexed())
+            })
+            .collect::<Vec<_>>();
+        let switches = BTreeMap::from([("GB113".to_owned(), "on".to_owned())]);
+        let findings = super::check(&project, &sources, &switches);
+        let _ = std::fs::remove_dir_all(root);
+
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].path, PathBuf::from("src/server/Market.luau"));
+    }
 }

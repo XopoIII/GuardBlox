@@ -14,8 +14,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use guardblox_core::{Finding, Project, SourceFile};
 use guardblox_syntax::LexedFile;
 use guardblox_syntax::full_moon::ast::{
-    Ast, Expression, FunctionArgs, FunctionBody, FunctionCall, FunctionDeclaration, LocalFunction,
-    Prefix, Suffix,
+    Ast, Expression, Field, FunctionArgs, FunctionBody, FunctionCall, FunctionDeclaration,
+    LocalFunction, Prefix, Suffix, Var,
 };
 use guardblox_syntax::full_moon::node::Node as _;
 use guardblox_syntax::full_moon::visitors::{Visit, Visitor};
@@ -53,6 +53,7 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
     let files: Vec<&SourceFile> = sources.iter().map(|(file, _)| file).collect();
     let index = resolve::Index::build(project, &files);
     let data = build_data(sources, &index);
+    let fields = collect_fields(&data);
 
     let mut queue = VecDeque::new();
     let mut seen = HashSet::new();
@@ -61,7 +62,14 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
 
     let mut analyzed = HashSet::new();
     let mut out = Vec::new();
-    run_queue(&data, &mut queue, &mut seen, &mut analyzed, &mut out);
+    run_queue(
+        &data,
+        &fields,
+        &mut queue,
+        &mut seen,
+        &mut analyzed,
+        &mut out,
+    );
     fallback(&data, &handler_files, &mut analyzed, &mut out);
 
     let mut unique = BTreeSet::new();
@@ -146,6 +154,7 @@ fn seed_handlers(
 
 fn run_queue(
     data: &[Option<FileData>],
+    fields: &BTreeMap<String, usize>,
     queue: &mut VecDeque<Work>,
     seen: &mut HashSet<(usize, String)>,
     analyzed: &mut HashSet<(usize, usize)>,
@@ -160,7 +169,7 @@ fn run_queue(
             continue;
         };
         for call in calls(&work.body, &item.locked_ranges) {
-            if let Some((file, function)) = resolve_call(data, work.file, &call) {
+            if let Some((file, function)) = resolve_call(data, fields, work.file, &call) {
                 let key = format!("{}:{}", file, function.name);
                 if seen.insert((file, key.clone())) {
                     queue.push_back(Work {
@@ -303,6 +312,7 @@ fn call_info(call: &FunctionCall, ranges: &[(usize, usize)]) -> Option<Call> {
 
 fn resolve_call<'a>(
     data: &'a [Option<FileData>],
+    fields: &BTreeMap<String, usize>,
     file: usize,
     call: &Call,
 ) -> Option<(usize, &'a Function)> {
@@ -313,7 +323,8 @@ fn resolve_call<'a>(
         let target = *item
             .requires
             .get(alias)
-            .or_else(|| item.locals.get(alias))?;
+            .or_else(|| item.locals.get(alias))
+            .or_else(|| call.path.last().and_then(|name| fields.get(name)))?;
         let function = data
             .get(target)?
             .as_ref()?
@@ -327,7 +338,8 @@ fn resolve_call<'a>(
         let target = *item
             .requires
             .get(&call.path[0])
-            .or_else(|| item.locals.get(&call.path[0]))?;
+            .or_else(|| item.locals.get(&call.path[0]))
+            .or_else(|| fields.get(&call.path[1]))?;
         let name = &call.path[1];
         let function = data
             .get(target)?
@@ -345,6 +357,43 @@ fn resolve_call<'a>(
     }
 
     None
+}
+
+fn collect_fields(data: &[Option<FileData>]) -> BTreeMap<String, usize> {
+    let mut fields = BTreeMap::new();
+    for item in data.iter().flatten() {
+        let mut collect = FieldCollector {
+            locals: &item.locals,
+            requires: &item.requires,
+            fields: &mut fields,
+        };
+        collect.visit_ast(&item.parsed.ast);
+    }
+    fields
+}
+
+struct FieldCollector<'a> {
+    locals: &'a BTreeMap<String, usize>,
+    requires: &'a BTreeMap<String, usize>,
+    fields: &'a mut BTreeMap<String, usize>,
+}
+
+impl Visitor for FieldCollector<'_> {
+    fn visit_field(&mut self, field: &Field) {
+        let Field::NameKey { key, value, .. } = field else {
+            return;
+        };
+        let Expression::Var(Var::Name(token)) = value.as_ref() else {
+            return;
+        };
+        let name = token.token().to_string();
+        let Some(target) = self.locals.get(&name).or_else(|| self.requires.get(&name)) else {
+            return;
+        };
+        self.fields
+            .entry(key.token().to_string())
+            .or_insert(*target);
+    }
 }
 
 fn functions(ast: &Ast, ranges: &[(usize, usize)]) -> Vec<Function> {
