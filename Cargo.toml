@@ -1,32 +1,32 @@
 [workspace]
 resolver = "2"
-default-members = ["crates/guardblox-cli"]
+default-members = ["crates/plut-cli"]
 members = [
-    "crates/guardblox-cli",
-    "crates/guardblox-core",
-    "crates/guardblox-metrics",
-    "crates/guardblox-rules",
-    "crates/guardblox-syntax",
-    "crates/guardblox-taint",
-    "crates/guardblox-report",
+    "crates/plut-cli",
+    "crates/plut-core",
+    "crates/plut-metrics",
+    "crates/plut-rules",
+    "crates/plut-syntax",
+    "crates/plut-taint",
+    "crates/plut-report",
 ]
 
 [workspace.package]
 version = "1.15.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/XopoIII/GuardBlox"
+repository = "https://github.com/XopoIII/Plut"
 rust-version = "1.100"
 keywords = ["roblox", "luau", "security", "static-analysis", "linter"]
 categories = ["development-tools", "command-line-utilities"]
 
 [workspace.dependencies]
-guardblox-core = { version = "1.15.0", path = "crates/guardblox-core" }
-guardblox-metrics = { version = "1.15.0", path = "crates/guardblox-metrics" }
-guardblox-report = { version = "1.15.0", path = "crates/guardblox-report" }
-guardblox-rules = { version = "1.15.0", path = "crates/guardblox-rules" }
-guardblox-syntax = { version = "1.15.0", path = "crates/guardblox-syntax" }
-guardblox-taint = { version = "1.15.0", path = "crates/guardblox-taint" }
+plut-core = { version = "1.15.0", path = "crates/plut-core" }
+plut-metrics = { version = "1.15.0", path = "crates/plut-metrics" }
+plut-report = { version = "1.15.0", path = "crates/plut-report" }
+plut-rules = { version = "1.15.0", path = "crates/plut-rules" }
+plut-syntax = { version = "1.15.0", path = "crates/plut-syntax" }
+plut-taint = { version = "1.15.0", path = "crates/plut-taint" }
 
 clap = { version = "4.5", features = ["derive"] }
 full_moon = { version = "3.1", features = ["luau"] }

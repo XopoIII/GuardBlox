@@ -1,35 +1,35 @@
 ---
 title: Coding agents
-description: Wire GuardBlox into an agent, an editor and a pull request.
+description: Wire Plut into an agent, an editor and a pull request.
 ---
 
-GuardBlox exposes three integration surfaces:
+Plut exposes three integration surfaces:
 
 | Surface | Command | Use |
 | --- | --- | --- |
-| MCP | `guardblox mcp` | An agent scans, reads findings and scans again. |
-| LSP | `guardblox lsp` | An editor shows findings while the file is open. |
-| Markdown | `guardblox --format markdown` | A pull request or step summary. |
+| MCP | `plut mcp` | An agent scans, reads findings and scans again. |
+| LSP | `plut lsp` | An editor shows findings while the file is open. |
+| Markdown | `plut --format markdown` | A pull request or step summary. |
 
 ## MCP
 
 ```json
 {
   "mcpServers": {
-    "guardblox": { "command": "guardblox", "args": ["mcp"] }
+    "plut": { "command": "plut", "args": ["mcp"] }
   }
 }
 ```
 
-The `guardblox_scan` result includes `exploit`, `remediation` and `edits` when the rule can
-provide them. See the [MCP guide](/GuardBlox/guides/mcp/).
+The `plut_scan` result includes `exploit`, `remediation` and `edits` when the rule can
+provide them. See the [MCP guide](/Plut/guides/mcp/).
 
 ## LSP
 
 Start the server on stdio:
 
 ```sh
-guardblox lsp
+plut lsp
 ```
 
 The server synchronises the open document, re-parses it on every change and publishes
@@ -45,21 +45,21 @@ until it is saved.
 ## Markdown
 
 ```sh
-guardblox --format markdown > guardblox.md
+plut --format markdown > plut.md
 ```
 
 The table contains the rule, file, line and message. In GitHub Actions, append it to the
 step summary:
 
 ```yaml
-      - run: guardblox --format markdown >> "$GITHUB_STEP_SUMMARY"
+      - run: plut --format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
 ## Templates
 
 Copy one of these into the project root and adjust the commands for the project:
 
-- [`templates/CLAUDE.md`](https://github.com/XopoIII/GuardBlox/blob/main/templates/CLAUDE.md)
-- [`templates/.cursorrules`](https://github.com/XopoIII/GuardBlox/blob/main/templates/.cursorrules)
+- [`templates/CLAUDE.md`](https://github.com/XopoIII/Plut/blob/main/templates/CLAUDE.md)
+- [`templates/.cursorrules`](https://github.com/XopoIII/Plut/blob/main/templates/.cursorrules)
 
 The templates state the rule that matters: a client value is a request, not a fact.

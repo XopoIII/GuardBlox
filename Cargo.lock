@@ -394,80 +394,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "guardblox-cli"
-version = "1.15.0"
-dependencies = [
- "clap",
- "globset",
- "guardblox-core",
- "guardblox-metrics",
- "guardblox-report",
- "guardblox-rules",
- "guardblox-syntax",
- "guardblox-taint",
- "rbx_binary",
- "rbx_dom_weak",
- "rbx_xml",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "guardblox-core"
-version = "1.15.0"
-dependencies = [
- "globset",
- "ignore",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "guardblox-metrics"
-version = "1.15.0"
-dependencies = [
- "guardblox-core",
- "guardblox-rules",
- "guardblox-syntax",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "guardblox-report"
-version = "1.15.0"
-dependencies = [
- "guardblox-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "guardblox-rules"
-version = "1.15.0"
-dependencies = [
- "guardblox-core",
- "guardblox-syntax",
- "guardblox-taint",
-]
-
-[[package]]
-name = "guardblox-syntax"
-version = "1.15.0"
-dependencies = [
- "full_moon",
-]
-
-[[package]]
-name = "guardblox-taint"
-version = "1.15.0"
-dependencies = [
- "guardblox-syntax",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -665,6 +591,80 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "plut-cli"
+version = "1.15.0"
+dependencies = [
+ "clap",
+ "globset",
+ "plut-core",
+ "plut-metrics",
+ "plut-report",
+ "plut-rules",
+ "plut-syntax",
+ "plut-taint",
+ "rbx_binary",
+ "rbx_dom_weak",
+ "rbx_xml",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "plut-core"
+version = "1.15.0"
+dependencies = [
+ "globset",
+ "ignore",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "plut-metrics"
+version = "1.15.0"
+dependencies = [
+ "plut-core",
+ "plut-rules",
+ "plut-syntax",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "plut-report"
+version = "1.15.0"
+dependencies = [
+ "plut-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "plut-rules"
+version = "1.15.0"
+dependencies = [
+ "plut-core",
+ "plut-syntax",
+ "plut-taint",
+]
+
+[[package]]
+name = "plut-syntax"
+version = "1.15.0"
+dependencies = [
+ "full_moon",
+]
+
+[[package]]
+name = "plut-taint"
+version = "1.15.0"
+dependencies = [
+ "plut-syntax",
+]
 
 [[package]]
 name = "ppv-lite86"

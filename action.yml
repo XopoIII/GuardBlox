@@ -10,7 +10,7 @@ inputs:
     required: false
     default: .
   args:
-    description: Extra arguments passed before the path, such as --format sarif, --baseline guardblox-baseline.json, --deny error, or --write-baseline.
+    description: Extra arguments passed before the path, such as --format sarif, --baseline plut-baseline.json, --deny error, or --write-baseline.
     required: false
     default: ""
   version:
@@ -26,10 +26,10 @@ runs:
   steps:
     - shell: bash
       env:
-        GUARDBLOX_PATH: ${{ inputs.path }}
-        GUARDBLOX_ARGS: ${{ inputs.args }}
-        GUARDBLOX_VERSION: ${{ inputs.version }}
-        GUARDBLOX_SUMMARY: ${{ inputs.summary }}
+        PLUT_PATH: ${{ inputs.path }}
+        PLUT_ARGS: ${{ inputs.args }}
+        PLUT_VERSION: ${{ inputs.version }}
+        PLUT_SUMMARY: ${{ inputs.summary }}
       run: |
         set -euo pipefail
 
@@ -39,36 +39,36 @@ runs:
           Darwin-x86_64) target=x86_64-apple-darwin; archive=tar.gz ;;
           Windows-*) target=x86_64-pc-windows-msvc; archive=zip ;;
           *)
-            echo "GuardBlox has no binary for ${RUNNER_OS} $(uname -m)" >&2
+            echo "Plut has no binary for ${RUNNER_OS} $(uname -m)" >&2
             exit 1
             ;;
         esac
 
-        if [ "$GUARDBLOX_VERSION" = latest ]; then
-          base="https://github.com/XopoIII/GuardBlox/releases/latest/download"
+        if [ "$PLUT_VERSION" = latest ]; then
+          base="https://github.com/XopoIII/Plut/releases/latest/download"
         else
-          base="https://github.com/XopoIII/GuardBlox/releases/download/${GUARDBLOX_VERSION}"
+          base="https://github.com/XopoIII/Plut/releases/download/${PLUT_VERSION}"
         fi
 
-        dir="$RUNNER_TEMP/guardblox"
+        dir="$RUNNER_TEMP/plut"
         rm -rf "$dir"
         mkdir -p "$dir"
-        file="guardblox-${target}.${archive}"
+        file="plut-${target}.${archive}"
         curl -fsSL "$base/$file" -o "$dir/$file"
         tar -xf "$dir/$file" -C "$dir"
 
-        bin="$dir/guardblox"
+        bin="$dir/plut"
         if [ ! -f "$bin" ]; then
-          echo "the archive did not contain guardblox" >&2
+          echo "the archive did not contain plut" >&2
           exit 1
         fi
 
         extra=()
-        if [ -n "$GUARDBLOX_ARGS" ]; then
-          read -r -a extra <<< "$GUARDBLOX_ARGS"
+        if [ -n "$PLUT_ARGS" ]; then
+          read -r -a extra <<< "$PLUT_ARGS"
         fi
-        "$bin" "${extra[@]}" "$GUARDBLOX_PATH"
+        "$bin" "${extra[@]}" "$PLUT_PATH"
 
-        if [ "$GUARDBLOX_SUMMARY" = true ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-          "$bin" --format markdown "$GUARDBLOX_PATH" >> "$GITHUB_STEP_SUMMARY" || true
+        if [ "$PLUT_SUMMARY" = true ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          "$bin" --format markdown "$PLUT_PATH" >> "$GITHUB_STEP_SUMMARY" || true
         fi

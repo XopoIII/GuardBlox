@@ -6,11 +6,11 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 dest="$root/tests/places"
 list="$root/place-corpus.tsv"
-bin="$root/target/release/guardblox"
+bin="$root/target/release/plut"
 out="$dest/report.md"
 tab=$(printf '\t')
 
-export GUARDBLOX_ALL_RULES=1
+export PLUT_ALL_RULES=1
 
 if [ ! -x "$bin" ]; then
     cargo build --release --quiet --manifest-path "$root/Cargo.toml"

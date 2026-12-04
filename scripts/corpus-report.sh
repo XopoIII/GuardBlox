@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run guardblox over every fetched corpus project and print a table.
+# Run plut over every fetched corpus project and print a table.
 #
 #   sh scripts/corpus-report.sh            all projects
 #   sh scripts/corpus-report.sh adonis     one project
@@ -10,7 +10,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 dest="$root/tests/corpus"
 filter="${1:-}"
-bin="$root/target/release/guardblox"
+bin="$root/target/release/plut"
 out="$dest/report.md"
 
 tab=$(printf '\t')
@@ -28,8 +28,8 @@ fi
     echo "| Project | Tier | Files | server | client | shared | unknown | Findings | Rules | ms |"
     echo "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |"
 } > "$out"
-if [ "${GUARDBLOX_ALL_RULES:-}" = 1 ]; then
-    echo "rules: all (GUARDBLOX_ALL_RULES=1)"
+if [ "${PLUT_ALL_RULES:-}" = 1 ]; then
+    echo "rules: all (PLUT_ALL_RULES=1)"
 else
     echo "rules: defaults"
 fi

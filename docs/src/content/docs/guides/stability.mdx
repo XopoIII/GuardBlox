@@ -3,7 +3,7 @@ title: Stability and versioning
 description: What 1.0 promises, what may change, and how a rule or a flag is deprecated.
 ---
 
-GuardBlox 1.0 is a stability commitment. The analyzer is still allowed to improve, but the
+Plut 1.0 is a stability commitment. The analyzer is still allowed to improve, but the
 interfaces a project builds against do not move by accident.
 
 ## What is frozen in 1.x
@@ -18,7 +18,7 @@ interfaces a project builds against do not move by accident.
   expects.
 - **Baseline format.** A baseline written by a 1.x release is readable by a later 1.x
   release.
-- **MCP tool names.** `guardblox_scan` and `guardblox_metrics` keep their names and input
+- **MCP tool names.** `plut_scan` and `plut_metrics` keep their names and input
   shape.
 
 ## What may change in a minor release
@@ -49,7 +49,7 @@ the release gate, and the ID stays reserved.
 
 ## The release gate
 
-Every release runs the full pinned corpus with `GUARDBLOX_ALL_RULES=1`. A default-on rule
+Every release runs the full pinned corpus with `PLUT_ALL_RULES=1`. A default-on rule
 must be justified on every finding. An opt-in rule is measured and recorded in
 `08-metrics.md`; it does not become default-on until the measurement supports it.
 

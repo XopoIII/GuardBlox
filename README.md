@@ -3,26 +3,26 @@
 
 <div align="center">
 
-# GuardBlox
+# Plut
 
 **Security analysis for Luau and Roblox projects.**
 
-[![CI](https://img.shields.io/github/actions/workflow/status/XopoIII/GuardBlox/ci.yaml?branch=main&style=flat-square&label=CI)](https://github.com/XopoIII/GuardBlox/actions)
-[![License](https://img.shields.io/github/license/XopoIII/GuardBlox?style=flat-square&color=informational)](LICENSE-MIT)
-[![Release](https://img.shields.io/github/v/release/XopoIII/GuardBlox?style=flat-square)](https://github.com/XopoIII/GuardBlox/releases/latest)
-[![Docs](https://img.shields.io/badge/docs-xopoiii.github.io-4f8fc0?style=flat-square)](https://xopoiii.github.io/GuardBlox/)
-[![crates.io](https://img.shields.io/crates/v/guardblox-core?style=flat-square&label=crates.io)](https://crates.io/crates/guardblox-core)
+[![CI](https://img.shields.io/github/actions/workflow/status/XopoIII/Plut/ci.yaml?branch=main&style=flat-square&label=CI)](https://github.com/XopoIII/Plut/actions)
+[![License](https://img.shields.io/github/license/XopoIII/Plut?style=flat-square&color=informational)](LICENSE-MIT)
+[![Release](https://img.shields.io/github/v/release/XopoIII/Plut?style=flat-square)](https://github.com/XopoIII/Plut/releases/latest)
+[![Docs](https://img.shields.io/badge/docs-xopoiii.github.io-4f8fc0?style=flat-square)](https://xopoiii.github.io/Plut/)
+[![crates.io](https://img.shields.io/crates/v/plut-core?style=flat-square&label=crates.io)](https://crates.io/crates/plut-core)
 
 </div>
 
-GuardBlox reads a Rojo project, works out which script runs on the server, which on the
+Plut reads a Rojo project, works out which script runs on the server, which on the
 client, and which is shared - then reports where a value the client controls reaches an
 operation the server trusts.
 
-Read the documentation at <https://xopoiii.github.io/GuardBlox/>.
+Read the documentation at <https://xopoiii.github.io/Plut/>.
 
 It replaces none of your tools. `stylua` formats, `selene` lints style, `luau-lsp` checks
-types. GuardBlox owns the trust boundary.
+types. Plut owns the trust boundary.
 
 ## Why
 
@@ -38,14 +38,14 @@ ShopRemote.OnServerEvent:Connect(function(player, itemId, price)
 end)
 ```
 
-Nothing in the existing toolchain says a word about this file. GuardBlox does.
+Nothing in the existing toolchain says a word about this file. Plut does.
 
 ## Status
 
 **v1.8.1.** The pipeline is complete: project model, run context, parsing,
 rules, all three output formats and the baseline. Forty-four built-in analysis rules plus
 `GB000` have shipped, each with tests and a stated false-positive boundary. A project can
-also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
+also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
 | Piece | State |
 | --- | --- |
@@ -70,19 +70,19 @@ also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/Guar
 
 ## Install
 
-Prebuilt binaries are attached to every [GitHub release](https://github.com/XopoIII/GuardBlox/releases):
+Prebuilt binaries are attached to every [GitHub release](https://github.com/XopoIII/Plut/releases):
 Linux x86_64, macOS arm64/Intel and Windows x86_64. Checksums are published next to them.
 
 With [Rokit](https://github.com/rojo-rbx/rokit):
 
 ```sh
-rokit add XopoIII/GuardBlox guardblox
+rokit add XopoIII/Plut plut
 ```
 
 From source:
 
 ```sh
-cargo install --git https://github.com/XopoIII/GuardBlox
+cargo install --git https://github.com/XopoIII/Plut
 ```
 
 ## Embedding
@@ -90,62 +90,62 @@ cargo install --git https://github.com/XopoIII/GuardBlox
 The project model is a library on crates.io:
 
 ```sh
-cargo add guardblox-core
+cargo add plut-core
 ```
 
 ## Use
 
 ```sh
 # what will be analyzed, and where each file runs
-guardblox --print-context
+plut --print-context
 
 # analyze the current directory
-guardblox
+plut
 
 # analyze another project
-guardblox ../BlinkBlox
+plut ../BlinkBlox
 
 # show the machine-readable patches attached to findings
-guardblox --fix
+plut --fix
 
 # speak MCP on stdio, for a coding agent
-guardblox mcp
+plut mcp
 
 # speak LSP on stdio, for an editor
-guardblox lsp
+plut lsp
 
 # analyze the scripts in an open Roblox Studio place
-guardblox studio
+plut studio
 
 # analyze a .rbxl/.rbxlx file without Studio
-guardblox place game.rbxl
+plut place game.rbxl
 
 # explain why a rule is quiet: handlers, taint and sanitizers
-guardblox trace
+plut trace
 
 # a pull request or step summary
-guardblox --format markdown
+plut --format markdown
 
 # maintainability numbers: raw lines and cyclomatic complexity
-guardblox metrics ../fish --top 5
+plut metrics ../fish --top 5
 
 # fail CI when a function is more complex than 20, or a file is below MI rank B
-guardblox metrics . --max-cc 20 --min-mi B
+plut metrics . --max-cc 20 --min-mi B
 ```
 
 Every built-in rule has a page under
 [`docs/src/content/docs/rules`](docs/src/content/docs/rules/index.md) with its default and
 its false-positive boundary. Custom rules are documented in the
-[Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
+[Custom rules guide](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
 ## Custom rules
 
-A project can add checks in Luau under `.guardblox/rules/`. GuardBlox runs them through
+A project can add checks in Luau under `.plut/rules/`. Plut runs them through
 `luneblox` when the directory has at least one file, and reports their findings through
 the same human, JSON, SARIF and baseline path as the built-in catalog.
 
 ```lua
--- .guardblox/rules/no_print.luau
+-- .plut/rules/no_print.luau
 return {
 	id = "C001",
 	severity = "warning",
@@ -167,16 +167,16 @@ return {
 ```
 
 The runtime is optional: a project without custom rules never needs it. See the
-[Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/) for the
+[Custom rules guide](https://xopoiii.github.io/Plut/guides/custom-rules/) for the
 API, configuration and failure behavior.
 
 ## GitHub Action
 
-GuardBlox ships as a composite GitHub Action. It downloads the release binary for the
+Plut ships as a composite GitHub Action. It downloads the release binary for the
 runner and runs the scan, failing the step when a finding is at or above the deny level.
 
 ```yaml
-name: GuardBlox
+name: Plut
 
 on:
   pull_request:
@@ -189,37 +189,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.15.0
+      - uses: XopoIII/Plut@v1.15.0
         with:
           path: .
           args: --format sarif
 ```
 
 Inputs: `path` (project directory, default `.`), `args` (flags passed before the path,
-such as `--baseline guardblox-baseline.json` or `--deny error`), and `version`
+such as `--baseline plut-baseline.json` or `--deny error`), and `version`
 (release tag to download, default `latest`; pin it for reproducibility). Supported
 runners: Linux x86_64, macOS arm64 and x86_64, Windows x86_64.
 
 Tags: `luau`, `roblox`, `security`, `static-analysis`, `code-quality`, `client-to-server`.
 
-See the [GitHub Action guide](https://xopoiii.github.io/GuardBlox/guides/github-action/)
+See the [GitHub Action guide](https://xopoiii.github.io/Plut/guides/github-action/)
 for SARIF upload and baseline usage.
 
 The sourcemap is generated with `rojo sourcemap` when one is missing, and cached under
-`.guardblox/`. If Rojo is not installed, GuardBlox reads `default.project.json` directly,
+`.plut/`. If Rojo is not installed, Plut reads `default.project.json` directly,
 then falls back to filename suffixes (`.server.luau`, `.client.luau`).
 
 ## Metrics
 
-`guardblox metrics` is a maintainability report, not a security scan. It prints raw line
+`plut metrics` is a maintainability report, not a security scan. It prints raw line
 counts (LOC, SLOC, comments, blanks, approximate logical lines), cyclomatic complexity per
 function with Radon's A–F ranks, a maintainability index (A–C) and the Halstead volume
 behind it. `--format json` is a versioned document, and
 `--max-cc N` and `--min-mi A|B|C` exit 1 when a function crosses the threshold or a file
 falls below the MI floor. Nothing is enabled by default
-except the report itself; the normal `guardblox` command is unchanged.
+except the report itself; the normal `plut` command is unchanged.
 
-The metric definitions live in `guardblox-metrics` and are ported from Radon. The report
+The metric definitions live in `plut-metrics` and are ported from Radon. The report
 is advisory: a complex function is a place to review, not a defect.
 
 ## Development mode
@@ -227,7 +227,7 @@ is advisory: a complex function is a place to review, not a defect.
 A rule that is off by default is still worth running while the tool is being built:
 
 ```sh
-GUARDBLOX_ALL_RULES=1 guardblox ../fish
+PLUT_ALL_RULES=1 plut ../fish
 ```
 
 Every built-in rule switches on, including the opt-in ones, so a new rule can be measured
@@ -236,14 +236,14 @@ on when the files are present.
 
 ## Coding agents
 
-`guardblox mcp` is a Model Context Protocol server on stdio. It exposes two tools:
-`guardblox_scan`, which returns the findings, and `guardblox_metrics`, which returns the
+`plut mcp` is a Model Context Protocol server on stdio. It exposes two tools:
+`plut_scan`, which returns the findings, and `plut_metrics`, which returns the
 maintainability report. An agent can scan, read a finding, apply a fix and scan again.
 
 ```json
 {
   "mcpServers": {
-    "guardblox": { "command": "guardblox", "args": ["mcp"] }
+    "plut": { "command": "plut", "args": ["mcp"] }
   }
 }
 ```
@@ -257,7 +257,7 @@ The precision corpus is measured with every rule on:
 
 ```sh
 sh scripts/fetch-corpus.sh
-GUARDBLOX_ALL_RULES=1 sh scripts/corpus-report.sh
+PLUT_ALL_RULES=1 sh scripts/corpus-report.sh
 ```
 
 A second corpus is made of public projects with a known anti-pattern. Each row in
@@ -285,7 +285,7 @@ model follows the table index into the server object.
 
 Three principles, in order:
 
-1. **Run context first.** A rule that fires in the wrong context is noise. GuardBlox
+1. **Run context first.** A rule that fires in the wrong context is noise. Plut
    resolves context from the instance tree before any rule runs.
 2. **Precision over recall.** A rule ships only if every finding on real code is worth
    reading. A rule that needs exceptions to stay quiet is narrowed or removed.
@@ -295,47 +295,47 @@ Three principles, in order:
 
 ```
 crates/
-  guardblox-cli/      command line, custom-rule runner, output selection
-  guardblox-core/     project model, sourcemap, run context, config
-  guardblox-syntax/   full_moon wrapper: parse, spans, line index
-  guardblox-rules/    rule trait, registry, built-in rules
-  guardblox-taint/    taint version marker; the engine lives in guardblox-rules
-  guardblox-report/   human, JSON, SARIF, baseline
-  guardblox-metrics/  raw lines and cyclomatic complexity (Radon-style)
+  plut-cli/      command line, custom-rule runner, output selection
+  plut-core/     project model, sourcemap, run context, config
+  plut-syntax/   full_moon wrapper: parse, spans, line index
+  plut-rules/    rule trait, registry, built-in rules
+  plut-taint/    taint version marker; the engine lives in plut-rules
+  plut-report/   human, JSON, SARIF, baseline
+  plut-metrics/  raw lines and cyclomatic complexity (Radon-style)
 ```
 
 ## Frequently asked questions
 
-**What is GuardBlox?** GuardBlox is a static security analyzer for Luau and Roblox
+**What is Plut?** Plut is a static security analyzer for Luau and Roblox
 projects. It reads a Rojo project, resolves which script runs on the server, the client,
 or both, and reports where a value controlled by the client reaches an operation the
 server trusts.
 
 **What does it not do?** It does not format, lint style, or type check. `stylua` formats,
-`selene` lints style, `luau-lsp` checks types. GuardBlox owns the trust boundary.
+`selene` lints style, `luau-lsp` checks types. Plut owns the trust boundary.
 
-**How is it different from a linter?** A linter checks local code quality. GuardBlox
+**How is it different from a linter?** A linter checks local code quality. Plut
 follows a remote argument across modules until it reaches a write, a DataStore, a Kick,
 or another module, and reports the crossing of the client-to-server trust boundary.
 
-**Does it support a `.rbxl` file?** Yes. `guardblox place game.rbxl` reads the scripts
+**Does it support a `.rbxl` file?** Yes. `plut place game.rbxl` reads the scripts
 with `rbx-dom` and analyzes them with instance paths, no Studio session or Rojo tree
 needed.
 
 **Does it support Roblox Studio projects?** Yes, in two ways. A Rojo project is analyzed
-from the filesystem and the sourcemap; if `sourcemap.json` is missing, GuardBlox generates
-it with `rojo sourcemap` and caches it under `.guardblox/`. An open place is analyzed with
-`guardblox studio`, which reads the scripts through Studio's own MCP server, with no plugin
+from the filesystem and the sourcemap; if `sourcemap.json` is missing, Plut generates
+it with `rojo sourcemap` and caches it under `.plut/`. An open place is analyzed with
+`plut studio`, which reads the scripts through Studio's own MCP server, with no plugin
 and no Rojo tree.
 
 **What output formats are supported?** Human, JSON, SARIF 2.1.0, Markdown and an SVG
 badge, plus a baseline file for adopting it on a legacy codebase.
 
-**Can I add my own rules?** Yes. Put Luau files in `.guardblox/rules/`; they run through
+**Can I add my own rules?** Yes. Put Luau files in `.plut/rules/`; they run through
 `luneblox` and report through the same output path. See the
-[Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
+[Custom rules guide](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.15.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/Plut@v1.15.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

@@ -3,12 +3,12 @@ title: Metrics
 description: Radon-style raw lines, cyclomatic complexity and maintainability.
 ---
 
-`guardblox metrics` is a separate, advisory report. It does not create findings, does not
+`plut metrics` is a separate, advisory report. It does not create findings, does not
 change the security scan, and exits `0` unless a threshold is requested.
 
 ```sh
-guardblox metrics ../fish --top 5
-guardblox metrics . --format json
+plut metrics ../fish --top 5
+plut metrics . --format json
 ```
 
 ## What it reports
@@ -26,7 +26,7 @@ Radon; the Halstead numbers are comparable across Luau files, not against Python
 ## Hotspots
 
 ```sh
-guardblox metrics . --hotspots --hotspot-limit 10
+plut metrics . --hotspots --hotspot-limit 10
 ```
 
 A hotspot ranks a file by the security findings attached to it and its maximum complexity:
@@ -36,7 +36,7 @@ score = errors * 20 + warnings * 5 + info + max_complexity
 ```
 
 It is a review order, not a defect count. The score uses the same built-in rule set as the
-scan; `GUARDBLOX_ALL_RULES=1` includes the opt-in rules. Custom rules are reported by the
+scan; `PLUT_ALL_RULES=1` includes the opt-in rules. Custom rules are reported by the
 scan but do not contribute to the hotspot score. A clean project under the default set has
 no hotspots, which is the intended result.
 
@@ -46,7 +46,7 @@ list; the JSON report includes the same list under `hotspots`.
 ## CI gates
 
 ```sh
-guardblox metrics . --max-cc 20 --min-mi B
+plut metrics . --max-cc 20 --min-mi B
 ```
 
 Both gates are opt-in. `--max-cc` fails when a function is more complex than the number;

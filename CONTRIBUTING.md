@@ -1,6 +1,6 @@
 # Contributing
 
-GuardBlox is small enough that the process is one paragraph.
+Plut is small enough that the process is one paragraph.
 
 ## Before a pull request
 
@@ -28,7 +28,7 @@ project license (MIT OR Apache-2.0), per <https://developercertificate.org/>.
 
 A new rule is not a patch to a big file; it is a module with fixtures.
 
-- `crates/guardblox-rules/src/<rule id>.rs` - the check, under 200 lines.
+- `crates/plut-rules/src/<rule id>.rs` - the check, under 200 lines.
 - `tests/fixtures/<rule id>/positive/` - at least three files that must fire.
 - `tests/fixtures/<rule id>/negative/` - at least three that must not, including the
   trickiest case you found while writing it.

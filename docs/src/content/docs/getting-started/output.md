@@ -6,7 +6,7 @@ description: Human, JSON, SARIF, Markdown, SVG and the baseline.
 ## Human
 
 ```sh
-guardblox .
+plut .
 ```
 
 The default. One block per finding: rule, path, line, column, message and a one-sentence
@@ -15,7 +15,7 @@ fix. The last line is the file count and the tally.
 ## JSON
 
 ```sh
-guardblox --format json
+plut --format json
 ```
 
 A versioned document with `schema`, `files` and `findings`. Each finding carries its rule,
@@ -26,7 +26,7 @@ additive fields do not bump it.
 ## SARIF
 
 ```sh
-guardblox --format sarif > guardblox.sarif
+plut --format sarif > plut.sarif
 ```
 
 SARIF 2.1.0 for GitHub code scanning and any other SARIF consumer. Each result carries the
@@ -36,7 +36,7 @@ result's `properties` bag.
 ## Markdown
 
 ```sh
-guardblox --format markdown
+plut --format markdown
 ```
 
 A compact table for a pull request comment or a GitHub step summary. The summary does not
@@ -45,21 +45,21 @@ change the exit code.
 ## SVG badge
 
 ```sh
-guardblox --format badge > guardblox.svg
+plut --format badge > plut.svg
 ```
 
 A static shield for a README: `clean` in green, warnings in yellow, errors in red. Publish
-the generated file with the project's own assets; GuardBlox does not host it.
+the generated file with the project's own assets; Plut does not host it.
 
 ## Baseline
 
 ```sh
-guardblox --write-baseline
-guardblox --baseline guardblox-baseline.json
+plut --write-baseline
+plut --baseline plut-baseline.json
 ```
 
 A baseline is a frozen set of findings. Running with it hides those findings and reports
-`baselined` in the summary. New findings still fail the run. Use it to adopt GuardBlox on a
+`baselined` in the summary. New findings still fail the run. Use it to adopt Plut on a
 project that already has a backlog, then remove entries as they are fixed.
 
 ## Severity and exit

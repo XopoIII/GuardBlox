@@ -65,7 +65,7 @@
   `GB111`, `GB113` and `GB114` follow a handler defined in another module. The target must
   be a dotted name whose first segment is a local `require`; an inline
   `require(...).onMoney` is not followed.
-- `guardblox place` reads the serialized `RunContext` enum on a `Script`: `Server` and
+- `plut place` reads the serialized `RunContext` enum on a `Script`: `Server` and
   `Client` are honored, `Plugin` is treated as unknown, and `Legacy` or a missing property
   falls back to the container. A legacy `Script` in `ReplicatedStorage` is now shared
   instead of being labelled server.
@@ -91,12 +91,12 @@
 - `GB117` `vehicle-remote-without-ownership` (opt-in): an A-Chassis remote such as
   `SmeersLightsHandler`, `Horn` or `Smoke_FE` runs without an owner check or a session
   token. This is the disclosure pattern from `SmeersLightsHandler-REV`.
-- `guardblox place`: read `.rbxl`, `.rbxlx`, `.rbxm` and `.rbxmx` with `rbx-dom`, extract
+- `plut place`: read `.rbxl`, `.rbxlx`, `.rbxm` and `.rbxmx` with `rbx-dom`, extract
   every script with a `Source` property, and analyze it with instance paths. Real places
   from `dwmk/RobloxGames` are readable; scripts without source or disabled are counted,
   not hidden.
 - Named handlers in the taint engine: `GB110`, `GB111`, `GB112`, `GB113`, `GB114` and
-  `guardblox trace` resolve `OnServerEvent:Connect(onMoney)`, `OnServerInvoke = onMoney`
+  `plut trace` resolve `OnServerEvent:Connect(onMoney)`, `OnServerInvoke = onMoney`
   and `local onMoney = function(...)` in the same file.
 - `GB110` has a rule-level named-handler fixture.
 
@@ -125,7 +125,7 @@
   `dwmk/RobloxGames` are read and analyzed (10 and 24 scripts).
 - Golden set: 4 BAD/GOOD pairs from the public checklist pass.
 - Place corpus: seven files from `KH0DIN/Biggest_Uncopylocked_Roblox_Games_Library`
-  (2006-2026) are read by `guardblox place`; six are quiet, and the 2022 combat place has
+  (2006-2026) are read by `plut place`; six are quiet, and the 2022 combat place has
   three `GB401` findings after the `GB112` false positives were fixed.
 - The workspace suite includes `GB117`, `place`, named taint handlers and the GB109
   regression.
@@ -134,7 +134,7 @@
 
 ### Added
 
-- `guardblox trace`: print the handlers, client-controlled parameters, calls and
+- `plut trace`: print the handlers, client-controlled parameters, calls and
   sanitizers the taint engine sees. This is the "why is this quiet?" tool.
 - Named remote handlers: `OnServerEvent:Connect(onMoney)`, `OnServerInvoke = onMoney`,
   `local onMoney = function(...)` and table methods are followed by `GB101`/`GB103`.
@@ -182,8 +182,8 @@
   carries a stable FNV-1a source hash and the file is skipped with a message.
 - The LSP runs the project analysis on `initialize` and on save, so sourcemap and
   cross-module findings appear as diagnostics next to the file-level ones.
-- `guardblox studio --filter <GLOB>` scans a subset of a place by instance path.
-- JSON output from `guardblox studio` carries a `studio` object with the instance, mode,
+- `plut studio --filter <GLOB>` scans a subset of a place by instance path.
+- JSON output from `plut studio` carries a `studio` object with the instance, mode,
   datamodel and read counts.
 - Play mode merges the `Server` and `Client` datamodels, so client-only scripts are not
   missing from a live scan.
@@ -202,7 +202,7 @@
 
 ### Added
 
-- `guardblox studio`: analyze the scripts in an open Roblox Studio place through Studio's
+- `plut studio`: analyze the scripts in an open Roblox Studio place through Studio's
   built-in MCP server. No plugin and no local HTTP bridge; the command reads the place,
   maps instance paths, skips generated files and runs the normal analyzer.
 - Taint engine: a hand-rolled worklist over a three-value lattice, with tags, sanitizers,
@@ -218,7 +218,7 @@
   the human output and carried by JSON, SARIF `properties` and MCP.
 - `--fix`: dry-run by default, with `Safe`, `Migration` and `ReviewRequired` levels,
   overlap and UTF-8 checks, and a reparse before writing.
-- `guardblox lsp`: a stdio Language Server that publishes file-level diagnostics for the
+- `plut lsp`: a stdio Language Server that publishes file-level diagnostics for the
   open document.
 - `--format markdown` for pull requests and step summaries, and `--format badge` for a
   static SVG shield.
@@ -245,7 +245,7 @@
 
 ### Added
 
-- Custom rules in Luau. A project can keep `*.luau` files in `.guardblox/rules/`; each
+- Custom rules in Luau. A project can keep `*.luau` files in `.plut/rules/`; each
   returns a rule table and runs through LuneBlox with the normal scan. Findings use the
   same human, JSON, SARIF and baseline paths as the built-in catalog, and `[rules]` can
   switch a custom ID off. See the custom-rules guide.
@@ -300,7 +300,7 @@
 
 ### Added
 
-- `guardblox metrics --hotspots` ranks files by the security findings attached to them and
+- `plut metrics --hotspots` ranks files by the security findings attached to them and
   their maximum cyclomatic complexity. The score is
   `errors * 20 + warnings * 5 + info + max_complexity`; it is a review order, not a defect
   count. The list is included in the JSON report and limited by `--hotspot-limit`.
@@ -343,7 +343,7 @@
 
 ### Changed
 
-- The full 26-project corpus was run with `GUARDBLOX_ALL_RULES=1`: 1 449 files, 3 default
+- The full 26-project corpus was run with `PLUT_ALL_RULES=1`: 1 449 files, 3 default
   findings, 501 all-rules findings. Every opt-in rule stays opt-in. `cn` and `fish` are used
   as private precision projects.
 - Reserved IDs `GB305` and `GB405` are formally dropped. `GB305` overlaps `GB304` without a
@@ -369,7 +369,7 @@
 
 ### Changed
 
-- Renamed the composite GitHub Action to "GuardBlox Luau Security Scanner" so it can be
+- Renamed the composite GitHub Action to "Plut Luau Security Scanner" so it can be
   published to the GitHub Marketplace.
 - Improved README and documentation landing page for SEO and generative-engine
   optimization: clearer definitions, FAQ blocks, metadata and structured data.
@@ -404,8 +404,8 @@
 
 ### Added
 
-- `guardblox_metrics` MCP tool: an agent can ask for the maintainability report through the
-  same stdio server as `guardblox_scan`.
+- `plut_metrics` MCP tool: an agent can ask for the maintainability report through the
+  same stdio server as `plut_scan`.
 - A composite GitHub Action at the repository root. It downloads the release binary for the
   runner, scans the path and fails the step on findings.
 - `x86_64-apple-darwin` release archive, so Intel Macs use the same prebuilt path.
@@ -423,9 +423,9 @@
 - Opt-in rules: `GB106`, `GB107`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`,
   `GB309`, `GB401`-`GB404`, `GB904`.
 - `GB103` follows a client value across `require` boundaries, with `.luaurc` aliases.
-- `guardblox metrics`: raw lines, cyclomatic complexity, maintainability index and
+- `plut metrics`: raw lines, cyclomatic complexity, maintainability index and
   Halstead volume. `--max-cc` and `--min-mi` are opt-in gates.
-- `guardblox mcp`: a Model Context Protocol server with `guardblox_scan`.
+- `plut mcp`: a Model Context Protocol server with `plut_scan`.
 - A page per rule under `docs/rules`, each with its false-positive boundary.
 
 ### Fixed

@@ -26,7 +26,7 @@ ignore = [
 ]
 
 [licenses]
-# GuardBlox is MIT OR Apache-2.0 (ADR-013). A dependency under a license not listed here
+# Plut is MIT OR Apache-2.0 (ADR-013). A dependency under a license not listed here
 # fails the check until someone decides it belongs.
 allow = [
     "0BSD",

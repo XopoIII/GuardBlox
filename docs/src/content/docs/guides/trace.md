@@ -3,13 +3,13 @@ title: Trace
 description: Explain why a rule is quiet, without guessing.
 ---
 
-`guardblox trace` prints what the taint engine sees: the remote handlers, the parameters
+`plut trace` prints what the taint engine sees: the remote handlers, the parameters
 that are client-controlled, every call that passes one of them, and the sanitizers that
 are present. It is the tool for answering "why is this finding missing?".
 
 ```sh
-guardblox trace .
-guardblox trace ../BlinkBlox
+plut trace .
+plut trace ../BlinkBlox
 ```
 
 Example output:

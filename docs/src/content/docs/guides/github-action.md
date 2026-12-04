@@ -1,13 +1,13 @@
 ---
 title: GitHub Action
-description: Run GuardBlox in a workflow with the published action.
+description: Run Plut in a workflow with the published action.
 ---
 
 The repository is also a composite action. It downloads the release binary for the runner
 and runs the scan.
 
 ```yaml
-name: GuardBlox
+name: Plut
 
 on:
   pull_request:
@@ -20,14 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.8.1
+      - uses: XopoIII/Plut@v1.8.1
         with:
           path: .
           args: --format sarif
 ```
 
 The step fails when the scan finds something at the deny level. Pass `args` for the usual
-flags, such as `--baseline guardblox-baseline.json` or `--deny error`.
+flags, such as `--baseline plut-baseline.json` or `--deny error`.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ flags, such as `--baseline guardblox-baseline.json` or `--deny error`.
 
 Tags: `luau`, `roblox`, `security`, `static-analysis`, `code-quality`.
 
-The action installs `guardblox` only. If the project has custom rules, install the runtime
+The action installs `plut` only. If the project has custom rules, install the runtime
 in the job as well; otherwise the built-in scan runs and the custom rules are skipped with
 a note.
 
@@ -47,5 +47,5 @@ up on the workflow run page.
 
 ```yaml
       - run: rokit install
-      - uses: XopoIII/GuardBlox@v1.8.1
+      - uses: XopoIII/Plut@v1.8.1
 ```

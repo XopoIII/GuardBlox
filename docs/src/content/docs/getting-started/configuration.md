@@ -1,9 +1,9 @@
 ---
 title: Configuration
-description: guardblox.toml, rule switches and exclusions.
+description: plut.toml, rule switches and exclusions.
 ---
 
-GuardBlox reads `guardblox.toml` from the project root. Every section is optional.
+Plut reads `plut.toml` from the project root. Every section is optional.
 
 ```toml
 [project]
@@ -17,7 +17,7 @@ exclude = ["**/third_party/**"]
 
 [custom]
 # Luau rules executed by luneblox.
-dir = ".guardblox/rules"
+dir = ".plut/rules"
 runtime = "luneblox"
 timeout = 60
 
@@ -32,14 +32,14 @@ sanitizers = ["owner", "vehicletokens", "isdescendantof"]
 ```
 
 `[custom]` is optional. A project without a rules directory never starts the runtime; see
-[Custom rules](/GuardBlox/guides/custom-rules/).
+[Custom rules](/Plut/guides/custom-rules/).
 
 ## Rule switches
 
 A rule that is not listed uses its default. `on` forces a rule on, `off` disables it. Any
 other value leaves the default in place.
 
-`GUARDBLOX_ALL_RULES=1` is a development switch that turns every built-in rule on, including
+`PLUT_ALL_RULES=1` is a development switch that turns every built-in rule on, including
 the opt-in ones. It is for measuring a rule on a real project, not for a release gate.
 Custom rules are unaffected: they are on when the files are present.
 
@@ -58,7 +58,7 @@ A file that declares itself generated is skipped and counted separately.
 
 1. `--sourcemap FILE`.
 2. `[project] sourcemap`, when it is not `auto`.
-3. `rojo sourcemap`, cached under `.guardblox/`.
+3. `rojo sourcemap`, cached under `.plut/`.
 4. A checked-in `sourcemap.json`.
 5. `*.project.json`, merged with `default.project.json` first.
 6. Filename suffixes (`.server.luau`, `.client.luau`).
@@ -69,8 +69,8 @@ in a shared container.
 
 A `sourcemap.json` maps instance names and `className` onto file paths. It does not carry
 script properties, so it cannot provide `RunContext`. A filesystem scan therefore uses the
-service and the filename suffix; `guardblox studio` reads the live `RunContext` property
-from Studio, and `guardblox place` reads it from a saved `Script`.
+service and the filename suffix; `plut studio` reads the live `RunContext` property
+from Studio, and `plut place` reads it from a saved `Script`.
 
 ## Rule options
 

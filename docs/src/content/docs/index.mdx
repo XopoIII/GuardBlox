@@ -1,18 +1,18 @@
 ---
-title: GuardBlox
-description: GuardBlox is a precise static security analyzer for Luau and Roblox projects. It follows client-controlled values to the server state they should never reach.
+title: Plut
+description: Plut is a precise static security analyzer for Luau and Roblox projects. It follows client-controlled values to the server state they should never reach.
 template: splash
 hero:
   tagline: Follow client data to the server state it should never reach. Quiet on code that checks, exact about the code that does not.
   actions:
     - text: Get started
-      link: /GuardBlox/getting-started/installation/
+      link: /Plut/getting-started/installation/
       icon: right-arrow
     - text: Rules
-      link: /GuardBlox/rules/
+      link: /Plut/rules/
       variant: minimal
     - text: GitHub
-      link: https://github.com/XopoIII/GuardBlox
+      link: https://github.com/XopoIII/Plut
       icon: external
       variant: minimal
 ---
@@ -21,7 +21,7 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 ## The trust boundary
 
-The client can send anything. The server owns the state. GuardBlox reads a Rojo project,
+The client can send anything. The server owns the state. Plut reads a Rojo project,
 learns which file runs on the server, which on the client, and which on both, and follows a
 remote argument until it reaches a write, a DataStore, a Kick or another module.
 
@@ -40,47 +40,47 @@ warning[GB101] Shop.server.luau:2:2
 
 ## What it does not do
 
-GuardBlox does not format, lint style, type check or replace your tools. `stylua`
-formats, `selene` lints style, `luau-lsp` checks types, and GuardBlox owns the trust
+Plut does not format, lint style, type check or replace your tools. `stylua`
+formats, `selene` lints style, `luau-lsp` checks types, and Plut owns the trust
 boundary. It reports a value that crossed it, not the word "vulnerable".
 
 <CardGrid>
-	<LinkCard title="Forty-four built-in rules" href="/GuardBlox/rules/" description="Each page states its default and its false-positive boundary." />
-	<LinkCard title="Cross-module taint" href="/GuardBlox/rules/gb103/" description="A handler, a require, and the module that writes the state." />
-	<LinkCard title="BlinkBlox IDL" href="/GuardBlox/rules/gb910/" description="Rate limits, validations and the contract between the IDL and the code." />
-	<LinkCard title="Maintainability metrics" href="/GuardBlox/guides/metrics/" description="Radon-style raw lines, complexity and MI, as a separate report." />
-	<LinkCard title="Custom rules in Luau" href="/GuardBlox/guides/custom-rules/" description="Project-specific checks written in Luau and run with the same scan." />
+	<LinkCard title="Forty-four built-in rules" href="/Plut/rules/" description="Each page states its default and its false-positive boundary." />
+	<LinkCard title="Cross-module taint" href="/Plut/rules/gb103/" description="A handler, a require, and the module that writes the state." />
+	<LinkCard title="BlinkBlox IDL" href="/Plut/rules/gb910/" description="Rate limits, validations and the contract between the IDL and the code." />
+	<LinkCard title="Maintainability metrics" href="/Plut/guides/metrics/" description="Radon-style raw lines, complexity and MI, as a separate report." />
+	<LinkCard title="Custom rules in Luau" href="/Plut/guides/custom-rules/" description="Project-specific checks written in Luau and run with the same scan." />
 </CardGrid>
 
 ## Frequently asked questions
 
-**What is GuardBlox?** GuardBlox is a static security analyzer for Luau and Roblox
+**What is Plut?** Plut is a static security analyzer for Luau and Roblox
 projects. It reads a Rojo project, resolves which script runs on the server, the client,
 or both, and reports where a value controlled by the client reaches an operation the
 server trusts.
 
 **What does it not do?** It does not format, lint style, or type check. `stylua` formats,
-`selene` lints style, `luau-lsp` checks types. GuardBlox owns the trust boundary.
+`selene` lints style, `luau-lsp` checks types. Plut owns the trust boundary.
 
-**How is it different from a linter?** A linter checks local code quality. GuardBlox
+**How is it different from a linter?** A linter checks local code quality. Plut
 follows a remote argument across modules until it reaches a write, a DataStore, a Kick,
 or another module.
 
-**How do I run it in CI?** Use the composite action `XopoIII/GuardBlox@v1.8.1`, or run
+**How do I run it in CI?** Use the composite action `XopoIII/Plut@v1.8.1`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 
-**Can I add my own rules?** Yes. Put Luau files in `.guardblox/rules/`; they run through
+**Can I add my own rules?** Yes. Put Luau files in `.plut/rules/`; they run through
 `luneblox` and appear in every output format. See
-[Custom rules](/GuardBlox/guides/custom-rules/).
+[Custom rules](/Plut/guides/custom-rules/).
 
 ## Compose with the toolchain
 
-- `guardblox .` for the security scan.
-- `guardblox --format sarif` for GitHub code scanning.
-- `guardblox metrics . --top 5` for the files that are hardest to review.
-- `guardblox mcp` to let a coding agent scan through the Model Context Protocol.
-- `.guardblox/rules/` for project-specific checks written in Luau.
+- `plut .` for the security scan.
+- `plut --format sarif` for GitHub code scanning.
+- `plut metrics . --top 5` for the files that are hardest to review.
+- `plut mcp` to let a coding agent scan through the Model Context Protocol.
+- `.plut/rules/` for project-specific checks written in Luau.
 
 Precision is the product. A rule ships only when every finding on real code is worth
 reading; a rule that needs exceptions is narrowed or removed.

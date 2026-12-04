@@ -30,17 +30,17 @@ A project without custom rules never needs the runtime.
 
 ## Add a rule
 
-Rules are `*.luau` files in `.guardblox/rules/`, next to the project root. Commit this
+Rules are `*.luau` files in `.plut/rules/`, next to the project root. Commit this
 directory: it is source code, not cache. Ignore the generated sourcemap instead.
 
 ```sh
-.guardblox/*.sourcemap.json
+.plut/*.sourcemap.json
 ```
 
 The simplest useful rule:
 
 ```lua
--- .guardblox/rules/no_print.luau
+-- .plut/rules/no_print.luau
 return {
 	id = "C001",
 	name = "no-print",
@@ -64,7 +64,7 @@ return {
 }
 ```
 
-`guardblox .` now reports it:
+`plut .` now reports it:
 
 ```text
 warning[C001] src/Hud.client.luau:8:2
@@ -128,7 +128,7 @@ Custom rules are on when the file is present. The same `[rules]` table works for
 C001 = "off"
 ```
 
-`GUARDBLOX_ALL_RULES=1` does not change custom rules: it measures the built-in catalog.
+`PLUT_ALL_RULES=1` does not change custom rules: it measures the built-in catalog.
 
 ## Failure behavior
 
@@ -149,7 +149,7 @@ scan, so review a rule the same way you review a build script.
 ```toml
 [custom]
 # Rule directory, relative to the project root.
-dir = ".guardblox/rules"
+dir = ".plut/rules"
 
 # Runtime binary on PATH.
 runtime = "luneblox"
@@ -163,7 +163,7 @@ timeout = 60
 - Rules see one file at a time. Cross-module flow is the built-in `GB103` engine, not a
   custom rule.
 - Rules run after the built-in scan. They cannot suppress a built-in finding.
-- `guardblox metrics --hotspots` scores built-in findings only; a custom finding still
+- `plut metrics --hotspots` scores built-in findings only; a custom finding still
   appears in the normal scan.
 - The API is lexical. For syntax-aware checks, write a built-in Rust rule and ship it with
   the tool.

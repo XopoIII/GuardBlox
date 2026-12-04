@@ -3,9 +3,9 @@ title: Roblox Studio
 description: Scan the scripts in an open place through Studio's MCP server.
 ---
 
-`guardblox studio` reads the scripts from an open Roblox Studio place and runs the same
+`plut studio` reads the scripts from an open Roblox Studio place and runs the same
 analyzer the command line runs on a Rojo tree. There is no plugin and no local HTTP
-server: Studio already ships an MCP server, and GuardBlox is a client of it.
+server: Studio already ships an MCP server, and Plut is a client of it.
 
 ## Requirements
 
@@ -21,12 +21,12 @@ The command finds the server automatically:
 | macOS | `/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP` |
 | Windows | `%LOCALAPPDATA%\Roblox\mcp.bat` |
 
-Pass `--server` for another build, or set `GUARDBLOX_STUDIO_MCP` to the binary.
+Pass `--server` for another build, or set `PLUT_STUDIO_MCP` to the binary.
 
 ```sh
-guardblox studio
-guardblox studio --format json
-guardblox studio --all-rules --deny warning
+plut studio
+plut studio --format json
+plut studio --all-rules --deny warning
 ```
 
 ## Options
@@ -35,7 +35,7 @@ guardblox studio --all-rules --deny warning
 | --- | --- |
 | `--server <FILE>` | Studio MCP binary instead of the default path. |
 | `--studio-id <ID>` | Pick one instance when several Studio windows are connected. |
-| `--config <FILE>` | Configuration instead of `guardblox.toml` in the current directory. |
+| `--config <FILE>` | Configuration instead of `plut.toml` in the current directory. |
 | `--all-rules` | Turn every rule on, including opt-in rules. |
 | `--format human\|json\|sarif\|markdown\|badge` | Output format. |
 | `--deny info\|warning\|error` | Severity that fails the run. |
@@ -63,7 +63,7 @@ example) are detected and skipped, the same way the command line skips them.
   normally inside the place.
 - `GB902` and `GB116` need `.blink` definitions, and `GB905`/`GB906` need a package
   manifest. Those live in the repository, not in the place, so those rules stay quiet.
-- Custom rules from `.guardblox/rules/` are not run in this mode.
+- Custom rules from `.plut/rules/` are not run in this mode.
 - The baseline and `--fix` are not applied; write findings to JSON and use the command
   line on the Rojo tree for a fix.
 
@@ -79,8 +79,8 @@ datamodel, merges the `Client` datamodel for client-only scripts, and says so in
 pieces:
 
 ```sh
-guardblox studio --filter 'ServerScriptService/**'
-guardblox studio --filter '**/Handlers'
+plut studio --filter 'ServerScriptService/**'
+plut studio --filter '**/Handlers'
 ```
 
 With `--format json`, the document carries the Studio context next to the findings:
@@ -110,7 +110,7 @@ The contract is the same as the command line: `0` clean, `1` findings at or abov
 
 ## Privacy
 
-The scripts stay on the machine: the MCP server is a local process, and GuardBlox calls
+The scripts stay on the machine: the MCP server is a local process, and Plut calls
 only the tools listed above. It does not call the asset, cloud or feedback tools.
 
 ## Troubleshooting

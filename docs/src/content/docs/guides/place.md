@@ -3,14 +3,14 @@ title: Place files
 description: Scan a .rbxl or .rbxlx without opening Studio.
 ---
 
-`guardblox place` reads the scripts inside a Roblox place or model file and runs the
+`plut place` reads the scripts inside a Roblox place or model file and runs the
 normal analyzer. It uses [`rbx-dom`](https://github.com/rojo-rbx/rbx-dom) for the binary
 and XML formats, so it does not need Studio, Rojo or a sourcemap.
 
 ```sh
-guardblox place game.rbxl
-guardblox place game.rbxlx --format json
-guardblox place model.rbxm --all-rules
+plut place game.rbxl
+plut place game.rbxlx --format json
+plut place model.rbxm --all-rules
 ```
 
 Supported extensions: `.rbxl`, `.rbxlx`, `.rbxm`, `.rbxmx`. The file type decides the

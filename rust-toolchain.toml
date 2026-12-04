@@ -1,5 +1,5 @@
 [toolchain]
 # The latest stable Rust, always. A pinned minor version is a bug report that arrives a
-# year late; the crates that GuardBlox depends on move, and the toolchain moves with them.
+# year late; the crates that Plut depends on move, and the toolchain moves with them.
 channel = "stable"
 components = ["clippy", "rustfmt"]

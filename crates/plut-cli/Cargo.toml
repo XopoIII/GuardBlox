@@ -1,0 +1,32 @@
+[package]
+name = "plut-cli"
+description = "The plut command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "plut"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+plut-core.workspace = true
+plut-metrics.workspace = true
+plut-report.workspace = true
+plut-rules.workspace = true
+plut-syntax.workspace = true
+plut-taint.workspace = true
+globset.workspace = true
+rbx_binary = "3.0.1"
+rbx_dom_weak = "4.2.0"
+rbx_xml = "3.0.1"
+
+[lints]
+workspace = true

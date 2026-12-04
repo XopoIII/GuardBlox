@@ -8,13 +8,13 @@ files; `--fix-write` applies the safe edits.
 
 ```sh
 # show the patches
-guardblox --fix
+plut --fix
 
 # apply only the safe edits
-guardblox --fix --fix-write
+plut --fix --fix-write
 
 # also allow mechanical migrations such as wait -> task.wait
-guardblox --fix --fix-write --allow-migration
+plut --fix --fix-write --allow-migration
 ```
 
 ## Safety levels
@@ -31,7 +31,7 @@ handler control flow and the reviewer has to decide whether the bound is correct
 
 ## Preconditions
 
-Before writing, GuardBlox checks that:
+Before writing, Plut checks that:
 
 - the file is still valid UTF-8;
 - every edit starts and ends on a character boundary;

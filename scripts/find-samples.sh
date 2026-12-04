@@ -1,5 +1,5 @@
 #!/bin/sh
-# Collect real-world samples of the patterns GuardBlox reports, so recall can be measured
+# Collect real-world samples of the patterns Plut reports, so recall can be measured
 # on code nobody wrote for this project.
 #
 #   sh scripts/find-samples.sh            fetch and report
@@ -13,7 +13,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 samples="$root/tests/samples"
 servers="$samples/server"
-bin="$root/target/release/guardblox"
+bin="$root/target/release/plut"
 mode="${1:-report}"
 
 mkdir -p "$servers"

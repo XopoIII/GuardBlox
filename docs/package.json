@@ -1,7 +1,7 @@
 {
-  "name": "guardblox-docs",
+  "name": "plut-docs",
   "version": "0.0.1",
-  "description": "Documentation site for GuardBlox",
+  "description": "Documentation site for Plut",
   "private": true,
   "type": "module",
   "license": "MIT OR Apache-2.0",

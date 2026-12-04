@@ -1,4 +1,4 @@
-# Legacy and recent place files used to exercise `guardblox place`.
+# Legacy and recent place files used to exercise `plut place`.
 #
 # These are load and robustness targets, not expected findings: the report records what
 # each rule produced on a real place. Nothing is vendored; scripts/fetch-places.sh
