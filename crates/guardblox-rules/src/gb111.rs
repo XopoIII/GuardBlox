@@ -206,6 +206,7 @@ fn unsafe_instance(state: &State, binding: &Binding) -> bool {
     let value = state.get(binding);
     value.is_tainted()
         && value.tags.contains(Tags::INSTANCE)
+        && value.tags.contains(Tags::CLIENT_OWNED)
         && !(state.is_sanitized_any(binding, Sanitizer::TypeInstance)
             && state.is_sanitized_any(binding, Sanitizer::IsA)
             && state.is_sanitized_any(binding, Sanitizer::IsDescendantOf))
@@ -383,6 +384,19 @@ mod tests {
                 "Remote.OnServerEvent:Connect(function(player, item)\n\
                  \tlocal children = item:GetChildren()\n\
                  \tprint(children)\n\
+                 end)"
+            ),
+            0
+        );
+    }
+    #[test]
+    fn a_server_created_instance_is_not_client_owned() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, amount)\n\
+                 \tlocal part = Instance.new(\"Part\")\n\
+                 \tpart.Position = Vector3.new(amount, 0, 0)\n\
+                 \tpart:Destroy()\n\
                  end)"
             ),
             0

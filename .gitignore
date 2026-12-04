@@ -27,3 +27,4 @@ CLAUDE.local.md
 /docs/node_modules
 /docs/dist
 /docs/.astro
+/tests/vulnerable

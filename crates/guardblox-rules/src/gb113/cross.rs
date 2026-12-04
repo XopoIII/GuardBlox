@@ -35,14 +35,12 @@ pub(crate) struct FileData {
     pub(crate) requires: BTreeMap<String, usize>,
     pub(crate) locals: BTreeMap<String, usize>,
     pub(crate) locked_ranges: Vec<(usize, usize)>,
-    pub(crate) locked_names: BTreeSet<String>,
 }
 
 pub(crate) struct Function {
     pub(crate) name: String,
     pub(crate) params: Vec<String>,
     pub(crate) body: FunctionBody,
-    pub(crate) locked: bool,
 }
 
 struct Work {
@@ -60,8 +58,7 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
 
     let mut queue = VecDeque::new();
     let mut seen = HashSet::new();
-    let mut handler_files = BTreeSet::new();
-    seed_handlers(&data, &mut queue, &mut seen, &mut handler_files);
+    seed_handlers(&data, &mut queue, &mut seen);
 
     let mut analyzed = HashSet::new();
     let mut out = Vec::new();
@@ -73,7 +70,6 @@ pub(super) fn check(project: &Project, sources: &[(SourceFile, LexedFile)]) -> V
         &mut analyzed,
         &mut out,
     );
-    fallback(&data, &handler_files, &mut analyzed, &mut out);
 
     let mut unique = BTreeSet::new();
     out.retain(|finding| unique.insert((finding.path.clone(), finding.span.start)));
@@ -96,17 +92,7 @@ pub(crate) fn build_data(
             continue;
         };
         let locked_ranges = lock_ranges(&parsed.ast);
-        let functions = functions(&parsed.ast, &locked_ranges);
-        let mut locked_names = BTreeSet::new();
-        for function in &functions {
-            for call in calls(&function.body, &locked_ranges) {
-                if call.locked
-                    && let Some(name) = call.path.last().or(call.method.as_ref())
-                {
-                    locked_names.insert(name.clone());
-                }
-            }
-        }
+        let functions = functions(&parsed.ast);
         let tokens = Significant::from_lexed(lexed);
         let requires = requires(&tokens, index, position);
         let locals = local_modules(&tokens, &requires);
@@ -117,7 +103,6 @@ pub(crate) fn build_data(
             requires,
             locals,
             locked_ranges,
-            locked_names,
         }));
     }
 
@@ -128,14 +113,12 @@ fn seed_handlers(
     data: &[Option<FileData>],
     queue: &mut VecDeque<Work>,
     seen: &mut HashSet<(usize, String)>,
-    handler_files: &mut BTreeSet<usize>,
 ) {
     for (file, item) in data.iter().enumerate() {
         let Some(item) = item.as_ref() else {
             continue;
         };
         for handler in guardblox_taint::handlers(&item.parsed.ast) {
-            handler_files.insert(file);
             let key = format!(
                 "@handler:{}",
                 handler
@@ -187,29 +170,6 @@ fn run_queue(
     }
 }
 
-fn fallback(
-    data: &[Option<FileData>],
-    handler_files: &BTreeSet<usize>,
-    analyzed: &mut HashSet<(usize, usize)>,
-    out: &mut Vec<Finding>,
-) {
-    for file in reachable_files(data, handler_files) {
-        let Some(item) = data[file].as_ref() else {
-            continue;
-        };
-        for function in &item.functions {
-            analyze(
-                data,
-                file,
-                &function.body,
-                function.locked || item.locked_names.contains(&function.name),
-                analyzed,
-                out,
-            );
-        }
-    }
-}
-
 fn analyze(
     data: &[Option<FileData>],
     file: usize,
@@ -233,23 +193,6 @@ fn analyze(
         dependencies: &[],
     };
     analyze_body(body.block(), &ctx, locked, out);
-}
-
-fn reachable_files(data: &[Option<FileData>], roots: &BTreeSet<usize>) -> BTreeSet<usize> {
-    let mut reachable = roots.clone();
-    let mut queue: VecDeque<usize> = roots.iter().copied().collect();
-
-    while let Some(file) = queue.pop_front() {
-        let Some(item) = data.get(file).and_then(Option::as_ref) else {
-            continue;
-        };
-        for target in item.requires.values() {
-            if reachable.insert(*target) {
-                queue.push_back(*target);
-            }
-        }
-    }
-    reachable
 }
 
 #[derive(Clone)]

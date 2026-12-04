@@ -85,6 +85,7 @@ const sidebar = [
 			'guides/metrics',
 			'guides/mcp',
 			'guides/studio',
+			'guides/trace',
 			'guides/coding-agents',
 			'guides/github-action',
 			'guides/custom-rules',

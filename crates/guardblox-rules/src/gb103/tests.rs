@@ -300,3 +300,32 @@ fn ignores_a_module_that_is_never_required() {
         0
     );
 }
+
+#[test]
+fn follows_a_require_through_a_local_service_alias() {
+    assert_eq!(
+        findings(vec![
+            module_at(
+                "src/server/Main.server.luau",
+                "ServerScriptService/Main",
+                RunContext::Server,
+                "local RS = game:GetService(\"ReplicatedStorage\")\n\
+                 local util = require(RS.util)\n\
+                 RS.AddCash.OnServerEvent:Connect(function(player, amount)\n\
+                 \tutil.Give(player, amount)\n\
+                 end)",
+            ),
+            module_at(
+                "src/shared/util.luau",
+                "ReplicatedStorage/util",
+                RunContext::Shared,
+                "local M = {}\n\
+                 function M.Give(player, amount)\n\
+                 \tplayer.leaderstats.Cash.Value = amount\n\
+                 end\n\
+                 return M",
+            ),
+        ]),
+        1
+    );
+}

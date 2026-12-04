@@ -8,6 +8,7 @@ mod lsp;
 mod mcp;
 mod metrics;
 mod studio;
+mod trace;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -89,6 +90,8 @@ enum Command {
     Metrics(metrics::Args),
     /// Analyze the scripts in an open Roblox Studio place through its MCP server.
     Studio(studio::Args),
+    /// Explain the handlers, taint and sanitizers the engine sees.
+    Trace(trace::Args),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -139,6 +142,15 @@ fn main() -> ExitCode {
         Some(Command::Studio(args)) => {
             return match studio::run(args) {
                 Ok(code) => code,
+                Err(error) => {
+                    eprintln!("guardblox: {error}");
+                    ExitCode::from(2)
+                }
+            };
+        }
+        Some(Command::Trace(args)) => {
+            return match trace::run(args) {
+                Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("guardblox: {error}");
                     ExitCode::from(2)

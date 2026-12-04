@@ -90,9 +90,16 @@ impl State {
         if value.is_tainted()
             && let Some(parent) = binding.parent()
         {
+            // A property write says the container is tainted, not that the client
+            // chose which instance it is. Keeping `INSTANCE`/`CLIENT_OWNED` here would
+            // make `part.Position = client_number` look like a client-supplied Instance.
             let inherited = TaintValue {
                 level: crate::lattice::Taint::Maybe,
-                tags: Tags::TABLE | value.tags,
+                tags: Tags::TABLE
+                    | value
+                        .tags
+                        .without(Tags::INSTANCE)
+                        .without(Tags::CLIENT_OWNED),
             };
             let current = self.get(&parent);
             self.values.insert(parent, current.join(inherited));

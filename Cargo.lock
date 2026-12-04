@@ -251,7 +251,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-cli"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "clap",
  "globset",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-core"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "globset",
  "ignore",
@@ -279,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-metrics"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "guardblox-core",
  "guardblox-rules",
@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-report"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "guardblox-core",
  "serde",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "guardblox-rules"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "guardblox-core",
  "guardblox-syntax",
@@ -308,14 +308,14 @@ dependencies = [
 
 [[package]]
 name = "guardblox-syntax"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "full_moon",
 ]
 
 [[package]]
 name = "guardblox-taint"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "guardblox-syntax",
 ]

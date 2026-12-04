@@ -137,7 +137,12 @@ pub(crate) fn guarded_mask(
         if tokens.symbol(index, Symbol::Then) || tokens.symbol(index, Symbol::Do) {
             match collecting.take() {
                 Some(condition) => {
+                    // A condition that merely uses the value is not a check. An
+                    // `if coins.Value >= price then` is the exploit's precondition, not
+                    // a validation of `price`.
+                    let validation = is_validation_condition(tokens, &condition);
                     if tokens.symbol(index, Symbol::Then)
+                        && validation
                         && (tokens.symbol(index + 1, Symbol::Return)
                             || tokens.identifier(index + 1, "continue"))
                         && is_guard_clause(tokens, index, &condition)
@@ -145,7 +150,7 @@ pub(crate) fn guarded_mask(
                         let depth = stack.len().saturating_sub(1);
                         guards.push((depth, condition.clone()));
                     }
-                    stack.push(condition);
+                    stack.push(if validation { condition } else { Vec::new() });
                 }
                 None => stack.push(Vec::new()),
             }
@@ -322,4 +327,51 @@ pub(crate) fn sanitized(tokens: &Significant<'_>, index: usize, end: usize) -> b
     matches!(last, "validate" | "sanitize" | "normalize")
         || callee == ["math", "clamp"]
         || callee == ["typeof"]
+}
+
+/// Whether a condition is a check on the value: a type/instance/nil test, a bounded
+/// length, or a comparison against a literal. A comparison against another variable is
+/// not a validation; it is business logic.
+fn is_validation_condition(tokens: &Significant<'_>, condition: &[usize]) -> bool {
+    let mut comparison = false;
+    let mut literal = false;
+
+    for index in condition {
+        if tokens.identifier(*index, "typeof")
+            || tokens.identifier(*index, "IsA")
+            || tokens.identifier(*index, "IsDescendantOf")
+            || tokens.identifier(*index, "nil")
+            || tokens.symbol(*index, Symbol::Nil)
+            || tokens.identifier(*index, "utf8")
+            || tokens.identifier(*index, "math")
+            || tokens.symbol(*index, Symbol::Hash)
+        {
+            return true;
+        }
+
+        if tokens.symbol(*index, Symbol::LessThan)
+            || tokens.symbol(*index, Symbol::LessThanEqual)
+            || tokens.symbol(*index, Symbol::GreaterThan)
+            || tokens.symbol(*index, Symbol::GreaterThanEqual)
+            || tokens.symbol(*index, Symbol::TildeEqual)
+            || tokens.symbol(*index, Symbol::TwoEqual)
+        {
+            comparison = true;
+        }
+        if tokens.number(*index) {
+            literal = true;
+        }
+
+        if let Some(name) = tokens.identifier_at(*index) {
+            let name = name.to_ascii_lowercase();
+            if ["is", "can", "valid", "check", "allowed", "ensure", "guard"]
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+            {
+                return true;
+            }
+        }
+    }
+
+    comparison && literal
 }

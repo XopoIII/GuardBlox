@@ -152,7 +152,12 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
                 value = join_with(value, arguments_value(args, state));
             }
             Suffix::Call(Call::MethodCall(call)) => {
-                value = join_with(value, arguments_value(call.args(), state));
+                if call.name().token().to_string() == "Clone" {
+                    // The server made a new instance; its identity is not client-chosen.
+                    value = TaintValue::tainted(Tags::INSTANCE);
+                } else {
+                    value = join_with(value, arguments_value(call.args(), state));
+                }
             }
             _ => {}
         }
@@ -262,7 +267,12 @@ fn arguments_value_from_call(
                 value = join_with(value, arguments_value(args, state));
             }
             Suffix::Call(Call::MethodCall(call)) => {
-                value = join_with(value, arguments_value(call.args(), state));
+                if call.name().token().to_string() == "Clone" {
+                    // The server made a new instance; its identity is not client-chosen.
+                    value = TaintValue::tainted(Tags::INSTANCE);
+                } else {
+                    value = join_with(value, arguments_value(call.args(), state));
+                }
             }
             _ => {}
         }

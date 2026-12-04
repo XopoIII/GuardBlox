@@ -1,0 +1,20 @@
+# Vulnerable projects used to measure recall, pinned by commit.
+#
+# Each row is one expected finding. The report runs the scanner with every rule on and
+# checks that the rule fires in the named file. A row is a verified anti-pattern, not a
+# claim that the whole repository is insecure.
+#
+# Format: rule <TAB> repository <TAB> commit <TAB> directory <TAB> path <TAB> note
+#
+# Nothing here is vendored into the repository: scripts/fetch-vulnerable.sh downloads a
+# tarball into tests/vulnerable/, which is gitignored. Never commit corpus contents.
+
+GB103	onyxstaticrbx/onyx-scan	6bc70f5d29ddb18ad61fdccd7ec30a87ab8d4fee	examples/rojo_demo	src/shared/util.lua	client amount reaches a currency inside a required module
+GB101	Zalamancer/farm	44320f54c12d8de3e3dd419d51596f58413d3f4a	.	ServerScriptService/DataStore.lua	client chooses the price of a purchase
+GB101	Prince-of-Nothing/Roblox-Lab-Repo-For-TM	1fa637d8a33a1a2d0d0eb2239050af119b3cd2b2	.	Lab_02/src/ServerScriptService/Leaderstats.server.lua	debug event adds a client amount
+GB101	Kynn274/RobloxLua	b4cf689ff2ca7fb3effcf48dc752a522f9e361d7	.	ServerScript/GameStart.lua	named handler writes a client amount
+GB112	Kynn274/RobloxLua	b4cf689ff2ca7fb3effcf48dc752a522f9e361d7	.	ServerScript/GameStart.lua	remote loop calls RemoveAsync with no cooldown
+GB111	Zalamancer/farm	44320f54c12d8de3e3dd419d51596f58413d3f4a	.	ServerScriptService/FarmInteractionServer.lua	client block is destroyed without an ownership check
+GB111	StringRblx/Swing-Alpha-	39a366ce6547f06f9a31f19b96d8d8b3dba9f956	.	FistCombatServer.lua	client BasePart is destroyed after only an IsA check
+GB111	elomala/Fighting-game	6dbeb8f6e373a506fb7170053a9e81d3d61bdb24	.	game/ServerScriptService/Classes/Medic.server.lua	client projectile is destroyed without an ownership check
+GB114	icodewithmaplesyrup/Throw	c6875c14f3661496f0aa5f1b7fcd50097e4c278a	.	WeatherChangeSystem.lua	client weather string is broadcast without a length bound

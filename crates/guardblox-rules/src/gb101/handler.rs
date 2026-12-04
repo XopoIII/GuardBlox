@@ -70,16 +70,23 @@ impl Handler {
     }
 
     pub(crate) fn parse(tokens: &Significant<'_>, index: usize) -> Option<Self> {
-        let function = (index + 2..tokens.len())
+        let Some(function) = (index + 2..tokens.len())
             .take(16)
-            .find(|token| tokens.symbol(*token, Symbol::Function))?;
+            .find(|token| tokens.symbol(*token, Symbol::Function))
+        else {
+            return named_handler(tokens, index);
+        };
 
         if !tokens.symbol(function + 1, Symbol::LeftParen) {
             return None;
         }
 
-        let close = tokens.closing_paren(function + 1)?;
-        let all = parameters(tokens, function + 1, close, false);
+        Self::from_definition(tokens, index, function + 1)
+    }
+
+    fn from_definition(tokens: &Significant<'_>, index: usize, open: usize) -> Option<Self> {
+        let close = tokens.closing_paren(open)?;
+        let all = parameters(tokens, open, close, false);
         let (player, params) = all.split_first()?;
 
         // `Remote.OnServerEvent` names the boundary. A `.On(...)` handler names it by
@@ -340,6 +347,72 @@ pub(crate) fn is_handler(tokens: &Significant<'_>, index: usize) -> bool {
 /// Names a handler gives the player parameter. Used to tell a remote from an ordinary
 /// callback named `On`.
 const PLAYER_NAMES: &[&str] = &["player", "Player", "plr", "sender", "who"];
+
+/// A handler connected by name: `OnServerEvent:Connect(onMoney)`.
+fn named_handler(tokens: &Significant<'_>, index: usize) -> Option<Handler> {
+    let name = handler_name(tokens, index)?;
+    let open = definition(tokens, &name)?;
+    Handler::from_definition(tokens, index, open)
+}
+
+fn handler_name(tokens: &Significant<'_>, index: usize) -> Option<String> {
+    if tokens.identifier(index, "OnServerInvoke") {
+        if tokens.symbol(index + 1, Symbol::Equal) {
+            return tokens.identifier_at(index + 2).map(ToOwned::to_owned);
+        }
+        return None;
+    }
+
+    let connect = (index..tokens.len())
+        .take(16)
+        .find(|token| tokens.identifier(*token, "Connect"))?;
+
+    if !tokens.symbol(connect + 1, Symbol::LeftParen)
+        || tokens.symbol(connect + 2, Symbol::Function)
+    {
+        return None;
+    }
+
+    tokens.identifier_at(connect + 2).map(ToOwned::to_owned)
+}
+
+fn definition(tokens: &Significant<'_>, name: &str) -> Option<usize> {
+    for index in 0..tokens.len() {
+        if tokens.symbol(index, Symbol::Local)
+            && tokens.symbol(index + 1, Symbol::Function)
+            && tokens.identifier_at(index + 2) == Some(name)
+            && tokens.symbol(index + 3, Symbol::LeftParen)
+        {
+            return Some(index + 3);
+        }
+
+        if tokens.symbol(index, Symbol::Function) {
+            if let Some(first) = tokens.identifier_at(index + 1) {
+                if first == name && tokens.symbol(index + 2, Symbol::LeftParen) {
+                    return Some(index + 2);
+                }
+
+                if (tokens.symbol(index + 2, Symbol::Dot)
+                    || tokens.symbol(index + 2, Symbol::Colon))
+                    && tokens.identifier_at(index + 3) == Some(name)
+                    && tokens.symbol(index + 4, Symbol::LeftParen)
+                {
+                    return Some(index + 4);
+                }
+            }
+
+            if tokens.symbol(index + 1, Symbol::LeftParen)
+                && index >= 2
+                && tokens.symbol(index - 1, Symbol::Equal)
+                && tokens.identifier_at(index - 2) == Some(name)
+            {
+                return Some(index + 1);
+            }
+        }
+    }
+
+    None
+}
 
 pub(crate) fn parameters(
     tokens: &Significant<'_>,

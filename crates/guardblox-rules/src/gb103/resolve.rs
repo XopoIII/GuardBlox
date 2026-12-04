@@ -253,7 +253,10 @@ fn instance_path(
         cursor += 1;
         first.to_owned()
     } else {
-        return None;
+        // `local RS = game:GetService("ReplicatedStorage")` then `require(RS.util)`.
+        let service = local_service(tokens, first, from)?;
+        cursor += 1;
+        service
     };
 
     while cursor <= to {
@@ -300,6 +303,32 @@ fn normalize(path: &Path) -> PathBuf {
     path.components()
         .filter(|component| !matches!(component, Component::CurDir))
         .collect()
+}
+
+/// A local bound to a service, such as `local RS = game:GetService("ReplicatedStorage")`.
+fn local_service(tokens: &Significant<'_>, name: &str, before: usize) -> Option<String> {
+    for index in 0..before {
+        if !tokens.symbol(index, Symbol::Local)
+            || tokens.identifier_at(index + 1) != Some(name)
+            || !tokens.symbol(index + 2, Symbol::Equal)
+            || !tokens.identifier(index + 3, "game")
+        {
+            continue;
+        }
+
+        if tokens.symbol(index + 4, Symbol::Colon)
+            && tokens.identifier(index + 5, "GetService")
+            && tokens.symbol(index + 6, Symbol::LeftParen)
+        {
+            return tokens.string_literal_text(index + 7).map(ToOwned::to_owned);
+        }
+
+        if tokens.symbol(index + 4, Symbol::Dot) {
+            return tokens.identifier_at(index + 5).map(ToOwned::to_owned);
+        }
+    }
+
+    None
 }
 
 #[cfg(test)]

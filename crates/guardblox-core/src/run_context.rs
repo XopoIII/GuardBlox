@@ -74,7 +74,42 @@ impl RunContext {
             return context;
         }
 
+        // A repository without a sourcemap still says where a file runs through its
+        // directories: `ServerScriptService/Foo.lua`, `src/server/Foo.luau`,
+        // `src/client/Foo.luau`. A service name wins over a generic folder.
+        if let Some(context) = Self::from_path(relative) {
+            return context;
+        }
+
         Self::Unknown
+    }
+
+    fn from_path(path: &Path) -> Option<Self> {
+        let mut components: Vec<&str> = path
+            .components()
+            .filter_map(|component| component.as_os_str().to_str())
+            .collect();
+
+        for component in components.iter().rev() {
+            if let Some(context) = Self::from_service(component) {
+                return Some(context);
+            }
+        }
+
+        for component in components.drain(..).rev() {
+            match component.to_ascii_lowercase().as_str() {
+                "server" | "serverscript" | "serverscripts" | "serverside" => {
+                    return Some(Self::Server);
+                }
+                "client" | "clientscript" | "clientscripts" | "clientside" => {
+                    return Some(Self::Client);
+                }
+                "shared" | "common" => return Some(Self::Shared),
+                _ => {}
+            }
+        }
+
+        None
     }
 }
 
@@ -115,5 +150,33 @@ mod tests {
     fn unknown_stays_unknown() {
         let context = RunContext::resolve(Path::new("scratch.luau"), "");
         assert_eq!(context, RunContext::Unknown);
+    }
+
+    #[test]
+    fn a_service_directory_resolves_without_a_sourcemap() {
+        assert_eq!(
+            RunContext::resolve(Path::new("ServerScriptService/Foo.lua"), ""),
+            RunContext::Server
+        );
+        assert_eq!(
+            RunContext::resolve(Path::new("ReplicatedStorage/Foo.lua"), ""),
+            RunContext::Shared
+        );
+    }
+
+    #[test]
+    fn a_server_or_client_directory_resolves() {
+        assert_eq!(
+            RunContext::resolve(Path::new("src/server/Foo.luau"), ""),
+            RunContext::Server
+        );
+        assert_eq!(
+            RunContext::resolve(Path::new("src/client/Foo.luau"), ""),
+            RunContext::Client
+        );
+        assert_eq!(
+            RunContext::resolve(Path::new("src/shared/Foo.luau"), ""),
+            RunContext::Shared
+        );
     }
 }

@@ -42,6 +42,12 @@ impl Tags {
         self.0 & other.0 == other.0
     }
 
+    /// Remove one tag.
+    #[must_use]
+    pub const fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
     /// Whether the set is empty.
     #[must_use]
     pub const fn is_empty(self) -> bool {

@@ -116,6 +116,9 @@ guardblox lsp
 # analyze the scripts in an open Roblox Studio place
 guardblox studio
 
+# explain why a rule is quiet: handlers, taint and sanitizers
+guardblox trace
+
 # a pull request or step summary
 guardblox --format markdown
 
@@ -182,7 +185,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.10.0
+      - uses: XopoIII/GuardBlox@v1.11.0
         with:
           path: .
           args: --format sarif
@@ -244,6 +247,27 @@ maintainability report. An agent can scan, read a finding, apply a fix and scan 
 The analysis is deterministic: the agent receives findings the scanner already decided,
 not a model's opinion about the code.
 
+## Testing the boundary
+
+The precision corpus is measured with every rule on:
+
+```sh
+sh scripts/fetch-corpus.sh
+GUARDBLOX_ALL_RULES=1 sh scripts/corpus-report.sh
+```
+
+A second corpus is made of public projects with a known anti-pattern. Each row in
+`vulnerable.tsv` is one expected finding, pinned by commit and verified by hand:
+
+```sh
+sh scripts/fetch-vulnerable.sh
+sh scripts/vulnerable-report.sh
+```
+
+The current run produces 9 of 9 expected findings. One known false positive is recorded
+for `GB109`: a client choice of checkpoint is not a client-chosen `CFrame`, but the taint
+model follows the table index into the server object.
+
 ## Design
 
 Three principles, in order:
@@ -294,7 +318,7 @@ badge, plus a baseline file for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.10.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.11.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

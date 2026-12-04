@@ -10,7 +10,6 @@ use guardblox_syntax::full_moon::ast::{
     Ast, Expression, Field, FunctionArgs, FunctionBody, FunctionCall, FunctionDeclaration,
     LocalFunction, Prefix, Suffix, Var,
 };
-use guardblox_syntax::full_moon::node::Node as _;
 use guardblox_syntax::full_moon::visitors::Visitor;
 
 use super::{FileData, Function};
@@ -54,28 +53,25 @@ impl Visitor for FieldCollector<'_> {
     }
 }
 
-pub(super) fn functions(ast: &Ast, ranges: &[(usize, usize)]) -> Vec<Function> {
+pub(super) fn functions(ast: &Ast) -> Vec<Function> {
     let mut collect = FunctionCollector {
         functions: Vec::new(),
-        ranges,
     };
     collect.visit_ast(ast);
     collect.functions
 }
 
-struct FunctionCollector<'a> {
+struct FunctionCollector {
     functions: Vec<Function>,
-    ranges: &'a [(usize, usize)],
 }
 
-impl Visitor for FunctionCollector<'_> {
+impl Visitor for FunctionCollector {
     fn visit_function_declaration(&mut self, node: &FunctionDeclaration) {
         if let Some(name) = node.name().names().iter().last() {
             self.functions.push(Function {
                 name: name.token().to_string(),
                 params: parameters(node.body()),
                 body: node.body().clone(),
-                locked: body_locked(node.body(), self.ranges),
             });
         }
     }
@@ -85,7 +81,6 @@ impl Visitor for FunctionCollector<'_> {
             name: node.name().token().to_string(),
             params: parameters(node.body()),
             body: node.body().clone(),
-            locked: body_locked(node.body(), self.ranges),
         });
     }
 }
@@ -100,16 +95,6 @@ fn parameters(body: &FunctionBody) -> Vec<String> {
             _ => None,
         })
         .collect()
-}
-
-fn body_locked(body: &FunctionBody, ranges: &[(usize, usize)]) -> bool {
-    let start = body
-        .block()
-        .start_position()
-        .map_or(0, guardblox_syntax::full_moon::tokenizer::Position::bytes);
-    ranges
-        .iter()
-        .any(|(from, to)| start >= *from && start < *to)
 }
 
 pub(super) fn lock_ranges(ast: &Ast) -> Vec<(usize, usize)> {

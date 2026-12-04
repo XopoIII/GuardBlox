@@ -1,5 +1,42 @@
 # Changelog
 
+## v1.11.0 - 2026-12-04
+
+### Added
+
+- `guardblox trace`: print the handlers, client-controlled parameters, calls and
+  sanitizers the taint engine sees. This is the "why is this quiet?" tool.
+- Named remote handlers: `OnServerEvent:Connect(onMoney)`, `OnServerInvoke = onMoney`,
+  `local onMoney = function(...)` and table methods are followed by `GB101`/`GB103`.
+- `local RS = game:GetService("ReplicatedStorage")` then `require(RS.util)` now resolves
+  to the module, so a client value is followed through the common service-alias shape.
+- Run context is inferred from path components when there is no sourcemap:
+  `ServerScriptService`, `src/server`, `ServerScript`, `src/client`, `src/shared`.
+- A vulnerable corpus (`vulnerable.tsv`, `scripts/fetch-vulnerable.sh`,
+  `scripts/vulnerable-report.sh`): 9 of 9 expected findings on pinned public projects.
+- A mutation suite and cross-module project fixtures.
+
+### Fixed
+
+- `GB101` treated any condition that named a client value as a check. `if coins.Value >=
+  price then coins.Value -= price end` is business logic, not a validation, and now
+  reports. Type, nil, length and literal-bound checks still silence the rule.
+- `GB111` treated a server-created instance as client-owned after a client value was
+  written into one of its properties. Parent taint no longer carries `INSTANCE` or
+  `CLIENT_OWNED`, and a `:Clone()` result is a server-created instance.
+- `GB113`'s reachable-file fallback analysed every function in a required file and could
+  report a lifecycle callback such as `PlayerAdded` as a race. The named call graph and
+  the field map cover the shapes the fallback was added for; the fallback is removed.
+- `GB109` is known to report a client-chosen checkpoint as a client-chosen `CFrame`; the
+  vulnerable corpus records it as a false positive rather than hiding it.
+
+### Measurement
+
+- Public corpus (35 projects, all rules): the six taint-era rules are still quiet.
+- Vulnerable corpus (9 expected findings, all rules): 9/9 produced.
+- The full workspace test suite includes named-handler, guard, cross-module, mutation and
+  vulnerable-shape cases.
+
 ## v1.10.0 - 2026-12-04
 
 ### Added
