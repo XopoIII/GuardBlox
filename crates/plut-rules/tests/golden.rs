@@ -9,6 +9,7 @@ use plut_rules::gb105::Gb105;
 use plut_rules::gb110::Gb110;
 use plut_rules::gb112::Gb112;
 use plut_rules::gb114::Gb114;
+use plut_rules::gb118::Gb118;
 use plut_rules::{FileCtx, Rule};
 use plut_syntax::ParsedFile;
 
@@ -97,6 +98,25 @@ fn gb114_length_guard() {
         "Save.OnServerEvent:Connect(function(player, name)\n\
          \tif utf8.len(name) == nil or #name > 64 then return end\n\
          \tDataStore:SetAsync(\"key\", name)\n\
+         end)",
+    );
+}
+
+#[test]
+fn gb118_client_selected_destroy() {
+    // The policy is from the 2026 Roblox client-server boundary guide: a remote must not
+    // let a client name an instance for the server to delete.
+    pair(
+        &Gb118,
+        "client-selected destroy",
+        "Delete.OnServerEvent:Connect(function(player, name)\n\
+         \tlocal part = workspace.Props:FindFirstChild(name)\n\
+         \tpart:Destroy()\n\
+         end)",
+        "Delete.OnServerEvent:Connect(function(player, name)\n\
+         \tlocal part = workspace.Props:FindFirstChild(name)\n\
+         \tif not part or part:GetAttribute(\"Owner\") ~= player.UserId then return end\n\
+         \tpart:Destroy()\n\
          end)",
     );
 }
