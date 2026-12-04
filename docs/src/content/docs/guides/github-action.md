@@ -34,12 +34,16 @@ flags, such as `--baseline guardblox-baseline.json` or `--deny error`.
 | `path` | `.` | Project directory. |
 | `args` | empty | Flags passed before the path. |
 | `version` | `latest` | Release tag to download. Pin it for reproducibility. |
+| `summary` | `false` | Append a Markdown findings table to the GitHub step summary. |
 
 Tags: `luau`, `roblox`, `security`, `static-analysis`, `code-quality`.
 
 The action installs `guardblox` only. If the project has custom rules, install the runtime
 in the job as well; otherwise the built-in scan runs and the custom rules are skipped with
 a note.
+
+Set `summary: true` to append the Markdown table to `$GITHUB_STEP_SUMMARY`, where it shows
+up on the workflow run page.
 
 ```yaml
       - run: rokit install

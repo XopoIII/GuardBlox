@@ -4,6 +4,7 @@ mod analyze;
 mod custom;
 mod drift;
 mod fix;
+mod lsp;
 mod mcp;
 mod metrics;
 
@@ -81,6 +82,8 @@ struct Cli {
 enum Command {
     /// Speak the Model Context Protocol on stdio, for coding agents.
     Mcp,
+    /// Speak the Language Server Protocol on stdio, for editors.
+    Lsp,
     /// Measure raw lines and cyclomatic complexity, like Radon.
     Metrics(metrics::Args),
 }
@@ -90,6 +93,8 @@ enum OutputFormat {
     Human,
     Json,
     Sarif,
+    Markdown,
+    Badge,
 }
 
 impl From<OutputFormat> for guardblox_report::Format {
@@ -98,6 +103,8 @@ impl From<OutputFormat> for guardblox_report::Format {
             OutputFormat::Human => Self::Human,
             OutputFormat::Json => Self::Json,
             OutputFormat::Sarif => Self::Sarif,
+            OutputFormat::Markdown => Self::Markdown,
+            OutputFormat::Badge => Self::Badge,
         }
     }
 }
@@ -124,6 +131,7 @@ fn main() -> ExitCode {
 
     match &cli.command {
         Some(Command::Mcp) => return mcp::serve(),
+        Some(Command::Lsp) => return lsp::serve(),
         Some(Command::Metrics(args)) => return metrics::run(args),
         None => {}
     }
@@ -263,6 +271,12 @@ fn emit(
             if let Ok(text) = guardblox_report::sarif::render(findings) {
                 println!("{text}");
             }
+        }
+        guardblox_report::Format::Markdown => {
+            print!("{}", guardblox_report::markdown::render(findings));
+        }
+        guardblox_report::Format::Badge => {
+            print!("{}", guardblox_report::badge::render(findings));
         }
     }
 }

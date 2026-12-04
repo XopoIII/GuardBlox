@@ -1,9 +1,11 @@
 //! Output formats. Human first, because a developer reads the terminal before CI reads
 //! anything.
 
+pub mod badge;
 pub mod baseline;
 pub mod human;
 pub mod json;
+pub mod markdown;
 pub mod sarif;
 
 use std::time::Duration;
@@ -16,6 +18,8 @@ pub enum Format {
     Human,
     Json,
     Sarif,
+    Markdown,
+    Badge,
 }
 
 impl Format {
@@ -26,6 +30,8 @@ impl Format {
             Self::Human => "human",
             Self::Json => "json",
             Self::Sarif => "sarif",
+            Self::Markdown => "markdown",
+            Self::Badge => "badge",
         }
     }
 }

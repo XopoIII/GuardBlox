@@ -60,6 +60,9 @@ also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/Guar
 | Baseline | done |
 | BlinkBlox IDL rules | done |
 | MCP server | done |
+| LSP server | done |
+| Fix suggestions (`--fix`, dry-run by default) | done |
+| Markdown and SVG output | done |
 | Metrics (raw + cyclomatic complexity) | done |
 | Maintainability index / Halstead (JSON) | done |
 
@@ -105,6 +108,12 @@ guardblox --fix
 
 # speak MCP on stdio, for a coding agent
 guardblox mcp
+
+# speak LSP on stdio, for an editor
+guardblox lsp
+
+# a pull request or step summary
+guardblox --format markdown
 
 # maintainability numbers: raw lines and cyclomatic complexity
 guardblox metrics ../fish --top 5

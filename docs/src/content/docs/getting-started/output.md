@@ -1,6 +1,6 @@
 ---
 title: Output
-description: Human, JSON, SARIF and the baseline.
+description: Human, JSON, SARIF, Markdown, SVG and the baseline.
 ---
 
 ## Human
@@ -19,8 +19,9 @@ guardblox --format json
 ```
 
 A versioned document with `schema`, `files` and `findings`. Each finding carries its rule,
-severity, path, line and column, byte span, message and optional help. The schema version
-moves whenever a field is removed or changes meaning; additive fields do not bump it.
+severity, path, line and column, byte span, message and optional help, exploit and
+remediation. The schema version moves whenever a field is removed or changes meaning;
+additive fields do not bump it.
 
 ## SARIF
 
@@ -29,8 +30,26 @@ guardblox --format sarif > guardblox.sarif
 ```
 
 SARIF 2.1.0 for GitHub code scanning and any other SARIF consumer. Each result carries the
-rule ID, level, message and physical location; the suggested fix is in the human and JSON
-output.
+rule ID, level, message and physical location. `exploit` and `remediation` are in the
+result's `properties` bag.
+
+## Markdown
+
+```sh
+guardblox --format markdown
+```
+
+A compact table for a pull request comment or a GitHub step summary. The summary does not
+change the exit code.
+
+## SVG badge
+
+```sh
+guardblox --format badge > guardblox.svg
+```
+
+A static shield for a README: `clean` in green, warnings in yellow, errors in red. Publish
+the generated file with the project's own assets; GuardBlox does not host it.
 
 ## Baseline
 

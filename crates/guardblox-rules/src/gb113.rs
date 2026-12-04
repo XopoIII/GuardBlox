@@ -93,6 +93,7 @@ pub(super) fn analyze_body(block: &Block, ctx: &FileCtx<'_>, locked: bool, out: 
 struct Race {
     reads: BTreeSet<String>,
     yielded: BTreeSet<String>,
+    rechecked: BTreeSet<String>,
     open: bool,
     locked: bool,
 }
@@ -102,6 +103,7 @@ struct Race {
 enum Event {
     Read(String),
     Write(String),
+    Recheck(String),
     Yield,
     Lock,
 }
@@ -130,6 +132,10 @@ fn walk(
                 }
             }
             Event::Lock => state.locked = true,
+            Event::Recheck(base) => {
+                state.rechecked.insert(base.clone());
+                state.yielded.remove(&base);
+            }
             Event::Write(base) => {
                 if state.open
                     && state.yielded.contains(&base)
@@ -171,7 +177,10 @@ fn walk(
 fn events(node: &Node<'_>) -> Vec<Event> {
     let mut out = Vec::new();
     match node {
-        Node::Condition(expression) => expression_events(expression, &mut out),
+        Node::Condition(expression) => {
+            expression_events(expression, &mut out);
+            recheck_event(expression, &mut out);
+        }
         Node::Stmt(Stmt::LocalAssignment(statement)) => {
             for expression in statement.expressions() {
                 expression_events(expression, &mut out);
@@ -209,6 +218,42 @@ fn events(node: &Node<'_>) -> Vec<Event> {
         _ => {}
     }
     out
+}
+
+fn recheck_event(expression: &Expression, out: &mut Vec<Event>) {
+    let Expression::BinaryOperator { lhs, binop, rhs } = expression else {
+        return;
+    };
+    if !matches!(
+        binop,
+        guardblox_syntax::full_moon::ast::BinOp::TwoEqual(_)
+            | guardblox_syntax::full_moon::ast::BinOp::TildeEqual(_)
+    ) {
+        return;
+    }
+    for (left, right) in [(lhs.as_ref(), rhs.as_ref()), (rhs.as_ref(), lhs.as_ref())] {
+        let Some(binding) = condition::binding_of(left) else {
+            continue;
+        };
+        let Some(base) = state_base(&binding) else {
+            continue;
+        };
+        if fresh_lookup(right) {
+            out.push(Event::Recheck(base));
+        }
+    }
+}
+
+fn fresh_lookup(expression: &Expression) -> bool {
+    match expression {
+        Expression::FunctionCall(call) => last_method(call)
+            .is_some_and(|name| matches!(name.as_str(), "get" | "Get" | "GetAsync")),
+        Expression::Var(Var::Expression(variable)) => variable
+            .suffixes()
+            .any(|suffix| matches!(suffix, Suffix::Index(_))),
+        Expression::Parentheses { expression, .. } => fresh_lookup(expression),
+        _ => false,
+    }
 }
 
 fn expression_events(expression: &Expression, out: &mut Vec<Event>) {
@@ -838,5 +883,25 @@ mod tests {
 
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].path, PathBuf::from("src/server/Market.luau"));
+    }
+    #[test]
+    fn a_session_recheck_after_yield_suppresses_the_write() {
+        let source = |recheck: bool| {
+            format!(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tlocal profile = Profiles[player]\n\
+                 \tif profile.Coins < 10 then return end\n\
+                 \tpcall(function() return Listings:GetAsync(\"k\") end)\n\
+                 {}\tprofile.Coins -= 10\n\
+                 end)",
+                if recheck {
+                    "\tif Profiles[player] ~= profile then return end\n"
+                } else {
+                    ""
+                }
+            )
+        };
+        assert_eq!(check(&source(true)), 0);
+        assert_eq!(check(&source(false)), 1);
     }
 }

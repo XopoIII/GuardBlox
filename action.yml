@@ -17,6 +17,10 @@ inputs:
     description: Release tag to download, or latest.
     required: false
     default: latest
+  summary:
+    description: Append a Markdown findings table to the GitHub step summary.
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -25,6 +29,7 @@ runs:
         GUARDBLOX_PATH: ${{ inputs.path }}
         GUARDBLOX_ARGS: ${{ inputs.args }}
         GUARDBLOX_VERSION: ${{ inputs.version }}
+        GUARDBLOX_SUMMARY: ${{ inputs.summary }}
       run: |
         set -euo pipefail
 
@@ -63,3 +68,7 @@ runs:
           read -r -a extra <<< "$GUARDBLOX_ARGS"
         fi
         "$bin" "${extra[@]}" "$GUARDBLOX_PATH"
+
+        if [ "$GUARDBLOX_SUMMARY" = true ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          "$bin" --format markdown "$GUARDBLOX_PATH" >> "$GITHUB_STEP_SUMMARY" || true
+        fi
