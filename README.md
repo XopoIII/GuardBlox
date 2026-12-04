@@ -3,7 +3,7 @@
 
 <div align="center">
 
-# Plut
+# 🐾 Plut
 
 **Security analysis for Luau and Roblox projects.**
 
