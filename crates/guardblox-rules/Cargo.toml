@@ -12,6 +12,7 @@ categories.workspace = true
 [dependencies]
 guardblox-core.workspace = true
 guardblox-syntax.workspace = true
+guardblox-taint.workspace = true
 
 [lints]
 workspace = true

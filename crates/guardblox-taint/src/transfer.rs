@@ -33,17 +33,12 @@ pub fn statement(statement: &Stmt, state: &mut State) {
             );
         }
         Stmt::Assignment(statement) => {
-            let values: Vec<TaintValue> = statement
-                .expressions()
-                .iter()
-                .map(|item| expression(item, state))
-                .collect();
+            let expressions: Vec<&Expression> = statement.expressions().iter().collect();
             for (index, variable) in statement.variables().iter().enumerate() {
                 let Some(binding) = condition::binding_of_var(variable) else {
                     continue;
                 };
-                let value = values.get(index).copied().unwrap_or(TaintValue::CLEAN);
-                state.assign(&binding, value);
+                assign_expression(&binding, expressions.get(index).copied(), state);
             }
         }
         Stmt::CompoundAssignment(statement) => {
@@ -78,11 +73,20 @@ fn assign_names<'a>(
     values: impl Iterator<Item = &'a Expression>,
     state: &mut State,
 ) {
-    let values: Vec<TaintValue> = values.map(|item| expression(item, state)).collect();
+    let expressions: Vec<&Expression> = values.collect();
 
     for (index, name) in names.enumerate() {
-        let value = values.get(index).copied().unwrap_or(TaintValue::CLEAN);
-        state.assign(&Binding::new(name.token().to_string()), value);
+        let binding = Binding::new(name.token().to_string());
+        assign_expression(&binding, expressions.get(index).copied(), state);
+    }
+}
+
+fn assign_expression(target: &Binding, source_expr: Option<&Expression>, state: &mut State) {
+    let value = source_expr.map_or(TaintValue::CLEAN, |item| expression(item, state));
+    state.assign(target, value);
+
+    if let Some(source) = source_expr.and_then(condition::binding_of) {
+        state.copy_sanitizers(&source, target);
     }
 }
 

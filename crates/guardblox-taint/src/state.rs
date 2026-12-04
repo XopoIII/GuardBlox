@@ -99,6 +99,14 @@ impl State {
         }
     }
 
+    /// Copy the checks of one binding to another, for an assignment of the form
+    /// `target = source`. The assignment itself already removed the old target checks.
+    pub fn copy_sanitizers(&mut self, source: &Binding, target: &Binding) {
+        if let Some(set) = self.sanitizers.get(source).copied() {
+            self.sanitizers.insert(target.clone(), set);
+        }
+    }
+
     /// Mark a binding as checked by a sanitizer.
     pub fn sanitize(&mut self, binding: &Binding, sanitizer: Sanitizer) {
         self.sanitizers
@@ -113,6 +121,18 @@ impl State {
         self.sanitizers
             .get(binding)
             .is_some_and(|set| set.contains(sanitizer))
+    }
+
+    /// Whether the binding or any of its fields passed the check.
+    ///
+    /// A saved profile is tainted through a field, so the check may be stored on
+    /// `profile.Data.coins` while the sink receives `profile`.
+    #[must_use]
+    pub fn is_sanitized_any(&self, binding: &Binding, sanitizer: Sanitizer) -> bool {
+        let prefix = format!("{}.", binding.as_str());
+        self.sanitizers.iter().any(|(key, set)| {
+            (key == binding || key.as_str().starts_with(&prefix)) && set.contains(sanitizer)
+        })
     }
 
     /// The sanitizer set for a binding.

@@ -195,7 +195,7 @@ fn method_argument(
     None
 }
 
-pub(crate) fn call_path(call: &guardblox_syntax::full_moon::ast::FunctionCall) -> Vec<String> {
+pub fn call_path(call: &guardblox_syntax::full_moon::ast::FunctionCall) -> Vec<String> {
     let mut path = match call.prefix() {
         Prefix::Name(token) => vec![token.token().to_string()],
         _ => return Vec::new(),
