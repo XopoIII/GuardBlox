@@ -1,4 +1,4 @@
-//! `GB118`: a server instance selected by a client key is destroyed.
+//! `GB118`: a server instance selected by a client key is destroyed or unparented.
 //!
 //! A client key that selects a server-owned instance does not make the instance
 //! client-owned: `checkpoints:FindFirstChild(area)` still returns server data. But the
@@ -13,8 +13,10 @@
 use std::collections::BTreeMap;
 
 use plut_core::{Finding, Severity, SourceFile, Span};
-use plut_syntax::full_moon::ast::{Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix};
-use plut_syntax::full_moon::node::Node as _;
+use plut_syntax::full_moon::ast::{
+    Assignment, Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix,
+};
+use plut_syntax::full_moon::node::Node as NodeTrait;
 use plut_taint::{Binding, Cfg, Node, State, Tags, TaintValue, condition, handlers, transfer};
 
 use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
@@ -24,7 +26,7 @@ static META: RuleMeta = RuleMeta {
     name: "client-selected-instance-destroyed",
     severity: Severity::Warning,
     contexts: ContextMask::SERVER,
-    summary: "a server instance selected by a client key is destroyed without an ownership check",
+    summary: "a server instance selected by a client key is destroyed or unparented without an ownership check",
     default_enabled: false,
 };
 
@@ -110,18 +112,27 @@ fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State, guarded: bool
 }
 
 fn report(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Option<Finding> {
-    let Node::Stmt(Stmt::FunctionCall(call)) = node else {
-        return None;
-    };
-    let (span, label) = destroy_sink(call, state)?;
+    match node {
+        Node::Stmt(Stmt::FunctionCall(call)) => {
+            let (span, label) = destroy_sink(call, state)?;
+            Some(build(ctx, span, &label, "destroyed"))
+        }
+        Node::Stmt(Stmt::Assignment(assignment)) => {
+            let (span, label) = unparent_sink(assignment, state)?;
+            Some(build(ctx, span, &label, "unparented"))
+        }
+        _ => None,
+    }
+}
 
-    Some(with_remediation(
+fn build(ctx: &FileCtx<'_>, span: Span, label: &str, action: &str) -> Finding {
+    with_remediation(
         finding(
             &META,
             ctx,
             span,
             format!(
-                "the client-selected server instance '{label}' is destroyed \
+                "the client-selected server instance '{label}' is {action} \
                  without an ownership check"
             ),
             Some(
@@ -136,7 +147,28 @@ fn report(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State) -> Option<Finding> 
          player's item or a map object instead of the one it claims.",
         "Select the instance from server state, or verify its owner against \
          the player before destroying it.",
-    ))
+    )
+}
+
+fn unparent_sink(assignment: &Assignment, state: &State) -> Option<(Span, String)> {
+    for (variable, value) in assignment
+        .variables()
+        .iter()
+        .zip(assignment.expressions().iter())
+    {
+        if value.to_string().trim() != "nil" {
+            continue;
+        }
+        let binding = condition::binding_of_var(variable)?;
+        if !binding.as_str().ends_with(".Parent") {
+            continue;
+        }
+        let parent = binding.parent()?;
+        if state.get(&parent).tags.contains(Tags::CLIENT_SELECTED) {
+            return Some((span_of_node(variable)?, parent.as_str().to_owned()));
+        }
+    }
+    None
 }
 
 /// Whether the rule should run under these switches.
@@ -165,6 +197,24 @@ fn destroy_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {
                 value = state.get(&binding);
                 binding.as_str().clone_into(&mut label);
             }
+            Suffix::Index(Index::Brackets {
+                expression: key_expression,
+                ..
+            }) => {
+                if value.tags.contains(Tags::SERVER_CHILDREN) {
+                    let key = transfer::expression(key_expression, state);
+                    value = if key.is_tainted() {
+                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
+                    } else {
+                        TaintValue::tainted(Tags::INSTANCE)
+                    };
+                    label = if key.is_tainted() {
+                        "the selected child".to_owned()
+                    } else {
+                        "the child".to_owned()
+                    };
+                }
+            }
             Suffix::Call(Call::MethodCall(method)) => {
                 let name = method.name().token().to_string();
                 if is_lookup(&name) {
@@ -177,6 +227,13 @@ fn destroy_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {
                         TaintValue::CLEAN
                     };
                     "the lookup result".clone_into(&mut label);
+                } else if matches!(name.as_str(), "GetChildren" | "GetDescendants") {
+                    value = if value.tags.contains(Tags::CLIENT_OWNED) {
+                        TaintValue::tainted(Tags::INSTANCE | Tags::TABLE | Tags::CLIENT_OWNED)
+                    } else {
+                        TaintValue::maybe(Tags::INSTANCE | Tags::TABLE | Tags::SERVER_CHILDREN)
+                    };
+                    "the child list".clone_into(&mut label);
                 } else if is_destroy(&name) {
                     if value.tags.contains(Tags::CLIENT_SELECTED) {
                         return Some((span_of(call)?, label));
@@ -196,7 +253,7 @@ fn destroy_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {
 fn is_lookup(name: &str) -> bool {
     matches!(
         name,
-        "FindFirstChild" | "FindFirstChildOfClass" | "FindFirstChildWhichIsA"
+        "FindFirstChild" | "FindFirstChildOfClass" | "FindFirstChildWhichIsA" | "WaitForChild"
     )
 }
 
@@ -214,9 +271,13 @@ fn arguments_value(arguments: &FunctionArgs, state: &State) -> bool {
 }
 
 fn span_of(call: &FunctionCall) -> Option<Span> {
+    span_of_node(call)
+}
+
+fn span_of_node(node: &impl NodeTrait) -> Option<Span> {
     Some(Span::new(
-        call.start_position()?.bytes(),
-        call.end_position()?.bytes(),
+        node.start_position()?.bytes(),
+        node.end_position()?.bytes(),
     ))
 }
 
@@ -268,6 +329,72 @@ mod tests {
                  end)"
             ),
             1
+        );
+    }
+
+    #[test]
+    fn fires_on_wait_for_child() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, id)\n\
+                 \tlocal item = ServerStorage.Items:WaitForChild(id)\n\
+                 \titem:Destroy()\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn fires_on_get_children_indexed_by_a_client_key() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, id)\n\
+                 \tlocal items = ServerStorage.Items:GetChildren()\n\
+                 \titems[tonumber(id)]:Destroy()\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn stays_quiet_on_get_children_indexed_by_a_constant() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tlocal items = ServerStorage.Items:GetChildren()\n\
+                 \titems[1]:Destroy()\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn fires_on_unparenting() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, id)\n\
+                 \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+                 \titem.Parent = nil\n\
+                 end)"
+            ),
+            1
+        );
+    }
+
+    #[test]
+    fn stays_quiet_when_unparenting_an_owned_item() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, id)\n\
+                 \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+                 \tif item.Owner.Value ~= player then return end\n\
+                 \titem.Parent = nil\n\
+                 end)"
+            ),
+            0
         );
     }
 

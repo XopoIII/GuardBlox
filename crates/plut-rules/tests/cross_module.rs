@@ -312,6 +312,52 @@ fn gb118_follows_the_key_into_a_module() {
 }
 
 #[test]
+fn gb118_follows_wait_for_child_and_unparent_into_a_module() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tHandlers.remove(player, id)\n\
+         end)",
+        "local Handlers = {}\n\
+         function Handlers.remove(player, id)\n\
+         \tlocal item = ServerStorage.Items:WaitForChild(id)\n\
+         \titem.Parent = nil\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Handlers.luau")
+    );
+}
+
+#[test]
+fn gb118_follows_a_get_children_index_into_a_module() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tHandlers.remove(player, id)\n\
+         end)",
+        "local Handlers = {}\n\
+         function Handlers.remove(player, id)\n\
+         \tlocal items = ServerStorage.Items:GetChildren()\n\
+         \titems[tonumber(id)]:Destroy()\n\
+         end\n\
+         return Handlers",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}
+
+#[test]
 fn gb118_keeps_the_caller_guard() {
     let fixture = fixture(
         "local Handlers = require(script.Parent.Handlers)\n\

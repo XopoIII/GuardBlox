@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.17.0 - 2026-12-04
+
+### Added
+
+- `GB118` covers `WaitForChild` in addition to `FindFirstChild*`.
+- `GB118` covers `GetChildren()` and `GetDescendants()` indexed by a client key. The list
+  carries `SERVER_CHILDREN`; an element indexed by a tainted value becomes
+  `CLIENT_SELECTED`, a constant index stays a server-selected instance.
+- `GB118` covers `item.Parent = nil` in addition to `Destroy`/`Remove`/`ClearAllChildren`.
+- `GB118` follows these forms into a helper module through `require`.
+- Golden and precision fixtures for the new forms.
+
+### Measurement
+
+- Vulnerable corpus: 9 of 9 expected findings still produced.
+- Public corpus (35 projects, all rules): `GB118` still has no findings.
+- Place corpus: seven real place files, same results as v1.16.0.
+- Cross-module suite: 16 cases.
+
 ## v1.16.0 - 2026-12-04
 
 ### Added

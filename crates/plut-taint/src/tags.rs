@@ -26,6 +26,9 @@ impl Tags {
     /// A server-owned instance that the client selected by a key. The object is still
     /// server data; the client only chose which one.
     pub const CLIENT_SELECTED: Self = Self(1 << 5);
+    /// A server-owned list of instances, such as the result of `GetChildren()`. The
+    /// list itself is not client data; an index into it can be.
+    pub const SERVER_CHILDREN: Self = Self(1 << 6);
 
     /// The union of two tag sets.
     #[must_use]

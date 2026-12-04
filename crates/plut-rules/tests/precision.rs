@@ -450,4 +450,31 @@ fn gb118_client_selected_instance_destruction() {
          end)",
         0,
     );
+    expect(
+        &Gb118,
+        "wait for child and unparent",
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:WaitForChild(id)\n\
+         \titem.Parent = nil\n\
+         end)",
+        1,
+    );
+    expect(
+        &Gb118,
+        "get children indexed by a client key",
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal items = ServerStorage.Items:GetChildren()\n\
+         \titems[tonumber(id)]:Destroy()\n\
+         end)",
+        1,
+    );
+    expect(
+        &Gb118,
+        "get children indexed by a constant",
+        "Remote.OnServerEvent:Connect(function(player)\n\
+         \tlocal items = ServerStorage.Items:GetChildren()\n\
+         \titems[1]:Destroy()\n\
+         end)",
+        0,
+    );
 }

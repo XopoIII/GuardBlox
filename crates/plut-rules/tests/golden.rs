@@ -120,3 +120,20 @@ fn gb118_client_selected_destroy() {
          end)",
     );
 }
+
+#[test]
+fn gb118_client_selected_unparent() {
+    pair(
+        &Gb118,
+        "client-selected unparent",
+        "Delete.OnServerEvent:Connect(function(player, name)\n\
+         \tlocal part = workspace.Props:WaitForChild(name)\n\
+         \tpart.Parent = nil\n\
+         end)",
+        "Delete.OnServerEvent:Connect(function(player, name)\n\
+         \tlocal part = workspace.Props:WaitForChild(name)\n\
+         \tif not part or part:GetAttribute(\"Owner\") ~= player.UserId then return end\n\
+         \tpart.Parent = nil\n\
+         end)",
+    );
+}
