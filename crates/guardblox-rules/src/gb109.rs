@@ -234,4 +234,17 @@ mod tests {
             0
         );
     }
+    #[test]
+    fn a_client_key_selecting_a_server_object_is_not_a_client_cframe() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, area)\n\
+                 \tlocal checkpoints = workspace.Checkpoints\n\
+                 \tlocal spawnLocation = checkpoints:FindFirstChild(area).SpawnLocation\n\
+                 \tplayer.Character.HumanoidRootPart.CFrame = CFrame.new(spawnLocation.Position)\n\
+                 end)"
+            ),
+            0
+        );
+    }
 }

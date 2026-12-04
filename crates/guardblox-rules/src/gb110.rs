@@ -448,4 +448,16 @@ mod tests {
             0
         );
     }
+    #[test]
+    fn follows_a_named_handler() {
+        assert_eq!(
+            check(
+                "local function onSave(player, amount)\n\
+                 \tDataStore:SetAsync(\"key\", amount)\n\
+                 end\n\
+                 Remote.OnServerEvent:Connect(onSave)"
+            ),
+            1
+        );
+    }
 }

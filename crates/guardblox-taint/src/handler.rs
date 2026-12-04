@@ -4,12 +4,15 @@
 //! parameter after it came from the client. The same rule applies to
 //! `OnServerEvent:Connect`, `OnServerInvoke =` and the `BlinkBlox` `.On(...)` shape.
 //!
-//! Named handler functions are intentionally not followed here: their body is not
-//! at the call site, and guessing which function was passed is a rule-level
-//! decision, not a parser decision.
+//! A handler can be anonymous or named: `Connect(function(player, value) ... end)` and
+//! `Connect(onValue)` are both followed. A named handler is resolved in the same file,
+//! which covers the common `local function onValue(player, value)` shape.
+
+use std::collections::BTreeMap;
 
 use guardblox_syntax::full_moon::ast::{
-    Ast, Call, Expression, FunctionBody, FunctionCall, Index, Parameter, Prefix, Suffix, Var,
+    Ast, Call, Expression, FunctionBody, FunctionCall, FunctionDeclaration, Index, LocalAssignment,
+    LocalFunction, Parameter, Prefix, Suffix, Var,
 };
 use guardblox_syntax::full_moon::visitors::Visitor;
 
@@ -44,26 +47,36 @@ impl Handler {
     }
 }
 
-/// Every anonymous server handler in the file.
+/// Every server handler in the file: anonymous bodies and named functions.
 #[must_use]
 pub fn handlers(ast: &Ast) -> Vec<Handler> {
-    let mut visitor = Collect {
-        handlers: Vec::new(),
-    };
+    let mut definitions = Definitions::default();
+    definitions.visit_ast(ast);
+
+    let mut visitor = Collect::default();
     visitor.visit_ast(ast);
+
+    for name in std::mem::take(&mut visitor.named) {
+        if let Some((body, skip)) = definitions.map.get(&name) {
+            visitor.push(body, *skip);
+        }
+    }
+
     visitor.handlers
 }
 
+#[derive(Default)]
 struct Collect {
     handlers: Vec<Handler>,
+    named: Vec<String>,
 }
 
 impl Collect {
-    fn push(&mut self, body: &FunctionBody) {
+    fn push(&mut self, body: &FunctionBody, skip: usize) {
         let params = body
             .parameters()
             .iter()
-            .skip(1)
+            .skip(skip)
             .filter_map(|parameter| match parameter {
                 Parameter::Name(token) => Some(token.token().to_string()),
                 Parameter::Ellipsis(_) | _ => None,
@@ -78,8 +91,11 @@ impl Collect {
 
 impl Visitor for Collect {
     fn visit_function_call(&mut self, call: &FunctionCall) {
-        if let Some(body) = call_handler(call) {
-            self.push(body);
+        if let Some(target) = call_handler(call) {
+            match target {
+                Target::Body(body) => self.push(body, 1),
+                Target::Name(name) => self.named.push(name),
+            }
         }
     }
 
@@ -87,13 +103,71 @@ impl Visitor for Collect {
         if !assignment.variables().iter().any(is_server_invoke) {
             return;
         }
-        if let Some(body) = assignment.expressions().iter().find_map(anonymous_function) {
-            self.push(body);
+        if let Some(target) = assignment.expressions().iter().find_map(target) {
+            match target {
+                Target::Body(body) => self.push(body, 1),
+                Target::Name(name) => self.named.push(name),
+            }
         }
     }
 }
 
-fn call_handler(call: &FunctionCall) -> Option<&FunctionBody> {
+#[derive(Default)]
+struct Definitions {
+    map: BTreeMap<String, (FunctionBody, usize)>,
+}
+
+impl Visitor for Definitions {
+    fn visit_function_declaration(&mut self, node: &FunctionDeclaration) {
+        let Some(name) = node.name().names().iter().last() else {
+            return;
+        };
+
+        let method = node.name().to_string().contains(':');
+        let skip = if method && is_self(node.body()) { 2 } else { 1 };
+        self.map
+            .insert(name.token().to_string(), (node.body().clone(), skip));
+    }
+
+    fn visit_local_function(&mut self, node: &LocalFunction) {
+        self.map
+            .insert(node.name().token().to_string(), (node.body().clone(), 1));
+    }
+
+    fn visit_local_assignment(&mut self, node: &LocalAssignment) {
+        let Some(name) = node.names().iter().next() else {
+            return;
+        };
+        let Some(Expression::Function(function)) = node.expressions().iter().next() else {
+            return;
+        };
+
+        self.map
+            .insert(name.token().to_string(), (function.body().clone(), 1));
+    }
+}
+
+fn is_self(body: &FunctionBody) -> bool {
+    matches!(
+        body.parameters().iter().next(),
+        Some(Parameter::Name(token)) if token.token().to_string() == "self"
+    )
+}
+
+enum Target<'a> {
+    Body(&'a FunctionBody),
+    Name(String),
+}
+
+fn target(expression: &Expression) -> Option<Target<'_>> {
+    if let Some(body) = anonymous_function(expression) {
+        return Some(Target::Body(body));
+    }
+
+    named_function(expression).map(Target::Name)
+}
+
+fn call_handler(call: &FunctionCall) -> Option<Target<'_>> {
     let mut names = match call.prefix() {
         Prefix::Name(token) => vec![token.token().to_string()],
         _ => return None,
@@ -106,18 +180,27 @@ fn call_handler(call: &FunctionCall) -> Option<&FunctionBody> {
                 let method_name = method.name().token().to_string();
                 let event = names.last()?.as_str();
                 if method_name == "Connect" && matches!(event, "OnServerEvent" | "OnServerInvoke") {
-                    return first_argument_expression(method.args()).and_then(anonymous_function);
+                    return first_argument_expression(method.args()).and_then(target);
                 }
             }
             Suffix::Call(Call::AnonymousCall(arguments))
                 if names.last().is_some_and(|event| event == "On") =>
             {
-                return anonymous_argument(arguments);
+                return anonymous_argument(arguments)
+                    .map(Target::Body)
+                    .or_else(|| named_argument(arguments).map(Target::Name));
             }
             _ => {}
         }
     }
     None
+}
+
+fn named_function(expression: &Expression) -> Option<String> {
+    match expression {
+        Expression::Var(Var::Name(token)) => Some(token.token().to_string()),
+        _ => None,
+    }
 }
 
 fn is_server_invoke(variable: &Var) -> bool {
@@ -166,6 +249,14 @@ fn anonymous_argument(
         return None;
     };
     arguments.iter().find_map(anonymous_function)
+}
+
+fn named_argument(arguments: &guardblox_syntax::full_moon::ast::FunctionArgs) -> Option<String> {
+    let guardblox_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } = arguments
+    else {
+        return None;
+    };
+    arguments.iter().find_map(named_function)
 }
 
 #[cfg(test)]
@@ -243,5 +334,56 @@ mod tests {
             &crate::state::Binding::from("amount"),
             crate::sanitizer::Sanitizer::NotNan
         ));
+    }
+    #[test]
+    fn finds_a_named_local_handler() {
+        let parsed = ParsedFile::parse(
+            "local function onMoney(player, amount)\n\
+             end\n\
+             Remote.OnServerEvent:Connect(onMoney)",
+        )
+        .expect("parse");
+        let handlers = handlers(&parsed.ast);
+        assert_eq!(handlers.len(), 1);
+        assert_eq!(handlers[0].params, ["amount"]);
+    }
+
+    #[test]
+    fn finds_a_named_global_handler() {
+        let parsed = ParsedFile::parse(
+            "function onMoney(player, data)\n\
+             end\n\
+             Remote.OnServerEvent:Connect(onMoney)",
+        )
+        .expect("parse");
+        let handlers = handlers(&parsed.ast);
+        assert_eq!(handlers.len(), 1);
+        assert_eq!(handlers[0].params, ["data"]);
+    }
+
+    #[test]
+    fn finds_a_named_function_expression() {
+        let parsed = ParsedFile::parse(
+            "local onMoney = function(player, amount)\n\
+             end\n\
+             Remote.OnServerEvent:Connect(onMoney)",
+        )
+        .expect("parse");
+        let handlers = handlers(&parsed.ast);
+        assert_eq!(handlers.len(), 1);
+        assert_eq!(handlers[0].params, ["amount"]);
+    }
+
+    #[test]
+    fn finds_a_named_on_server_invoke() {
+        let parsed = ParsedFile::parse(
+            "local function onMoney(player, data)\n\
+             end\n\
+             Remote.OnServerInvoke = onMoney",
+        )
+        .expect("parse");
+        let handlers = handlers(&parsed.ast);
+        assert_eq!(handlers.len(), 1);
+        assert_eq!(handlers[0].params, ["data"]);
     }
 }

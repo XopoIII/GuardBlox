@@ -49,11 +49,16 @@ impl Rule for Gb112 {
             handler.body.block().visit(&mut collect);
 
             for sink in &collect.sinks {
-                if collect
+                let guarded = collect
                     .cooldowns
                     .iter()
                     .any(|span| span.start < sink.span.start)
-                {
+                    || collect
+                        .containers
+                        .iter()
+                        .any(|span| span.start <= sink.span.start && sink.span.end <= span.end);
+
+                if guarded {
                     continue;
                 }
                 if out.iter().any(|known: &Finding| known.span == sink.span) {
@@ -93,6 +98,7 @@ impl Rule for Gb112 {
 struct Collect {
     sinks: Vec<Sink>,
     cooldowns: Vec<Span>,
+    containers: Vec<Span>,
 }
 
 struct Sink {
@@ -110,11 +116,19 @@ impl Visitor for Collect {
     }
 
     fn visit_if(&mut self, node: &If) {
-        if is_cooldown_condition(node.condition())
-            && block_returns(node.block())
-            && let Some(span) = span_of(node)
-        {
+        if !is_cooldown_condition(node.condition()) {
+            return;
+        }
+        let Some(span) = span_of(node) else {
+            return;
+        };
+
+        if block_returns(node.block()) {
+            // `if cooldown then return end` protects the code after it.
             self.cooldowns.push(span);
+        } else {
+            // `if passedCooldown then ... sink ... end` protects only its body.
+            self.containers.push(span);
         }
     }
 }
@@ -197,6 +211,7 @@ fn is_cooldown_condition(expression: &Expression) -> bool {
                 || is_cooldown_condition(rhs)
         }
         Expression::FunctionCall(call) => is_cooldown_call(call),
+        Expression::Var(_) => is_cooldown_binding(expression),
         _ => false,
     }
 }
@@ -380,6 +395,35 @@ mod tests {
                  end)"
             ),
             0
+        );
+    }
+    #[test]
+    fn a_cooldown_boolean_around_the_call_is_a_guard() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tlocal passedCooldown = CheckPlayerRemoteCooldown(player, \"teleport\", 3)\n\
+                 \tif passedCooldown then\n\
+                 \t\tTeleportService:Teleport(123, player)\n\
+                 \tend\n\
+                 end)"
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn a_cooldown_if_does_not_cover_code_after_it() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player)\n\
+                 \tif passedCooldown then\n\
+                 \t\tprint(player)\n\
+                 \tend\n\
+                 \tTeleportService:Teleport(123, player)\n\
+                 end)"
+            ),
+            1
         );
     }
 }

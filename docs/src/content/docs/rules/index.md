@@ -24,6 +24,7 @@ Custom rules have their own IDs and their own [guide](/GuardBlox/guides/custom-r
 | [GB114](/GuardBlox/rules/gb114/) | unvalidated-utf8-and-table-bomb | warning | off |
 | [GB115](/GuardBlox/rules/gb115/) | client-owned-character-state | warning | off |
 | [GB116](/GuardBlox/rules/gb116/) | unbounded-blink-field-reaches-sink | warning | off |
+| [GB117](/GuardBlox/rules/gb117/) | vehicle-remote-without-ownership | warning | off |
 | [GB201](/GuardBlox/rules/gb201/) | loadstring-computed-string | error | on |
 | [GB202](/GuardBlox/rules/gb202/) | require-computed-id | warning | on |
 | [GB203](/GuardBlox/rules/gb203/) | obfuscated-loadstring | error | off |

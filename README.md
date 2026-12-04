@@ -54,13 +54,14 @@ also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/Guar
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB110`, `GB111`, `GB112`, `GB113`, `GB114`, `GB115`, `GB116`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905`, `GB906` |
+| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB110`, `GB111`, `GB112`, `GB113`, `GB114`, `GB115`, `GB116`, `GB117`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905`, `GB906` |
 | Custom rules in Luau (LuneBlox) | done |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
 | BlinkBlox IDL rules | done |
 | MCP server | done |
 | Roblox Studio (read-only, via its MCP server) | done |
+| Roblox place files (`.rbxl`, `.rbxlx`, `.rbxm`, `.rbxmx`) | done |
 | LSP server | done |
 | Fix suggestions (`--fix`, dry-run by default) | done |
 | Markdown and SVG output | done |
@@ -115,6 +116,9 @@ guardblox lsp
 
 # analyze the scripts in an open Roblox Studio place
 guardblox studio
+
+# analyze a .rbxl/.rbxlx file without Studio
+guardblox place game.rbxl
 
 # explain why a rule is quiet: handlers, taint and sanitizers
 guardblox trace
@@ -185,7 +189,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/GuardBlox@v1.11.0
+      - uses: XopoIII/GuardBlox@v1.12.0
         with:
           path: .
           args: --format sarif
@@ -264,7 +268,16 @@ sh scripts/fetch-vulnerable.sh
 sh scripts/vulnerable-report.sh
 ```
 
-The current run produces 9 of 9 expected findings. One known false positive is recorded
+The current run produces 9 of 9 expected findings.
+
+A third corpus is made of real `.rbxl` files, from 2006 to 2026, for the place reader:
+
+```sh
+sh scripts/fetch-places.sh
+sh scripts/place-report.sh
+```
+
+It is a load and robustness target, not an expected-finding list. One known false positive is recorded
 for `GB109`: a client choice of checkpoint is not a client-chosen `CFrame`, but the taint
 model follows the table index into the server object.
 
@@ -305,6 +318,10 @@ server trusts.
 follows a remote argument across modules until it reaches a write, a DataStore, a Kick,
 or another module, and reports the crossing of the client-to-server trust boundary.
 
+**Does it support a `.rbxl` file?** Yes. `guardblox place game.rbxl` reads the scripts
+with `rbx-dom` and analyzes them with instance paths, no Studio session or Rojo tree
+needed.
+
 **Does it support Roblox Studio projects?** Yes, in two ways. A Rojo project is analyzed
 from the filesystem and the sourcemap; if `sourcemap.json` is missing, GuardBlox generates
 it with `rojo sourcemap` and caches it under `.guardblox/`. An open place is analyzed with
@@ -318,7 +335,7 @@ badge, plus a baseline file for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/GuardBlox/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.11.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/GuardBlox@v1.12.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

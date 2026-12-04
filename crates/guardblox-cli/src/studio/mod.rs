@@ -100,9 +100,6 @@ pub enum Error {
     )]
     NoTools,
 
-    #[error("could not write the Studio project: {0}")]
-    Temp(String),
-
     #[error("invalid --filter pattern '{pattern}': {reason}")]
     Filter { pattern: String, reason: String },
 

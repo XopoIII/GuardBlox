@@ -4,69 +4,32 @@
 //! keeps every rule, including the cross-module ones, on the normal path instead of
 //! growing a second in-memory project model.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::Path;
 
-use guardblox_core::{FileKind, ModelSource, Project, RunContext, SourceFile};
+use guardblox_core::{ModelSource, RunContext};
 
 use super::Error;
 use super::place::ScriptRef;
-
-/// The place as a project, with its temporary directory kept alive.
-pub struct Place {
-    pub project: Project,
-    _temp: Temp,
-}
+use crate::virtual_project::{self, Place, VirtualScript};
 
 /// Write the scripts to a temporary tree and map them onto a `Project`.
 pub fn build(scripts: Vec<(ScriptRef, String)>) -> Result<Place, Error> {
-    let temp = Temp::new()?;
-    let mut ordered = scripts;
-    ordered.sort_by(|left, right| left.0.path.cmp(&right.0.path));
+    let scripts = scripts
+        .into_iter()
+        .map(|(script, source)| {
+            let instance_path = script.instance_path();
+            let run_context = context(&script, &instance_path);
 
-    let mut files = Vec::with_capacity(ordered.len());
-    let mut generated = 0;
+            VirtualScript {
+                instance_path,
+                class: script.class,
+                source,
+                run_context,
+            }
+        })
+        .collect();
 
-    for (index, (script, source)) in ordered.into_iter().enumerate() {
-        let instance_path = script.instance_path();
-        let relative = PathBuf::from(format!("{instance_path}.luau"));
-        let path = temp.0.join(format!("{index:05}.luau"));
-
-        fs::write(&path, source)
-            .map_err(|error| Error::Temp(format!("could not write {}: {error}", path.display())))?;
-
-        if guardblox_core::is_generated(&path) {
-            generated += 1;
-            continue;
-        }
-
-        let run_context = context(&script, &instance_path);
-        files.push(SourceFile {
-            path,
-            relative,
-            kind: FileKind::Luau,
-            instance_path,
-            class_name: script.class,
-            run_context,
-        });
-    }
-
-    Ok(Place {
-        project: Project {
-            root: temp.0.clone(),
-            files,
-            generated,
-            dependencies: Vec::new(),
-            aliases: Vec::new(),
-            model: ModelSource::Studio,
-            notes: vec![
-                "analyzed the open Studio place; unsaved editor buffers may differ".to_owned(),
-            ],
-        },
-        _temp: temp,
-    })
+    virtual_project::build(scripts, ModelSource::Studio).map_err(Error::Io)
 }
 
 fn context(script: &ScriptRef, instance: &str) -> RunContext {
@@ -74,37 +37,6 @@ fn context(script: &ScriptRef, instance: &str) -> RunContext {
         Some("Server") => RunContext::Server,
         Some("Client") => RunContext::Client,
         _ => RunContext::resolve(Path::new(&format!("{instance}.luau")), instance),
-    }
-}
-
-static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-struct Temp(PathBuf);
-
-impl Temp {
-    fn new() -> Result<Self, Error> {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|error| Error::Temp(format!("the system clock is before the epoch: {error}")))?
-            .as_nanos();
-
-        let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "guardblox-studio-{}-{nanos}-{unique}",
-            std::process::id()
-        ));
-
-        fs::create_dir_all(&path).map_err(|error| {
-            Error::Temp(format!("could not create {}: {error}", path.display()))
-        })?;
-
-        Ok(Self(path))
-    }
-}
-
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

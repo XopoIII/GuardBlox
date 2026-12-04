@@ -9,8 +9,11 @@ use guardblox_syntax::full_moon::ast::{
     BinOp, Call, Expression, FunctionArgs, Index, Prefix, Suffix, UnOp, Var,
 };
 
+mod bounds;
+
 use crate::sanitizer::{Sanitizer, SanitizerFact};
 use crate::state::Binding;
+use bounds::bounded_on_both_sides;
 
 /// The facts that hold on the two outcomes of a condition.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -61,7 +64,28 @@ pub fn facts(expression: &Expression) -> ConditionFacts {
             unop: UnOp::Not(_),
             expression,
         } => facts(expression).invert(),
-        Expression::BinaryOperator { lhs, binop, rhs } => binary_facts(lhs, binop, rhs),
+        Expression::BinaryOperator { lhs, binop, rhs } => {
+            let mut facts = binary_facts(lhs, binop, rhs);
+
+            // `x < A or x > B` on the false branch means `A <= x <= B`: both infinities
+            // are excluded. A single bound is not enough, because `x < B` still admits
+            // `-inf` and `x > A` still admits `+inf`.
+            if matches!(binop, BinOp::Or(_)) {
+                for binding in bounded_on_both_sides(expression) {
+                    if !facts
+                        .when_false
+                        .iter()
+                        .any(|fact| fact.binding == binding && fact.sanitizer == Sanitizer::Finite)
+                    {
+                        facts
+                            .when_false
+                            .push(SanitizerFact::new(binding, Sanitizer::Finite));
+                    }
+                }
+            }
+
+            facts
+        }
         Expression::FunctionCall(call) => call_facts(call),
         _ => ConditionFacts::default(),
     }
@@ -436,5 +460,17 @@ mod tests {
             "typeof(amount) == \"number\" and amount == amount",
             Sanitizer::NotNan
         ));
+    }
+
+    #[test]
+    fn two_sided_numeric_bounds_are_finite_on_the_false_branch() {
+        assert!(false_has("amount < 0 or amount > 100", Sanitizer::Finite));
+        assert!(false_has("amount <= 0 or amount >= 100", Sanitizer::Finite));
+    }
+
+    #[test]
+    fn one_sided_numeric_bound_is_not_finite() {
+        assert!(!false_has("amount < 100", Sanitizer::Finite));
+        assert!(!false_has("amount > 0", Sanitizer::Finite));
     }
 }

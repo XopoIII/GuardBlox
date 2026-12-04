@@ -152,7 +152,21 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
                 value = join_with(value, arguments_value(args, state));
             }
             Suffix::Call(Call::MethodCall(call)) => {
-                if call.name().token().to_string() == "Clone" {
+                let name = call.name().token().to_string();
+
+                if matches!(
+                    name.as_str(),
+                    "FindFirstChild" | "FindFirstChildOfClass" | "FindFirstChildWhichIsA"
+                ) {
+                    // A lookup on a server-owned object returns server data even when the
+                    // key came from the client. A lookup on a client-owned object returns
+                    // a child whose identity the client chose.
+                    value = if value.is_tainted() {
+                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
+                    } else {
+                        TaintValue::CLEAN
+                    };
+                } else if name == "Clone" {
                     // The server made a new instance; its identity is not client-chosen.
                     value = TaintValue::tainted(Tags::INSTANCE);
                 } else {
@@ -267,7 +281,21 @@ fn arguments_value_from_call(
                 value = join_with(value, arguments_value(args, state));
             }
             Suffix::Call(Call::MethodCall(call)) => {
-                if call.name().token().to_string() == "Clone" {
+                let name = call.name().token().to_string();
+
+                if matches!(
+                    name.as_str(),
+                    "FindFirstChild" | "FindFirstChildOfClass" | "FindFirstChildWhichIsA"
+                ) {
+                    // A lookup on a server-owned object returns server data even when the
+                    // key came from the client. A lookup on a client-owned object returns
+                    // a child whose identity the client chose.
+                    value = if value.is_tainted() {
+                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
+                    } else {
+                        TaintValue::CLEAN
+                    };
+                } else if name == "Clone" {
                     // The server made a new instance; its identity is not client-chosen.
                     value = TaintValue::tainted(Tags::INSTANCE);
                 } else {

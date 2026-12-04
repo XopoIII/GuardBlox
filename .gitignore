@@ -28,3 +28,4 @@ CLAUDE.local.md
 /docs/dist
 /docs/.astro
 /tests/vulnerable
+/tests/places

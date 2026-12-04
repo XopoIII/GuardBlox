@@ -7,8 +7,10 @@ mod fix;
 mod lsp;
 mod mcp;
 mod metrics;
+mod place;
 mod studio;
 mod trace;
+mod virtual_project;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -92,6 +94,8 @@ enum Command {
     Studio(studio::Args),
     /// Explain the handlers, taint and sanitizers the engine sees.
     Trace(trace::Args),
+    /// Analyze the scripts inside a .rbxl, .rbxlx, .rbxm or .rbxmx file.
+    Place(place::Args),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -151,6 +155,15 @@ fn main() -> ExitCode {
         Some(Command::Trace(args)) => {
             return match trace::run(args) {
                 Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("guardblox: {error}");
+                    ExitCode::from(2)
+                }
+            };
+        }
+        Some(Command::Place(args)) => {
+            return match place::run(args) {
+                Ok(code) => code,
                 Err(error) => {
                     eprintln!("guardblox: {error}");
                     ExitCode::from(2)

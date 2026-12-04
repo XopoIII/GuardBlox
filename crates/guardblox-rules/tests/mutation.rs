@@ -11,6 +11,7 @@ use guardblox_rules::gb112::Gb112;
 use guardblox_rules::gb113::Gb113;
 use guardblox_rules::gb114::Gb114;
 use guardblox_rules::gb115::Gb115;
+use guardblox_rules::gb117::Gb117;
 use guardblox_rules::{FileCtx, Rule};
 use guardblox_syntax::ParsedFile;
 
@@ -133,6 +134,22 @@ fn gb115_server_attribute_instead_of_a_character_property() {
          end)",
         "Remote.OnServerEvent:Connect(function(player)\n\
          \tif player.Character.Humanoid.WalkSpeed > 50 then return end\n\
+         end)",
+    );
+}
+
+#[test]
+fn gb117_owner_guard() {
+    pair(
+        &Gb117,
+        "vehicle owner",
+        "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+         \tlocal vehicle = getVehicle(player)\n\
+         \tif vehicle.Owner.Value ~= player then return end\n\
+         \tprocess(data)\n\
+         end)",
+        "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+         \tprocess(data)\n\
          end)",
     );
 }

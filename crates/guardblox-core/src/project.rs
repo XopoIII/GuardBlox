@@ -51,6 +51,8 @@ pub enum ModelSource {
     Suffixes,
     /// The open place in Roblox Studio, read through its MCP server.
     Studio,
+    /// A `.rbxl` or `.rbxlx` place read directly.
+    Place,
 }
 
 impl ModelSource {
@@ -64,6 +66,7 @@ impl ModelSource {
             Self::ProjectFile(path) => format!("project file ({})", path.display()),
             Self::Suffixes => "filename suffixes only".to_owned(),
             Self::Studio => "Roblox Studio (MCP)".to_owned(),
+            Self::Place => "Roblox place file".to_owned(),
         }
     }
 }

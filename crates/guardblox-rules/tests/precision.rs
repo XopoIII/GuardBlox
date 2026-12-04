@@ -16,6 +16,7 @@ use guardblox_rules::gb112::Gb112;
 use guardblox_rules::gb113::Gb113;
 use guardblox_rules::gb114::Gb114;
 use guardblox_rules::gb115::Gb115;
+use guardblox_rules::gb117::Gb117;
 use guardblox_rules::{FileCtx, Rule};
 
 fn file() -> SourceFile {
@@ -369,4 +370,34 @@ fn gb112_missing_server_rate_limit() {
         0,
     );
     expect(&Gb112, "no expensive call", &remote("\tprint(player)"), 0);
+}
+
+#[test]
+fn gb117_vehicle_remote_ownership() {
+    expect(
+        &Gb117,
+        "vehicle lights without an owner check",
+        "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+         \tprocess(data)\n\
+         end)",
+        1,
+    );
+    expect(
+        &Gb117,
+        "owner comparison",
+        "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+         \tlocal vehicle = getVehicle(player)\n\
+         \tif vehicle.Owner.Value ~= player then return end\n\
+         \tprocess(data)\n\
+         end)",
+        0,
+    );
+    expect(
+        &Gb117,
+        "unrelated remote",
+        "Shop.OnServerEvent:Connect(function(player, item)\n\
+         \tbuy(player, item)\n\
+         end)",
+        0,
+    );
 }

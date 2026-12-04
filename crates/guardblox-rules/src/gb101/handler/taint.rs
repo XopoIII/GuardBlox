@@ -40,6 +40,7 @@ pub(super) fn tainted(handler: &Handler, tokens: &Significant<'_>) -> Vec<String
             }
 
             if tainted_direct(tokens, index, end, &tainted)
+                && !server_lookup(tokens, index, end, &tainted)
                 && !tainted.iter().any(|known| known == name)
             {
                 tainted.push(name.to_owned());
@@ -138,4 +139,48 @@ fn opens_block(tokens: &Significant<'_>, index: usize) -> bool {
         || tokens.symbol(index, Symbol::For)
         || tokens.symbol(index, Symbol::Do)
         || tokens.symbol(index, Symbol::Repeat)
+}
+
+/// Whether the only tainted names in this assignment are keys to a lookup on a
+/// server-owned object. `checkpoints:FindFirstChild(area)` selects a server child; the
+/// result is not the client's value. A lookup on a receiver that is itself tainted is not
+/// exempt: a child of a client instance keeps the client's identity.
+fn server_lookup(tokens: &Significant<'_>, from: usize, to: usize, tainted: &[String]) -> bool {
+    for index in from..=to {
+        let Some(name) = tokens.identifier_at(index) else {
+            continue;
+        };
+        if !matches!(
+            name,
+            "FindFirstChild" | "FindFirstChildOfClass" | "FindFirstChildWhichIsA"
+        ) {
+            continue;
+        }
+
+        let Some(open) = (index + 1..=to).find(|token| tokens.symbol(*token, Symbol::LeftParen))
+        else {
+            continue;
+        };
+        let Some(close) = tokens.closing_paren(open) else {
+            continue;
+        };
+
+        let receiver = index.checked_sub(2).and_then(|at| tokens.identifier_at(at));
+        if receiver.is_some_and(|name| tainted.iter().any(|known| known == name)) {
+            continue;
+        }
+
+        let outside = (from..=to).any(|token| {
+            !(index..=close).contains(&token)
+                && tokens
+                    .identifier_at(token)
+                    .is_some_and(|name| tainted.iter().any(|known| known == name))
+        });
+
+        if !outside {
+            return true;
+        }
+    }
+
+    false
 }

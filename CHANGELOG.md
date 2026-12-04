@@ -1,5 +1,51 @@
 # Changelog
 
+## v1.12.0 - 2026-12-04
+
+### Added
+
+- `GB117` `vehicle-remote-without-ownership` (opt-in): an A-Chassis remote such as
+  `SmeersLightsHandler`, `Horn` or `Smoke_FE` runs without an owner check or a session
+  token. This is the disclosure pattern from `SmeersLightsHandler-REV`.
+- `guardblox place`: read `.rbxl`, `.rbxlx`, `.rbxm` and `.rbxmx` with `rbx-dom`, extract
+  every script with a `Source` property, and analyze it with instance paths. Real places
+  from `dwmk/RobloxGames` are readable; scripts without source or disabled are counted,
+  not hidden.
+- Named handlers in the taint engine: `GB110`, `GB111`, `GB112`, `GB113`, `GB114` and
+  `guardblox trace` resolve `OnServerEvent:Connect(onMoney)`, `OnServerInvoke = onMoney`
+  and `local onMoney = function(...)` in the same file.
+- `GB110` has a rule-level named-handler fixture.
+
+### Fixed
+
+- `GB109` treated a client key that selects a server object as a client-chosen
+  `CFrame`. `checkpoints:FindFirstChild(area)` now returns server data on a server-owned
+  receiver, while a lookup on a client instance still keeps the client's identity.
+- `GB111` keeps the child of a client-owned instance client-owned, so the server-lookup
+  fix does not silence a real target-spoofing finding.
+- `GB112` recognises a cooldown assigned to a boolean and used as `if passedCooldown then
+  ... end` around the call, not only a guard clause. A real 2022 place (`trenches-at-home`)
+  produced six false positives before this fix; the cooldown was already there.
+- `GB110` recognises a two-sided numeric guard (`x < 0 or x > 100`) as a finiteness
+  proof on the fallthrough path. A one-sided bound is deliberately not enough, because it
+  still admits one infinity.
+- Golden pairs from the public Luau security checklist (`dig1t/skills`): client damage,
+  inline numeric bounds, a named rate limiter and a length guard are checked as BAD/GOOD
+  pairs in `tests/golden.rs`.
+
+### Measurement
+
+- Vulnerable corpus: 9 of 9 expected findings still produced.
+- Public corpus (35 projects, all rules): the six taint-era rules remain quiet.
+- Real place files: `Photon_2.rbxl` and `BanglaBattlegrounds_20240706_01.rbxl` from
+  `dwmk/RobloxGames` are read and analyzed (10 and 24 scripts).
+- Golden set: 4 BAD/GOOD pairs from the public checklist pass.
+- Place corpus: seven files from `KH0DIN/Biggest_Uncopylocked_Roblox_Games_Library`
+  (2006-2026) are read by `guardblox place`; six are quiet, and the 2022 combat place has
+  three `GB401` findings after the `GB112` false positives were fixed.
+- The workspace suite includes `GB117`, `place`, named taint handlers and the GB109
+  regression.
+
 ## v1.11.0 - 2026-12-04
 
 ### Added

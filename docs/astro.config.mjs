@@ -60,7 +60,7 @@ const sidebar = [
 			},
 			{
 				label: 'Data and concurrency',
-				items: ['rules/gb112', 'rules/gb113', 'rules/gb114', 'rules/gb115'],
+				items: ['rules/gb112', 'rules/gb113', 'rules/gb114', 'rules/gb115', 'rules/gb117'],
 			},
 			{
 				label: 'Ecosystem',
@@ -85,6 +85,7 @@ const sidebar = [
 			'guides/metrics',
 			'guides/mcp',
 			'guides/studio',
+			'guides/place',
 			'guides/trace',
 			'guides/coding-agents',
 			'guides/github-action',

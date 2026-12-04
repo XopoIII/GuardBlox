@@ -402,4 +402,16 @@ mod tests {
             0
         );
     }
+    #[test]
+    fn a_child_of_a_client_instance_stays_client_owned() {
+        assert_eq!(
+            check(
+                "Remote.OnServerEvent:Connect(function(player, target)\n\
+                 \tlocal humanoid = target:FindFirstChildWhichIsA(\"Humanoid\")\n\
+                 \thumanoid:TakeDamage(10)\n\
+                 end)"
+            ),
+            1
+        );
+    }
 }
