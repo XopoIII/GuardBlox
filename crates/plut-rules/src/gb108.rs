@@ -15,6 +15,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB108",
     name: "instance-new-computed-class",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER.union(ContextMask::CLIENT),
     summary: "Instance.new receives a class chosen at runtime",
     default_enabled: false,

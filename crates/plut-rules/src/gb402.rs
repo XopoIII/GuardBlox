@@ -16,6 +16,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB402",
     name: "busy-loop-without-yield",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::CLIENT,
     summary: "a while true loop never yields",
     default_enabled: false,

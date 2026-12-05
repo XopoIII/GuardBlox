@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB307",
     name: "data-model-destroyed",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(400),
     contexts: ContextMask::ALL,
     summary: "game:Destroy() tears down the DataModel and disconnects every player",
     default_enabled: true,

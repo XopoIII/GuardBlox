@@ -45,6 +45,8 @@ pub struct Tally {
     pub info: usize,
     /// Findings suppressed by the baseline. Reported, never hidden.
     pub baselined: usize,
+    /// Findings removed by an inline suppression comment.
+    pub suppressed: usize,
 }
 
 impl Tally {
@@ -81,7 +83,7 @@ impl Tally {
     #[must_use]
     pub fn summary_line(&self, elapsed: Duration) -> String {
         format!(
-            "{} files, {} ({} error{}, {} warning{}, {} info), {} baselined, {}ms",
+            "{} files, {} ({} error{}, {} warning{}, {} info), {} suppressed, {} baselined, {}ms",
             self.files,
             plural(
                 self.errors + self.warnings + self.info,
@@ -93,6 +95,7 @@ impl Tally {
             self.warnings,
             plural_suffix(self.warnings),
             self.info,
+            self.suppressed,
             self.baselined,
             elapsed.as_millis()
         )
@@ -125,10 +128,11 @@ mod tests {
             warnings: 2,
             info: 0,
             baselined: 3,
+            suppressed: 4,
         };
         assert_eq!(
             tally.summary_line(Duration::from_millis(41)),
-            "12 files, 3 findings (1 error, 2 warnings, 0 info), 3 baselined, 41ms"
+            "12 files, 3 findings (1 error, 2 warnings, 0 info), 4 suppressed, 3 baselined, 41ms"
         );
     }
 }

@@ -4,18 +4,23 @@ mod analyze;
 mod custom;
 mod drift;
 mod fix;
+mod init;
 mod lsp;
 mod mcp;
 mod metrics;
 mod place;
+mod rules_cli;
 mod studio;
+mod suppress;
+mod switches;
 mod trace;
 mod virtual_project;
 
-use std::collections::BTreeMap;
+use rules_cli::{rule_infos, rules_info};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
+use switches::switches_selected;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use plut_core::{Config, Project, Severity};
@@ -77,9 +82,50 @@ struct Cli {
     #[arg(long, requires = "fix_write")]
     allow_migration: bool,
 
+    /// Run only these rule IDs. May be repeated or comma-separated.
+    #[arg(long, value_delimiter = ',', value_name = "ID")]
+    tests: Vec<String>,
+
+    /// Skip these rule IDs. May be repeated or comma-separated.
+    #[arg(long, value_delimiter = ',', value_name = "ID")]
+    skips: Vec<String>,
+
+    /// Hide findings below this confidence.
+    #[arg(long, value_enum, default_value_t = ConfidenceLevel::Low)]
+    min_confidence: ConfidenceLevel,
+
+    /// List every built-in rule and exit.
+    #[arg(long)]
+    list_rules: bool,
+
+    /// Explain one built-in rule and exit.
+    #[arg(long, value_name = "ID")]
+    explain: Option<String>,
+
+    /// Print findings removed by a suppression comment.
+    #[arg(long)]
+    show_suppressed: bool,
+
     /// Print where the project model came from.
     #[arg(short, long)]
     verbose: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ConfidenceLevel {
+    Low,
+    Medium,
+    High,
+}
+
+impl From<ConfidenceLevel> for plut_core::Confidence {
+    fn from(level: ConfidenceLevel) -> Self {
+        match level {
+            ConfidenceLevel::Low => Self::Low,
+            ConfidenceLevel::Medium => Self::Medium,
+            ConfidenceLevel::High => Self::High,
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -96,6 +142,8 @@ enum Command {
     Trace(trace::Args),
     /// Analyze the scripts inside a .rbxl, .rbxlx, .rbxm or .rbxmx file.
     Place(place::Args),
+    /// Create a minimal plut.toml and a custom-rules directory.
+    Init(init::Args),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -139,6 +187,10 @@ impl From<Level> for Severity {
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
+    if cli.list_rules || cli.explain.is_some() {
+        return rules_info(&cli);
+    }
+
     match &cli.command {
         Some(Command::Mcp) => return mcp::serve(),
         Some(Command::Lsp) => return lsp::serve(),
@@ -170,6 +222,15 @@ fn main() -> ExitCode {
                 }
             };
         }
+        Some(Command::Init(args)) => {
+            return match init::run(args) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("plut: {error}");
+                    ExitCode::from(2)
+                }
+            };
+        }
         None => {}
     }
 
@@ -187,6 +248,7 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
     let roots = roots(cli)?;
     let mut findings = Vec::new();
     let mut files = 0;
+    let mut suppressed_total = 0;
 
     for root in &roots {
         let config = Config::load(cli.config.as_deref(), root)?;
@@ -205,11 +267,17 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
         }
 
         files += project.files.len();
-        let switches = switches(&config);
+        let switches = switches_selected(&config, false, &cli.tests, &cli.skips);
         let rules = plut_rules::enabled(&switches);
         let mut root_findings = analyze::project(&project, &rules, &switches, &config);
         root_findings.extend(drift::check(&project, &switches));
         root_findings.extend(custom::check(&project, &config, &switches));
+
+        let suppressed = suppress::apply(root, &mut root_findings);
+        suppressed_total += suppressed.len();
+        if cli.show_suppressed && !suppressed.is_empty() {
+            print!("{}", plut_report::human::render(&suppressed));
+        }
 
         if cli.fix {
             let report = fix::apply_root(
@@ -227,6 +295,9 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
 
         findings.extend(root_findings);
     }
+
+    let minimum = plut_core::Confidence::from(cli.min_confidence);
+    findings.retain(|finding| finding.confidence >= minimum);
 
     findings.sort_by(|left, right| {
         left.path
@@ -269,6 +340,7 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
 
     let mut tally = Tally::new(files, &findings);
     tally.baselined = baselined.len();
+    tally.suppressed = suppressed_total;
     emit(
         cli.format.into(),
         files,
@@ -305,7 +377,7 @@ fn emit(
             }
         }
         plut_report::Format::Sarif => {
-            if let Ok(text) = plut_report::sarif::render(findings) {
+            if let Ok(text) = plut_report::sarif::render_with_rules(findings, &rule_infos()) {
                 println!("{text}");
             }
         }
@@ -315,24 +387,6 @@ fn emit(
         plut_report::Format::Badge => {
             print!("{}", plut_report::badge::render(findings));
         }
-    }
-}
-
-/// Rule switches, with `PLUT_ALL_RULES=1` turning every rule on. Development mode
-/// shows what the scanner has before a rule's default is decided.
-pub(crate) fn switches(config: &Config) -> BTreeMap<String, String> {
-    switches_with(config, false)
-}
-
-/// Rule switches with an explicit `--all-rules` flag in addition to the environment.
-pub(crate) fn switches_with(config: &Config, force_all: bool) -> BTreeMap<String, String> {
-    let all = force_all
-        || std::env::var("PLUT_ALL_RULES").is_ok_and(|value| value == "1" || value == "true");
-
-    if all {
-        plut_rules::all_on()
-    } else {
-        config.rules.clone()
     }
 }
 

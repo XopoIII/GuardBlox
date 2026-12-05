@@ -17,6 +17,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB302",
     name: "secret-sent-to-clients",
     severity: Severity::Error,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(798),
     contexts: ContextMask::SERVER,
     summary: "a credential-shaped literal is sent to clients",
     default_enabled: true,

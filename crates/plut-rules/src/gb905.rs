@@ -25,6 +25,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB905",
     name: "client-value-written-to-keepblox-profile",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "a client value is written into the saved KeepBlox profile",
     default_enabled: false,

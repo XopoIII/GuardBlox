@@ -3,7 +3,9 @@ title: "Rules"
 ---
 
 Every built-in rule, its default, and the page that states its false-positive boundary.
-Custom rules have their own IDs and their own [guide](/Plut/guides/custom-rules/).
+`plut --list-rules` prints the severity, confidence, default, CWE and name for every rule;
+`plut --explain GB201` describes one. Custom rules have their own IDs and their own
+[guide](/Plut/guides/custom-rules/).
 
 | ID | Rule | Severity | Default |
 | --- | --- | --- | --- |

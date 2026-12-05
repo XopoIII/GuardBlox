@@ -97,6 +97,10 @@ pub struct RuleMeta {
     pub id: &'static str,
     pub name: &'static str,
     pub severity: Severity,
+    /// How strongly the rule believes a finding is a real issue.
+    pub confidence: plut_core::Confidence,
+    /// The CWE this rule maps to, when one applies.
+    pub cwe: Option<u32>,
     pub contexts: ContextMask,
     /// One sentence, the same in the terminal and in the docs.
     pub summary: &'static str,
@@ -140,6 +144,8 @@ pub(crate) fn finding(
     Finding {
         rule: meta.id.to_owned(),
         severity: meta.severity,
+        confidence: meta.confidence,
+        cwe: meta.cwe,
         path: ctx.file.relative.clone(),
         line,
         column,
@@ -198,6 +204,20 @@ static RULES: &[&dyn Rule] = &[
 #[must_use]
 pub fn registry() -> &'static [&'static dyn Rule] {
     RULES
+}
+
+/// Every built-in rule description, including the project-level rules that are not in
+/// [`registry`]. Used by `--list-rules`, `--explain` and SARIF metadata.
+#[must_use]
+pub fn all_meta() -> Vec<&'static RuleMeta> {
+    let mut rules: Vec<&'static RuleMeta> = registry().iter().map(|rule| rule.meta()).collect();
+    rules.extend(idl::rules().iter().map(|rule| rule.meta));
+    rules.push(&gb103::GB103);
+    rules.push(&gb116::GB116);
+    rules.push(&gb902::GB902);
+    rules.push(&idl::GB921);
+    rules.sort_by_key(|meta| meta.id);
+    rules
 }
 
 /// Every rule switched on, including the ones that are off by default.

@@ -26,6 +26,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB904",
     name: "telemetry-payload-contains-secret",
     severity: Severity::Error,
+    confidence: plut_core::Confidence::High,
+    cwe: None,
     contexts: ContextMask::ALL,
     summary: "a telemetry payload carries a credential-shaped value",
     default_enabled: false,

@@ -28,6 +28,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB106",
     name: "authorization-by-player-name",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a privileged branch is guarded by Player.Name or DisplayName",
     default_enabled: false,

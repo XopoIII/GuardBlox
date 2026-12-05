@@ -13,6 +13,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB202",
     name: "require-computed-id",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(94),
     contexts: ContextMask::ALL,
     summary: "require is called with an id assembled at runtime",
     default_enabled: true,

@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB201",
     name: "loadstring-computed-string",
     severity: Severity::Error,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(94),
     contexts: ContextMask::ALL,
     summary: "loadstring called with a computed string executes code built at runtime",
     default_enabled: true,

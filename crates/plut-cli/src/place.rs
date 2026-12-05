@@ -118,7 +118,7 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
 
     let root = args.file.parent().unwrap_or_else(|| Path::new("."));
     let config = Config::load(args.config.as_deref(), root)?;
-    let switches = crate::switches_with(&config, args.all_rules);
+    let switches = crate::switches::switches_with(&config, args.all_rules);
     let rules = plut_rules::enabled(&switches);
     let findings = analyze::project(&place.project, &rules, &switches, &config);
 

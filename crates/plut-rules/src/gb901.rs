@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB901",
     name: "datastore-bypasses-keepblox",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "KeepBlox is installed, but this file uses `DataStoreService` directly",
     default_enabled: true,

@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB102",
     name: "invoke-client",
     severity: Severity::Error,
+    confidence: plut_core::Confidence::High,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "RemoteFunction:InvokeClient can hang a server thread forever",
     default_enabled: true,

@@ -13,6 +13,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB403",
     name: "ignored-pcall-result",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::ALL,
     summary: "a pcall runs as a statement and its result is discarded",
     default_enabled: false,

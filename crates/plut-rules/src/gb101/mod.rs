@@ -17,6 +17,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB101",
     name: "client-value-reaches-authoritative-state",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "a value from a remote handler reaches trusted state without a visible check",
     default_enabled: true,

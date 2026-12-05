@@ -28,6 +28,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB111",
     name: "unvalidated-instance-spoofing",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(639),
     contexts: ContextMask::SERVER,
     summary: "a client-supplied Instance reaches a destructive or authoritative operation",
     default_enabled: false,

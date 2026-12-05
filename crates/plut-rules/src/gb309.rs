@@ -20,6 +20,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB309",
     name: "process-receipt-not-idempotent",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a ProcessReceipt handler grants without checking the purchase id",
     default_enabled: false,

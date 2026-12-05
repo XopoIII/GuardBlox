@@ -30,6 +30,8 @@ pub static GB103: RuleMeta = RuleMeta {
     id: "GB103",
     name: "client-value-crosses-a-module",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(862),
     contexts: crate::ContextMask::SERVER,
     summary: "a client value reaches trusted state in another module",
     default_enabled: true,
