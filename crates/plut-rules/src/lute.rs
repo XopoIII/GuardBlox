@@ -43,6 +43,10 @@ static SEMANTICS: Semantics = Semantics {
     log_sinks: &["print", "io.write", "io.ewrite"],
 };
 
+pub(crate) fn semantics() -> &'static Semantics {
+    &SEMANTICS
+}
+
 macro_rules! rule {
     (
         $name:ident,

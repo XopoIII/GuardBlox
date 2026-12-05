@@ -37,6 +37,26 @@ mask only treats type, nil, length and literal-bound checks as sanitizers.
 - **arguments**: the taint level and tags of every argument that is tainted or has a
   sanitizer, plus the sanitizer names.
 
+## Standalone runtimes
+
+For a `luneblox` or `lute` target, `trace` first prints the runtime's source and sink
+tables:
+
+```text
+semantics luneblox
+  sources: process.args, process.env, stdio.stdin, stdio.stdin.read
+  source calls: fs.readFile, fs.readDir, fs.metadata, net.request, serde.decode, stdio.read
+  serve callbacks: net.serve
+  command sinks: process.exec, process.create
+  path sinks: fs.readFile, fs.writeFile, fs.removeFile, fs.removeDir, fs.move, fs.copy, fs.readDir, fs.metadata
+  url sinks: net.request
+  log sinks: print, stdio.write
+```
+
+That block is the exact table the rules use. If a call is not listed, no standalone rule
+can report it. The rest of the trace is unchanged; standalone files have no Roblox remote
+handlers, so there is usually nothing else to print.
+
 The trace reads the same project model as a scan. It does not run the rules and does not
 report findings, so it is safe to run on a legacy project without changing the output of
 CI.

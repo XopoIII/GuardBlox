@@ -115,6 +115,57 @@ impl TargetMask {
     }
 }
 
+/// A read-only view of a standalone runtime's source and sink tables, for `plut trace`.
+#[derive(Debug, Clone, Copy)]
+pub struct SemanticsSummary {
+    /// The target name, such as `luneblox` or `lute`.
+    pub runtime: &'static str,
+    /// Variables that carry external input.
+    pub source_vars: &'static [&'static str],
+    /// Calls that return external input.
+    pub source_calls: &'static [&'static str],
+    /// Calls whose callback parameter is an external request.
+    pub serve_calls: &'static [&'static str],
+    /// Calls that execute a program.
+    pub command_sinks: &'static [&'static str],
+    /// Calls whose first argument is a filesystem path.
+    pub path_first_sinks: &'static [&'static str],
+    /// Calls where either of the first two arguments is a filesystem path.
+    pub path_any_sinks: &'static [&'static str],
+    /// Calls whose first argument is a network URL.
+    pub url_sinks: &'static [&'static str],
+    /// Calls that write to the console.
+    pub log_sinks: &'static [&'static str],
+}
+
+impl SemanticsSummary {
+    fn new(runtime: &'static str, semantics: &script::Semantics) -> Self {
+        Self {
+            runtime,
+            source_vars: semantics.source_vars,
+            source_calls: semantics.source_calls,
+            serve_calls: semantics.serve_calls,
+            command_sinks: semantics.command_sinks,
+            path_first_sinks: semantics.path_first_sinks,
+            path_any_sinks: semantics.path_any_sinks,
+            url_sinks: semantics.url_sinks,
+            log_sinks: semantics.log_sinks,
+        }
+    }
+}
+
+/// The sources and sinks of a standalone target, for `plut trace`.
+#[must_use]
+pub fn semantics_for(target: plut_core::Target) -> Option<SemanticsSummary> {
+    match target {
+        plut_core::Target::Luneblox => {
+            Some(SemanticsSummary::new("luneblox", luneblox::semantics()))
+        }
+        plut_core::Target::Lute => Some(SemanticsSummary::new("lute", lute::semantics())),
+        _ => None,
+    }
+}
+
 /// The set of run contexts a rule applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ContextMask(u8);
@@ -398,5 +449,18 @@ mod target_tests {
         for meta in super::all_meta() {
             assert_eq!(targets_for(meta.id), meta.targets, "{}", meta.id);
         }
+    }
+
+    #[test]
+    fn standalone_targets_expose_their_semantics() {
+        let luneblox = super::semantics_for(plut_core::Target::Luneblox).expect("luneblox");
+        assert!(luneblox.source_vars.contains(&"process.args"));
+        assert!(luneblox.command_sinks.contains(&"process.exec"));
+
+        let lute = super::semantics_for(plut_core::Target::Lute).expect("lute");
+        assert!(lute.source_calls.contains(&"io.input"));
+        assert!(lute.command_sinks.contains(&"process.run"));
+
+        assert!(super::semantics_for(plut_core::Target::Roblox).is_none());
     }
 }

@@ -84,7 +84,8 @@ boundary are not summarized.
 2. Check the context. `plut --print-context` shows the run context of every file.
 3. Explain the rule. `plut --explain LNB002` prints its severity, confidence, targets,
    CWE, default and documentation URL.
-4. Run every rule once. `PLUT_ALL_RULES=1 plut .` turns on the opt-in rules.
+4. Show the tables. `plut trace .` prints the exact sources and sinks for the target.
+5. Run every rule once. `PLUT_ALL_RULES=1 plut .` turns on the opt-in rules.
 
 ## Related
 
