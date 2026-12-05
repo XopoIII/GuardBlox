@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xopoiii.github.io/Plut/plut.schema.json",
+  "title": "Plut report",
+  "description": "The JSON document emitted by `plut --format json`, schema version 2.",
+  "type": "object",
+  "required": ["schema", "files", "findings"],
+  "properties": {
+    "schema": {
+      "const": 2,
+      "description": "The report schema version."
+    },
+    "files": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of analyzed files."
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": [
+        "rule",
+        "severity",
+        "path",
+        "line",
+        "column",
+        "span",
+        "message",
+        "confidence"
+      ],
+      "properties": {
+        "rule": { "type": "string", "minLength": 1 },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "error"]
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "path": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 0 },
+        "column": { "type": "integer", "minimum": 0 },
+        "span": { "$ref": "#/$defs/span" },
+        "message": { "type": "string" },
+        "cwe": { "type": "integer", "minimum": 1 },
+        "help": { "type": "string" },
+        "exploit": { "type": "string" },
+        "remediation": { "type": "string" },
+        "edits": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/edit" }
+        },
+        "fix_safety": {
+          "type": "string",
+          "enum": ["safe", "migration", "review_required"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "span": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "edit": {
+      "type": "object",
+      "required": ["start", "end", "replacement"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 },
+        "replacement": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

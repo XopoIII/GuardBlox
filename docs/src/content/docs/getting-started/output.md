@@ -24,6 +24,9 @@ path, line and column, byte span, message and optional help, exploit and remedia
 schema version moves whenever a field is removed or changes meaning; additive fields do
 not bump it.
 
+The JSON Schema is published at
+[`/Plut/plut.schema.json`](/Plut/plut.schema.json). CI validates the output against it.
+
 ## SARIF
 
 ```sh

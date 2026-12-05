@@ -155,11 +155,15 @@ jobs:
           cargo run -q -- --explain LNB003 > /dev/null
           cargo run -q -- --explain LT003 > /dev/null
 
-      - name: SARIF schema
+      - name: Schema validation
         if: matrix.cargo-target == 'x86_64-unknown-linux-gnu'
         run: |
-          cargo run -q -- . --format sarif > "$RUNNER_TEMP/plut.sarif" || true
           python -m pip install --quiet check-jsonschema
+          cargo run -q -- . --format sarif > "$RUNNER_TEMP/plut.sarif" || true
+          cargo run -q -- . --format json > "$RUNNER_TEMP/plut.json" || true
           python -m check_jsonschema \
             --schemafile https://json.schemastore.org/sarif-2.1.0.json \
             "$RUNNER_TEMP/plut.sarif"
+          python -m check_jsonschema \
+            --schemafile docs/public/plut.schema.json \
+            "$RUNNER_TEMP/plut.json"
