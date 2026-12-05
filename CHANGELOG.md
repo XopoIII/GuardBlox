@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.7.1 - 2026-12-05
+
+Shared taint engine for the standalone runtimes.
+
+### Changed
+
+- LuneBlox and Lute now use one intraprocedural engine. Each runtime supplies only its
+  source and sink tables, so the two rule sets cannot drift apart.
+- No rule IDs, severities, findings or messages changed.
+
 ## v2.7.0 - 2026-12-05
 
 Lute semantics and the LT rules.
