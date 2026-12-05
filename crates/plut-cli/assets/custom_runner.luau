@@ -62,6 +62,18 @@ local CONTEXTS = {
 	unknown = true,
 }
 
+local TARGETS = {
+	roblox = true,
+	lute = true,
+	lune = true,
+	bare = true,
+}
+
+local REQUIREMENTS = {
+	ast = true,
+	taint = true,
+}
+
 local function lex(source)
 	local tokens = {}
 	local length = #source
@@ -217,6 +229,94 @@ function api.lines(file)
 	return file._lines
 end
 
+local has_ast = type(luau.parse) == "function"
+api.capabilities = {
+	ast = has_ast,
+	taint = true,
+	astVersion = has_ast and (luau.astVersion or 0) or 0,
+}
+api._file = nil
+
+function api.ast(file)
+	if not has_ast then
+		return nil
+	end
+	if file._ast ~= nil then
+		return file._ast
+	end
+	if file._ast_error ~= nil then
+		return nil
+	end
+
+	local ok, parsed = pcall(luau.parse, file.source, {
+		maxDepth = 256,
+		maxNodes = 1000000,
+	})
+	if not ok then
+		file._ast_error = tostring(parsed)
+		return nil
+	end
+
+	file._ast = parsed
+	return parsed
+end
+
+function api.taint(file)
+	return file.taint or { handlers = {}, bindings = {} }
+end
+
+local function node_matches_fact(node, fact)
+	if node.name ~= nil and node.name == fact.name then
+		return true
+	end
+	if node:text() == fact.name then
+		return true
+	end
+	if node.span ~= nil and fact.span ~= nil then
+		return fact.span.start <= node.span.start and node.span.start <= fact.span.finish
+	end
+	return false
+end
+
+function api.is_tainted(value)
+	local file = api._file
+	if file == nil then
+		return false, nil
+	end
+
+	local facts = api.taint(file)
+	if type(value) == "string" then
+		for _, fact in facts.bindings do
+			if fact.name == value then
+				return true, fact
+			end
+		end
+		return false, nil
+	end
+
+	for _, fact in facts.bindings do
+		if node_matches_fact(value, fact) then
+			return true, fact
+		end
+	end
+	return false, nil
+end
+
+function api.call_name(node)
+	return node.name
+end
+
+function api.offset(file, line, column)
+	if not has_ast then
+		return nil
+	end
+	local ast = api.ast(file)
+	if ast == nil then
+		return nil
+	end
+	return ast:offset(line, column)
+end
+
 local function load_rule(path)
 	local source = fs.readFile(path)
 	local chunk = luau.load(source, { debugName = path })
@@ -242,6 +342,16 @@ local function validate(rule, path)
 		return nil, "severity must be info, warning or error"
 	end
 
+	local confidence = rule.confidence or "medium"
+	if confidence ~= "low" and confidence ~= "medium" and confidence ~= "high" then
+		return nil, "confidence must be low, medium or high"
+	end
+
+	local cwe = rule.cwe
+	if cwe ~= nil and (type(cwe) ~= "number" or cwe < 1 or cwe % 1 ~= 0) then
+		return nil, "cwe must be a positive integer"
+	end
+
 	local contexts = rule.contexts or { "server", "client", "shared", "unknown" }
 	if type(contexts) ~= "table" then
 		return nil, "contexts must be a list"
@@ -252,11 +362,35 @@ local function validate(rule, path)
 		end
 	end
 
+	local targets = rule.targets or { "roblox", "lute", "lune", "bare" }
+	if type(targets) ~= "table" then
+		return nil, "targets must be a list"
+	end
+	for _, target in targets do
+		if not TARGETS[target] then
+			return nil, "unknown target: " .. tostring(target)
+		end
+	end
+
+	local requires = rule.requires or {}
+	if type(requires) ~= "table" then
+		return nil, "requires must be a list"
+	end
+	for _, requirement in requires do
+		if not REQUIREMENTS[requirement] then
+			return nil, "unknown requirement: " .. tostring(requirement)
+		end
+	end
+
 	return {
 		id = rule.id,
 		name = type(rule.name) == "string" and rule.name or nil,
 		severity = severity,
+		confidence = confidence,
+		cwe = cwe,
 		contexts = contexts,
+		targets = targets,
+		requires = requires,
 		check = rule.check,
 		path = path,
 	}
@@ -269,6 +403,29 @@ local function applies(rule, context)
 		end
 	end
 	return false
+end
+
+local function applies_target(rule, project_targets)
+	for _, target in rule.targets do
+		for _, project_target in project_targets do
+			if target == project_target then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function supports(rule)
+	for _, requirement in rule.requires do
+		if requirement == "ast" and not api.capabilities.ast then
+			return false, "requires the AST API; install a newer LuneBlox"
+		end
+		if requirement == "taint" and not api.capabilities.taint then
+			return false, "requires taint facts"
+		end
+	end
+	return true
 end
 
 local function normalize(item, file, rule)
@@ -293,6 +450,8 @@ local function normalize(item, file, rule)
 	return {
 		rule = rule.id,
 		severity = rule.severity,
+		confidence = rule.confidence,
+		cwe = rule.cwe,
 		path = file.relative,
 		line = item.line,
 		column = column,
@@ -304,8 +463,10 @@ end
 local manifest = serde.decode("json", fs.readFile(process.args[1]))
 local findings = {}
 local errors = {}
+local skipped = {}
 local rules = {}
 local seen = {}
+local project_targets = manifest.targets or { "roblox" }
 
 for _, path in manifest.rules do
 	local loaded, value = pcall(load_rule, path)
@@ -322,7 +483,14 @@ for _, path in manifest.rules do
 			})
 		else
 			seen[rule.id] = path
-			if manifest.switches[rule.id] ~= "off" then
+			local supported, reason = supports(rule)
+			if manifest.switches[rule.id] == "off" then
+				table.insert(skipped, { rule = rule.id, reason = "disabled" })
+			elseif not supported then
+				table.insert(skipped, { rule = rule.id, reason = reason })
+			elseif not applies_target(rule, project_targets) then
+				table.insert(skipped, { rule = rule.id, reason = "target" })
+			else
 				table.insert(rules, rule)
 			end
 		end
@@ -335,6 +503,7 @@ for _, file in manifest.files do
 		table.insert(errors, { path = file.relative, message = "could not read: " .. tostring(source) })
 	else
 		file.source = source
+		api._file = file
 		for _, rule in rules do
 			if applies(rule, file.context) then
 				local called, result = pcall(rule.check, file, api)
@@ -369,4 +538,11 @@ for _, file in manifest.files do
 	end
 end
 
-print(serde.encode("json", { findings = findings, errors = errors }))
+api._file = nil
+
+print(serde.encode("json", {
+	findings = findings,
+	errors = errors,
+	capabilities = api.capabilities,
+	skipped = skipped,
+}))

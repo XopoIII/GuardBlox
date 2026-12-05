@@ -23,10 +23,11 @@ rokit install
 
 ```toml
 [tools]
-luneblox = "XopoIII/LuneBlox@0.13.0"
+luneblox = "XopoIII/LuneBlox@0.14.0"
 ```
 
-A project without custom rules never needs the runtime.
+A project without custom rules never needs the runtime. Token rules work with 0.13.0;
+AST rules require 0.14.0 or newer.
 
 ## Add a rule
 
@@ -79,7 +80,11 @@ warning[C001] src/Hud.client.luau:8:2
 | `id` | yes | A unique ID matching `^[A-Za-z][A-Za-z0-9_]*$`. A built-in `GB` number is rejected. |
 | `check` | yes | `function(file, api)` returning a list of findings or `nil`. |
 | `severity` | no | `info`, `warning` or `error`; `warning` by default. |
+| `confidence` | no | `low`, `medium` or `high`; `medium` by default. |
+| `cwe` | no | A positive CWE number attached to each finding. |
 | `contexts` | no | A list of `server`, `client`, `shared`, `unknown`; all four by default. |
+| `targets` | no | A list of `roblox`, `lute`, `lune`, `bare`; all by default. |
+| `requires` | no | `ast` and/or `taint`; the rule is skipped with a note when unavailable. |
 | `name` | no | A short name for documentation; the file name is the default. |
 | `summary` | no | One sentence describing the rule. |
 
@@ -100,10 +105,67 @@ warning[C001] src/Hud.client.luau:8:2
   (`name`, `keyword`, `number`, `string` or `symbol`), `text`, `line` and `column`.
   Comments and whitespace are not tokens, so a commented-out `print` does not match.
 - `api.lines(file)` returns the file split into lines.
+- `api.ast(file)` returns the AST from `luau.parse`, or `nil` when unavailable. It is
+  cached per file.
+- `api.taint(file)` returns `{ handlers, bindings }` for the file.
+- `api.is_tainted(value)` returns `(boolean, fact?)`; `value` is an AST node or a binding
+  name.
+- `api.capabilities` is `{ ast = boolean, taint = boolean, astVersion = number }`.
+- `api.call_name(node)` returns the syntactic call name.
+- `api.offset(file, line, column)` converts a 1-based line/column to a byte offset.
 
 The lexer understands Luau strings, long strings, long comments, numeric suffixes, and the
 operators the language uses, including compound assignment. It is a lexical view, not a
 parser: it does not build an AST, resolve names or follow a value across functions.
+
+## AST rules
+
+Custom rules run on LuneBlox. LuneBlox 0.14.0 and newer expose `luau.parse`, a lossless
+AST with stable node kinds, byte spans, line/column positions, source text and parent/child
+links. A rule that needs syntax should declare `requires = { "ast" }`.
+
+```lua
+-- .plut/rules/no_tainted_print.luau
+return {
+	id = "C100",
+	severity = "error",
+	confidence = "high",
+	requires = { "ast", "taint" },
+	check = function(file, api)
+		local ast = api.ast(file)
+		if not ast then
+			return nil
+		end
+
+		local findings = {}
+		for _, call in ast:findAll(function(node)
+			return node.kind == "FunctionCall" and node.name == "print"
+		end) do
+			local args = call:arguments()
+			if args and args[1] and api.is_tainted(args[1]) then
+				table.insert(findings, {
+					line = call.line,
+					column = call.column,
+					message = "client-controlled data reaches print",
+				})
+			end
+		end
+		return findings
+	end,
+}
+```
+
+`api.ast(file)` returns `nil` when the runtime is too old or the file does not parse. Rules
+with `requires = { "ast" }` are skipped with a note instead of failing.
+
+## Taint facts
+
+The taint engine remains in Plut. For each file, Plut sends the custom-rule runner a compact
+set of facts: handlers, their client-controlled parameters, and bindings that are tainted at
+a statement. `api.is_tainted(nodeOrName)` queries those facts. `api.taint(file)` returns the
+raw table when a rule needs more detail.
+
+Facts are per-file. Cross-module summaries are not part of this API yet.
 
 ## What a rule returns
 

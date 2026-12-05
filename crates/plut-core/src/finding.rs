@@ -24,6 +24,28 @@ impl Severity {
     }
 }
 
+/// How strongly the rule believes a finding is a real issue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Confidence {
+    Low,
+    #[default]
+    Medium,
+    High,
+}
+
+impl Confidence {
+    /// The lowercase name used in JSON and the terminal.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+}
+
 /// A byte range in a source file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Span {
@@ -53,6 +75,12 @@ pub struct Finding {
     pub column: usize,
     pub span: Span,
     pub message: String,
+    /// How strongly the rule believes the finding.
+    #[serde(default)]
+    pub confidence: Confidence,
+    /// The CWE this finding belongs to, when one applies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwe: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub help: Option<String>,
     /// Exploit scenario, for reviewers and agents.

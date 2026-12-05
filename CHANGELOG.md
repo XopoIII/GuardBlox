@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.2.0 - 2026-12-05
+
+Custom rules get an AST and taint facts, and findings carry a confidence and CWE.
+
+### Added
+
+- `luau.parse`-based AST access for custom rules through `api.ast(file)` on LuneBlox
+  0.14.0 and newer. The AST exposes stable node kinds, byte spans, line/column
+  positions, source text, parent/children links, call names and call arguments.
+- Per-file taint facts in the custom-rule manifest: handlers, client-controlled
+  parameters and tainted bindings. Rules query them with `api.is_tainted(value)`.
+- Rule fields `confidence`, `cwe`, `targets` and `requires`; rules that need an
+  unavailable capability are skipped with a note.
+- `Finding.confidence` and `Finding.cwe`, serialized in JSON and passed through the
+  same report path as built-in findings.
+
+### Changed
+
+- The custom-rule manifest is protocol 2 and includes `runtime`, `model`, `targets`
+  and per-file `taint` facts.
+- Token rules keep working unchanged; `api.tokens` and `api.lines` are deprecated
+  in the docs but not removed.
+
 ## v2.1.2 - 2026-12-05
 
 A patch release for the self-owned lookup-key precision fix and a wider measurement pass:

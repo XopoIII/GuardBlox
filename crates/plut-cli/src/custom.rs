@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use plut_core::{Config, FileKind, Finding, Project, Severity, Span};
+use plut_core::{Confidence, Config, FileKind, Finding, Project, Severity, Span};
+use plut_syntax::ParsedFile;
 use serde_json::{Value, json};
 
 const RUNNER: &str = include_str!("../assets/custom_runner.luau");
@@ -79,10 +80,17 @@ fn manifest(project: &Project, rules: &[PathBuf], switches: &BTreeMap<String, St
         .iter()
         .filter(|file| file.kind == FileKind::Luau)
         .map(|file| {
+            let taint = std::fs::read_to_string(&file.path)
+                .ok()
+                .and_then(|source| ParsedFile::parse(&source).ok())
+                .map(|parsed| plut_rules::facts::collect(file, &parsed));
+
             json!({
                 "path": file.path.to_string_lossy(),
                 "relative": file.relative.to_string_lossy(),
                 "context": file.run_context.as_str(),
+                "targets": ["roblox"],
+                "taint": taint,
             })
         })
         .collect();
@@ -99,6 +107,18 @@ fn manifest(project: &Project, rules: &[PathBuf], switches: &BTreeMap<String, St
         .collect();
 
     json!({
+        "protocol": 2,
+        "tool": {
+            "name": "plut",
+            "version": env!("CARGO_PKG_VERSION"),
+        },
+        "runtime": {
+            "minLuneBlox": "0.14.0",
+            "astVersion": 1,
+            "capabilities": ["ast", "taint"],
+        },
+        "model": "rojo",
+        "targets": ["roblox"],
         "files": files,
         "rules": rules,
         "switches": switches,
@@ -255,6 +275,8 @@ fn finding_from(
     Ok(Finding {
         rule: rule.to_owned(),
         severity: severity(text(value, "severity")),
+        confidence: confidence(text(value, "confidence")),
+        cwe: number(value, "cwe").and_then(|cwe| u32::try_from(cwe).ok()),
         path: file.relative.clone(),
         line,
         column,
@@ -278,6 +300,14 @@ fn severity(value: Option<&str>) -> Severity {
         Some("info") => Severity::Info,
         Some("error") => Severity::Error,
         _ => Severity::Warning,
+    }
+}
+
+fn confidence(value: Option<&str>) -> Confidence {
+    match value {
+        Some("low") => Confidence::Low,
+        Some("high") => Confidence::High,
+        _ => Confidence::Medium,
     }
 }
 

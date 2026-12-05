@@ -15,7 +15,7 @@ pub mod sourcemap;
 
 pub use config::{Config, Gb117Options, RuleOptions};
 pub use error::Error;
-pub use finding::{Finding, FixSafety, Severity, Span, TextEdit, source_hash};
+pub use finding::{Confidence, Finding, FixSafety, Severity, Span, TextEdit, source_hash};
 pub use generated::is_generated;
 pub use project::{Alias, Dependency, FileKind, ModelSource, Project, SourceFile};
 pub use run_context::RunContext;
