@@ -139,10 +139,18 @@ jobs:
         if: matrix.cargo-target == 'x86_64-unknown-linux-gnu'
         run: |
           curl -fsSL -o luneblox.zip \
-            https://github.com/XopoIII/LuneBlox/releases/download/v0.13.0/luneblox-0.13.0-linux-x86_64.zip
+            https://github.com/XopoIII/LuneBlox/releases/download/v0.14.0/luneblox-0.14.0-linux-x86_64.zip
           unzip -q luneblox.zip -d "$RUNNER_TEMP/luneblox"
           chmod +x "$RUNNER_TEMP/luneblox/luneblox"
           echo "$RUNNER_TEMP/luneblox" >> "$GITHUB_PATH"
 
       - name: Test
         run: cargo nextest run --workspace --no-fail-fast --locked --all-features --target ${{ matrix.cargo-target }}
+
+      - name: CLI smoke
+        if: matrix.cargo-target == 'x86_64-unknown-linux-gnu'
+        run: |
+          cargo run -q -- --list-rules > /dev/null
+          cargo run -q -- --explain GB201 > /dev/null
+          cargo run -q -- --explain LNB003 > /dev/null
+          cargo run -q -- --explain LT003 > /dev/null
