@@ -15,6 +15,8 @@
   negative row.
 - `GB118` follows a helper's return value: `local item = getItem(id)` is reported when
   `getItem` returns a client-selected instance and the call carries a tainted argument.
+- `GB118` analyzes a closure passed to `task.defer`, `task.spawn`, or `task.delay` with
+  the captured taint, so a deferred `item:Destroy()` is reported.
 
 ### Changed
 

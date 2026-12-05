@@ -166,6 +166,17 @@ fn run_pass(
             }
 
             for call in calls_in_node(cfg.node(id)) {
+                for argument in call_arguments(&call) {
+                    if let Expression::Function(function) = argument {
+                        let body = function.body().clone();
+                        let guarded = work.guarded
+                            || pass.body_ownership.is_some_and(|sanitizers| {
+                                crate::guard::has_ownership_check(&body, sanitizers)
+                            });
+                        enqueue_closure(work.key.file, body, state.clone(), guarded, seeds, queue);
+                    }
+                }
+
                 let Some(info) = cross::call_info(&call, &[]) else {
                     continue;
                 };
@@ -366,6 +377,49 @@ fn seed_handlers(
             );
         }
     }
+}
+
+fn enqueue_closure(
+    file: usize,
+    body: FunctionBody,
+    state: State,
+    guarded: bool,
+    seeds: &mut BTreeMap<Key, Seed>,
+    queue: &mut VecDeque<Work>,
+) {
+    let key = Key {
+        file,
+        start: start(&body),
+    };
+    if let Some(existing) = seeds.get_mut(&key) {
+        let state_changed = existing.state.join(&state);
+        let guard_changed = existing.guarded && !guarded;
+        existing.guarded &= guarded;
+        if state_changed || guard_changed {
+            queue.push_back(Work {
+                key,
+                name: None,
+                body,
+                state: existing.state.clone(),
+                guarded: existing.guarded,
+            });
+        }
+        return;
+    }
+    seeds.insert(
+        key,
+        Seed {
+            state: state.clone(),
+            guarded,
+        },
+    );
+    queue.push_back(Work {
+        key,
+        name: None,
+        body,
+        state,
+        guarded,
+    });
 }
 
 fn enqueue(
