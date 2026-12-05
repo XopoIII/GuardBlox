@@ -30,6 +30,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(506),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::ALL,
     summary: "game code references an executor-only API",
     default_enabled: true,

@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.8.0 - 2026-12-05
+
+Rule target metadata.
+
+### Changed
+
+- `RuleMeta` now carries `targets`, so every rule declares its runtime applicability next
+  to its confidence, CWE and contexts.
+- `targets_for` reads that metadata and `enabled_for` uses it directly; the central rule
+  ID list is gone.
+- No rule IDs, severities, findings or messages changed.
+
 ## v2.7.1 - 2026-12-05
 
 Shared taint engine for the standalone runtimes.

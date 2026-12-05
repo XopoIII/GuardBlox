@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Error,
     confidence: plut_core::Confidence::High,
     cwe: Some(798),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::CLIENT.union(ContextMask::SHARED),
     summary: "a credential-shaped literal is in code that ships to every client",
     default_enabled: true,

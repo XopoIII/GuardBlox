@@ -30,6 +30,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(639),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SERVER,
     summary: "a client-supplied Instance reaches a destructive or authoritative operation",
     default_enabled: false,

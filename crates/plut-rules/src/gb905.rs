@@ -27,6 +27,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(862),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SERVER,
     summary: "a client value is written into the saved KeepBlox profile",
     default_enabled: false,

@@ -33,6 +33,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::High,
     cwe: Some(862),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SERVER,
     summary: "a vehicle remote acts without checking that the player owns the vehicle",
     default_enabled: false,

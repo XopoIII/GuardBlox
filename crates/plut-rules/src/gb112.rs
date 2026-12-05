@@ -27,6 +27,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(770),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SERVER,
     summary: "a remote handler reaches an expensive server call without a per-player cooldown",
     default_enabled: false,

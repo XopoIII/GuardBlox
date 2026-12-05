@@ -29,6 +29,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::CLIENT,
     summary: "a client detection rests on a signal an honest client can trip",
     default_enabled: false,

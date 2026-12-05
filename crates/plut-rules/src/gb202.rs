@@ -15,6 +15,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(94),
+    targets: crate::TargetMask::ANY,
     contexts: ContextMask::ALL,
     summary: "require is called with an id assembled at runtime",
     default_enabled: true,

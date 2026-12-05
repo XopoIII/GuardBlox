@@ -23,6 +23,7 @@ pub static GB116: crate::RuleMeta = crate::RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ROBLOX,
     contexts: crate::ContextMask::SERVER,
     summary: "a BlinkBlox client field has no declared range and reaches a sink",
     default_enabled: false,

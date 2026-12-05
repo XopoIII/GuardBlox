@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(863),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::CLIENT,
     summary: "client code calls Kick, which an exploiter can remove",
     default_enabled: true,

@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Error,
     confidence: plut_core::Confidence::High,
     cwe: Some(94),
+    targets: crate::TargetMask::ANY,
     contexts: ContextMask::ALL,
     summary: "loadstring is handed an escaped literal written to hide its text",
     default_enabled: false,

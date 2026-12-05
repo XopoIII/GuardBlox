@@ -18,6 +18,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(94),
+    targets: crate::TargetMask::ANY,
     contexts: ContextMask::ALL,
     summary: "getfenv and setfenv hide code from every analysis tool",
     default_enabled: false,

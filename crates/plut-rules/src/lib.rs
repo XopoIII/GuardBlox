@@ -160,6 +160,8 @@ pub struct RuleMeta {
     pub confidence: plut_core::Confidence,
     /// The CWE this rule maps to, when one applies.
     pub cwe: Option<u32>,
+    /// The runtimes this rule applies to.
+    pub targets: TargetMask,
     pub contexts: ContextMask,
     /// One sentence, the same in the terminal and in the docs.
     pub summary: &'static str,
@@ -275,18 +277,13 @@ pub fn registry() -> &'static [&'static dyn Rule] {
     RULES
 }
 
-/// The runtimes a rule applies to. The generic Luau checks run anywhere; the rest are
-/// Roblox semantics and must not fire on a plain `LuneBlox` or Lute project.
+/// The runtimes a rule applies to, taken from its metadata.
 #[must_use]
 pub fn targets_for(id: &str) -> TargetMask {
-    match id {
-        "GB201" | "GB202" | "GB203" | "GB204" | "GB304" | "GB308" | "GB401" | "GB402" | "GB403" => {
-            TargetMask::ANY
-        }
-        "LNB001" | "LNB002" | "LNB003" | "LNB004" | "LNB005" => TargetMask::LUNEBLOX,
-        "LT001" | "LT002" | "LT003" | "LT004" | "LT005" => TargetMask::LUTE,
-        _ => TargetMask::ROBLOX,
-    }
+    all_meta()
+        .into_iter()
+        .find(|meta| meta.id == id)
+        .map_or(TargetMask::ROBLOX, |meta| meta.targets)
 }
 
 /// Every built-in rule description, including the project-level rules that are not in
@@ -353,7 +350,7 @@ pub fn enabled_for(
 ) -> Vec<&'static dyn Rule> {
     enabled(switches)
         .into_iter()
-        .filter(|rule| targets_for(rule.meta().id).intersects(targets))
+        .filter(|rule| rule.meta().targets.intersects(targets))
         .collect()
 }
 
@@ -394,5 +391,12 @@ mod target_tests {
         let lute = enabled_for(&BTreeMap::new(), TargetMask::LUTE);
         assert!(lute.iter().any(|rule| rule.meta().id == "LT001"));
         assert!(!lute.iter().any(|rule| rule.meta().id == "GB101"));
+    }
+
+    #[test]
+    fn every_rule_metadata_matches_the_target_lookup() {
+        for meta in super::all_meta() {
+            assert_eq!(targets_for(meta.id), meta.targets, "{}", meta.id);
+        }
     }
 }

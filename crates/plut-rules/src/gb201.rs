@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Error,
     confidence: plut_core::Confidence::High,
     cwe: Some(94),
+    targets: crate::TargetMask::ANY,
     contexts: ContextMask::ALL,
     summary: "loadstring called with a computed string executes code built at runtime",
     default_enabled: true,

@@ -55,7 +55,7 @@ pub(crate) fn rules_info(cli: &Cli) -> ExitCode {
         println!("{}  {}", meta.id, meta.name);
         println!("severity: {}", meta.severity.as_str());
         println!("confidence: {}", meta.confidence.as_str());
-        println!("targets: {}", plut_rules::targets_for(meta.id).label());
+        println!("targets: {}", meta.targets.label());
         println!(
             "default: {}",
             if meta.default_enabled { "on" } else { "off" }
@@ -82,7 +82,7 @@ pub(crate) fn rules_info(cli: &Cli) -> ExitCode {
             meta.severity.as_str(),
             meta.confidence.as_str(),
             if meta.default_enabled { "on" } else { "off" },
-            plut_rules::targets_for(meta.id).label(),
+            meta.targets.label(),
             meta.cwe
                 .map_or_else(|| "-".to_owned(), |cwe| cwe.to_string()),
             meta.name

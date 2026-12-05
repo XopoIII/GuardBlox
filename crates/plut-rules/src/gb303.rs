@@ -25,6 +25,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SHARED_ONLY,
     summary: "a shared module names a server-only service",
     // Library repositories deliberately ship server modules through ReplicatedStorage, so
