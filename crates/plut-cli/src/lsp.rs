@@ -192,7 +192,7 @@ fn workspace_diagnostics(root: &Path) -> Vec<(PathBuf, Vec<Value>)> {
         return Vec::new();
     };
 
-    let switches = crate::switches_with(&config, false);
+    let switches = crate::switches::switches_with(&config, false);
     let rules = plut_rules::enabled(&switches);
     let findings = crate::analyze::project(&project, &rules, &switches, &config);
 

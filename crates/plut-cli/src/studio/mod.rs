@@ -188,7 +188,7 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
     let place = project::build(sources)?;
     let cwd = std::env::current_dir()?;
     let config = Config::load(args.config.as_deref(), &cwd)?;
-    let switches = crate::switches_with(&config, args.all_rules);
+    let switches = crate::switches::switches_with(&config, args.all_rules);
     let rules = plut_rules::enabled(&switches);
     let findings = analyze::project(&place.project, &rules, &switches, &config);
 

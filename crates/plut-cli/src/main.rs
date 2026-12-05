@@ -9,15 +9,18 @@ mod lsp;
 mod mcp;
 mod metrics;
 mod place;
+mod rules_cli;
 mod studio;
 mod suppress;
+mod switches;
 mod trace;
 mod virtual_project;
 
-use std::collections::BTreeMap;
+use rules_cli::{rule_infos, rules_info};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
+use switches::switches_selected;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use plut_core::{Config, Project, Severity};
@@ -240,76 +243,6 @@ fn main() -> ExitCode {
     }
 }
 
-fn rule_infos() -> Vec<plut_report::sarif::RuleInfo> {
-    let mut rules: Vec<plut_report::sarif::RuleInfo> = plut_rules::all_meta()
-        .into_iter()
-        .map(|meta| plut_report::sarif::RuleInfo {
-            id: meta.id.to_owned(),
-            name: meta.name.to_owned(),
-            summary: meta.summary.to_owned(),
-            severity: meta.severity,
-            confidence: meta.confidence,
-            cwe: meta.cwe,
-        })
-        .collect();
-    rules.push(plut_report::sarif::RuleInfo {
-        id: "GB000".to_owned(),
-        name: "file-not-analyzed".to_owned(),
-        summary: "a file could not be read or parsed".to_owned(),
-        severity: plut_core::Severity::Error,
-        confidence: plut_core::Confidence::High,
-        cwe: None,
-    });
-    rules
-}
-
-fn rules_info(cli: &Cli) -> ExitCode {
-    if let Some(id) = &cli.explain {
-        let Some(meta) = plut_rules::all_meta()
-            .into_iter()
-            .find(|meta| meta.id.eq_ignore_ascii_case(id))
-        else {
-            eprintln!("plut: unknown rule '{id}'");
-            return ExitCode::from(2);
-        };
-
-        println!("{}  {}", meta.id, meta.name);
-        println!("severity: {}", meta.severity.as_str());
-        println!("confidence: {}", meta.confidence.as_str());
-        println!(
-            "default: {}",
-            if meta.default_enabled { "on" } else { "off" }
-        );
-        if let Some(cwe) = meta.cwe {
-            println!("cwe: {cwe}");
-        }
-        println!("{}", meta.summary);
-        println!(
-            "docs: https://xopoiii.github.io/Plut/rules/{}/",
-            meta.id.to_ascii_lowercase()
-        );
-        return ExitCode::SUCCESS;
-    }
-
-    println!(
-        "{:<8} {:<10} {:<8} {:<8} {:<5} NAME",
-        "ID", "SEVERITY", "CONF", "DEFAULT", "CWE"
-    );
-    for meta in plut_rules::all_meta() {
-        println!(
-            "{:<8} {:<10} {:<8} {:<8} {:<5} {}",
-            meta.id,
-            meta.severity.as_str(),
-            meta.confidence.as_str(),
-            if meta.default_enabled { "on" } else { "off" },
-            meta.cwe
-                .map_or_else(|| "-".to_owned(), |cwe| cwe.to_string()),
-            meta.name
-        );
-    }
-    ExitCode::SUCCESS
-}
-
 fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
     let started = Instant::now();
     let roots = roots(cli)?;
@@ -457,48 +390,6 @@ fn emit(
     }
 }
 
-/// Rule switches, with `PLUT_ALL_RULES=1` turning every rule on. Development mode
-/// shows what the scanner has before a rule's default is decided.
-pub(crate) fn switches(config: &Config) -> BTreeMap<String, String> {
-    switches_with(config, false)
-}
-
-/// Rule switches with an explicit `--all-rules` flag in addition to the environment.
-pub(crate) fn switches_with(config: &Config, force_all: bool) -> BTreeMap<String, String> {
-    switches_selected(config, force_all, &[], &[])
-}
-
-/// Rule switches with CLI test/skip selection.
-pub(crate) fn switches_selected(
-    config: &Config,
-    force_all: bool,
-    tests: &[String],
-    skips: &[String],
-) -> BTreeMap<String, String> {
-    let all = force_all
-        || std::env::var("PLUT_ALL_RULES").is_ok_and(|value| value == "1" || value == "true");
-
-    let mut switches = if all || !tests.is_empty() {
-        plut_rules::all_on()
-    } else {
-        config.rules.clone()
-    };
-
-    if !tests.is_empty() {
-        for value in switches.values_mut() {
-            "off".clone_into(value);
-        }
-        for id in tests {
-            switches.insert(id.clone(), "on".to_owned());
-        }
-    }
-    for id in skips {
-        switches.insert(id.clone(), "off".to_owned());
-    }
-
-    switches
-}
-
 fn roots(cli: &Cli) -> Result<Vec<PathBuf>, plut_core::Error> {
     let paths = if cli.paths.is_empty() {
         vec![PathBuf::from(".")]
@@ -550,25 +441,5 @@ fn print_context(project: &Project) {
             file.run_context.as_str(),
             width = width
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Config, switches_selected};
-
-    #[test]
-    fn tests_select_only_the_named_rules() {
-        let config = Config::default();
-        let switches = switches_selected(&config, false, &["GB201".to_owned()], &[]);
-        assert_eq!(switches.get("GB201").map(String::as_str), Some("on"));
-        assert_eq!(switches.get("GB101").map(String::as_str), Some("off"));
-    }
-
-    #[test]
-    fn skips_turn_a_rule_off() {
-        let config = Config::default();
-        let switches = switches_selected(&config, false, &[], &["GB204".to_owned()]);
-        assert_eq!(switches.get("GB204").map(String::as_str), Some("off"));
     }
 }

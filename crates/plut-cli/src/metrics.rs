@@ -126,7 +126,7 @@ fn inner(args: &Args) -> Result<ExitCode, Error> {
         measure(&project, &mut report);
 
         if args.hotspots {
-            let switches = crate::switches(&config);
+            let switches = crate::switches::switches(&config);
             let rules = plut_rules::enabled(&switches);
             let mut findings = crate::analyze::project(&project, &rules, &switches, &config);
             findings.extend(crate::drift::check(&project, &switches));
