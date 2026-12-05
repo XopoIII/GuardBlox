@@ -57,6 +57,15 @@ Every built-in rule, its default, and the page that states its false-positive bo
 | [GB910](/Plut/rules/gb910/) | client-event-without-rate | error | on |
 | [GB911](/Plut/rules/gb911/) | idl-validation-disabled | error | on |
 | [GB921](/Plut/rules/gb921/) | idl-and-code-disagree | warning | on |
+| [LN001](/Plut/rules/ln001/) | lune-command-injection | error | on |
+| [LN002](/Plut/rules/ln002/) | lune-path-traversal | error | on |
+| [LN003](/Plut/rules/ln003/) | lune-ssrf | error | on |
+| [LN004](/Plut/rules/ln004/) | lune-plaintext-transport | warning | on |
+| [LN005](/Plut/rules/ln005/) | lune-secret-logging | warning | on |
+
+`GB` rules run on the `roblox` target unless the rule is runtime-agnostic. `LN` rules run
+on the `lune` target. A rule is skipped when the project's targets do not include its
+own; `--list-rules` prints the targets of every rule.
 
 `PLUT_ALL_RULES=1 plut .` runs every built-in rule, including the opt-in ones.
 

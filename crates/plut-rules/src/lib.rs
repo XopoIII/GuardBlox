@@ -50,6 +50,7 @@ pub mod gb905;
 pub mod gb906;
 mod guard;
 pub mod idl;
+pub mod ln;
 pub mod secrets;
 pub mod tokens;
 
@@ -254,6 +255,11 @@ static RULES: &[&dyn Rule] = &[
     &gb904::Gb904,
     &gb905::Gb905,
     &gb906::Gb906,
+    &ln::Ln001,
+    &ln::Ln002,
+    &ln::Ln003,
+    &ln::Ln004,
+    &ln::Ln005,
 ];
 
 /// The built-in rules, in report order.
@@ -270,6 +276,7 @@ pub fn targets_for(id: &str) -> TargetMask {
         "GB201" | "GB202" | "GB203" | "GB204" | "GB304" | "GB308" | "GB401" | "GB402" | "GB403" => {
             TargetMask::ANY
         }
+        "LN001" | "LN002" | "LN003" | "LN004" | "LN005" => TargetMask::LUNE,
         _ => TargetMask::ROBLOX,
     }
 }
@@ -359,5 +366,15 @@ mod target_tests {
         let rules = enabled_for(&BTreeMap::new(), TargetMask::BARE);
         assert!(rules.iter().any(|rule| rule.meta().id == "GB201"));
         assert!(!rules.iter().any(|rule| rule.meta().id == "GB101"));
+    }
+
+    #[test]
+    fn lune_rules_run_only_on_the_lune_target() {
+        assert_eq!(targets_for("LN001"), TargetMask::LUNE);
+        let bare = enabled_for(&BTreeMap::new(), TargetMask::BARE);
+        assert!(!bare.iter().any(|rule| rule.meta().id == "LN001"));
+        let lune = enabled_for(&BTreeMap::new(), TargetMask::LUNE);
+        assert!(lune.iter().any(|rule| rule.meta().id == "LN001"));
+        assert!(!lune.iter().any(|rule| rule.meta().id == "GB101"));
     }
 }
