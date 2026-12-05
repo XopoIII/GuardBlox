@@ -18,11 +18,11 @@ fix. The last line is the file count and the tally.
 plut --format json
 ```
 
-A versioned document with `schema`, `files` and `findings`. Schema 2 adds `confidence`
-and optional `cwe` to each finding. A finding carries its rule, severity, confidence,
-path, line and column, byte span, message and optional help, exploit and remediation. The
-schema version moves whenever a field is removed or changes meaning; additive fields do
-not bump it.
+A versioned document with `schema`, `files` and `findings`. Schema 2 adds `confidence`,
+`cwe`, `namespace` and `targets` to each finding. A finding carries its rule, severity,
+confidence, path, line and column, byte span, message and optional help, exploit and
+remediation. The schema version moves whenever a field is removed or changes meaning;
+additive fields do not bump it.
 
 The JSON Schema is published at
 [`/Plut/plut.schema.json`](/Plut/plut.schema.json). CI validates the output against it.

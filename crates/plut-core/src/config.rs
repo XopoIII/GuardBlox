@@ -19,6 +19,37 @@ pub struct Config {
     pub rules: BTreeMap<String, String>,
     /// Per-rule options that are more than an on/off switch.
     pub rule: RuleOptions,
+    /// Additional sources, sinks and sanitizers for the standalone runtimes.
+    pub semantics: SemanticsConfig,
+}
+
+/// `[semantics.luneblox]` and `[semantics.lute]` overrides.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct SemanticsConfig {
+    pub luneblox: RuntimeSemantics,
+    pub lute: RuntimeSemantics,
+}
+
+/// Extra source, sink and sanitizer paths for one runtime. Entries are added to the
+/// built-in tables; they do not replace them.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct RuntimeSemantics {
+    /// Variables that carry external input, such as `process.args`.
+    pub sources: Vec<String>,
+    /// Calls that return external input.
+    pub source_calls: Vec<String>,
+    /// Calls that execute a program.
+    pub command_sinks: Vec<String>,
+    /// Calls whose first argument is a filesystem path.
+    pub path_sinks: Vec<String>,
+    /// Calls whose first argument is a network URL.
+    pub url_sinks: Vec<String>,
+    /// Calls that write to the console.
+    pub log_sinks: Vec<String>,
+    /// Calls whose result is safe even when an argument is tainted.
+    pub sanitizers: Vec<String>,
 }
 
 /// Options for the rules that need a list rather than a switch.
@@ -117,6 +148,76 @@ impl Target {
             Self::Lute => "lute",
             Self::Luneblox => "luneblox",
             Self::Bare => "bare",
+        }
+    }
+}
+
+/// The set of runtimes a rule applies to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TargetMask(u8);
+
+impl TargetMask {
+    pub const ROBLOX: Self = Self(0b0001);
+    pub const LUTE: Self = Self(0b0010);
+    pub const LUNEBLOX: Self = Self(0b0100);
+    pub const BARE: Self = Self(0b1000);
+    pub const ANY: Self = Self(0b1111);
+
+    /// Build a mask from a list of targets.
+    #[must_use]
+    pub fn from_targets(targets: &[Target]) -> Self {
+        targets.iter().fold(Self(0), |mask, target| {
+            mask.union(match target {
+                Target::Roblox => Self::ROBLOX,
+                Target::Lute => Self::LUTE,
+                Target::Luneblox => Self::LUNEBLOX,
+                Target::Bare => Self::BARE,
+            })
+        })
+    }
+
+    /// The targets in the mask, in catalog order.
+    #[must_use]
+    pub fn targets(self) -> Vec<Target> {
+        [
+            (Self::ROBLOX, Target::Roblox),
+            (Self::LUTE, Target::Lute),
+            (Self::LUNEBLOX, Target::Luneblox),
+            (Self::BARE, Target::Bare),
+        ]
+        .into_iter()
+        .filter_map(|(bit, target)| self.intersects(bit).then_some(target))
+        .collect()
+    }
+
+    /// The union of two masks.
+    #[must_use]
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Whether the masks share a target.
+    #[must_use]
+    pub const fn intersects(self, other: Self) -> bool {
+        self.0 & other.0 != 0
+    }
+
+    /// Whether the mask is empty.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// A short label for the rule catalog.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self.0 {
+            0b1111 => "any",
+            0b0001 => "roblox",
+            0b0010 => "lute",
+            0b0100 => "luneblox",
+            0b1000 => "bare",
+            _ => "mixed",
         }
     }
 }
@@ -296,6 +397,30 @@ mod tests {
             config.project.targets,
             super::TargetsConfig::List(vec![super::Target::Luneblox, super::Target::Bare])
         );
+    }
+
+    #[test]
+    fn semantics_overrides_are_read() {
+        let config: Config = toml::from_str(
+            "[semantics.lute]\n\
+             sources = [\"request.query\"]\n\
+             path_sinks = [\"myfs.read\"]\n\
+             sanitizers = [\"safePath\"]\n",
+        )
+        .expect("config");
+        assert_eq!(
+            config.semantics.lute.sources,
+            vec!["request.query".to_owned()]
+        );
+        assert_eq!(
+            config.semantics.lute.path_sinks,
+            vec!["myfs.read".to_owned()]
+        );
+        assert_eq!(
+            config.semantics.lute.sanitizers,
+            vec!["safePath".to_owned()]
+        );
+        assert_eq!(config.semantics.luneblox.sources, Vec::<String>::new());
     }
 
     #[test]

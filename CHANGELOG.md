@@ -1,5 +1,23 @@
 # Changelog
 
+## v2.10.0 - 2026-12-05
+
+Semantics overrides and report metadata.
+
+### Added
+
+- `[semantics.luneblox]` and `[semantics.lute]` add sources, source calls, command, path,
+  URL and log sinks, and sanitizers to the built-in tables.
+- `Finding` now carries `namespace` (`gb`, `luneblox`, `lute`, `custom`) and `targets` in
+  JSON and SARIF.
+- `Rule::check_with` passes the project semantics to a rule without changing the plain
+  `check` API.
+
+### Changed
+
+- `TargetMask` lives in `plut-core` and is re-exported by `plut-rules`.
+- `plut trace` prints the effective semantics table, including overrides.
+
 ## v2.9.0 - 2026-12-05
 
 Trace output for the standalone runtimes.

@@ -1,4 +1,4 @@
-use plut_core::{FileKind, RunContext, SourceFile};
+use plut_core::{FileKind, RunContext, SemanticsConfig, SourceFile};
 use plut_syntax::ParsedFile;
 
 use super::{Lt001, Lt002, Lt003, Lt004, Lt005};
@@ -25,6 +25,45 @@ fn check(rule: &dyn Rule, source: &str) -> usize {
         dependencies: &[],
     };
     rule.check(&ctx).len()
+}
+
+fn check_with(rule: &dyn Rule, source: &str, semantics: &SemanticsConfig) -> usize {
+    let (file, parsed) = ctx(source);
+    let ctx = crate::FileCtx {
+        file: &file,
+        parsed: &parsed,
+        dependencies: &[],
+    };
+    rule.check_with(&ctx, semantics).len()
+}
+
+#[test]
+fn config_adds_sources_sinks_and_sanitizers() {
+    let mut semantics = SemanticsConfig::default();
+    semantics.lute.sources.push("request.query".to_owned());
+    semantics.lute.path_sinks.push("myfs.read".to_owned());
+    semantics.lute.sanitizers.push("safePath".to_owned());
+
+    assert_eq!(
+        check_with(&Lt003, "net.request(request.query)\n", &semantics),
+        1
+    );
+    assert_eq!(
+        check_with(&Lt002, "myfs.read(process.args[1])\n", &semantics),
+        1
+    );
+    assert_eq!(
+        check_with(
+            &Lt002,
+            "fs.readFileToString(safePath(process.args[1]))\n",
+            &semantics
+        ),
+        0
+    );
+    assert_eq!(
+        check(&Lt002, "fs.readFileToString(safePath(process.args[1]))\n"),
+        1
+    );
 }
 
 #[test]

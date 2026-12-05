@@ -36,6 +36,17 @@
       ],
       "properties": {
         "rule": { "type": "string", "minLength": 1 },
+        "namespace": {
+          "type": "string",
+          "enum": ["gb", "luneblox", "lute", "custom"]
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["roblox", "lute", "luneblox", "bare"]
+          }
+        },
         "severity": {
           "type": "string",
           "enum": ["info", "warning", "error"]

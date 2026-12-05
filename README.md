@@ -43,7 +43,7 @@ Nothing in the existing toolchain says a word about this file. Plut does.
 
 ## Status
 
-**v2.9.0.** The pipeline is complete: project model, run context, parsing,
+**v2.10.0.** The pipeline is complete: project model, run context, parsing,
 rules, all three output formats and the baseline. 58 built-in rules plus `GB000` have
 shipped, each with tests and a stated false-positive boundary. A project can also add
 custom rules in Luau, with an AST and taint facts when it uses LuneBlox 0.14.0 or newer;
@@ -200,7 +200,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/Plut@v2.9.0
+      - uses: XopoIII/Plut@v2.10.0
         with:
           path: .
           args: --format sarif
@@ -389,7 +389,7 @@ badge, plus a baseline file for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.9.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.10.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

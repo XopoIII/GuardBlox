@@ -15,8 +15,11 @@ use crate::{FileCtx, RuleMeta};
 
 pub(super) fn initial_state(semantics: &Semantics) -> State {
     let mut state = State::default();
-    for path in semantics.source_vars {
-        state.assign(&Binding::new(*path), TaintValue::tainted(SOURCE_TAGS));
+    for path in &semantics.source_vars {
+        state.assign(
+            &Binding::new(path.as_str()),
+            TaintValue::tainted(SOURCE_TAGS),
+        );
     }
     state
 }
@@ -35,7 +38,7 @@ pub(super) fn analyze(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
     kind: ScriptKind,
-    semantics: &'static Semantics,
+    semantics: &Semantics,
     block: &Block,
     initial: State,
     sources: &BTreeSet<String>,
@@ -104,7 +107,7 @@ fn check_expression(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
     kind: ScriptKind,
-    semantics: &'static Semantics,
+    semantics: &Semantics,
     expression: &Expression,
     state: &State,
     resolver: &Resolver,
@@ -151,7 +154,7 @@ fn check_call(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
     kind: ScriptKind,
-    semantics: &'static Semantics,
+    semantics: &Semantics,
     call: &FunctionCall,
     state: &State,
     resolver: &Resolver,
@@ -167,25 +170,23 @@ fn check_call(
     };
 
     let (matches, message) = match kind {
-        ScriptKind::CommandInjection if semantics.command_sinks.contains(&path.as_str()) => (
+        ScriptKind::CommandInjection if has(&semantics.command_sinks, &path) => (
             arguments
                 .iter()
                 .any(|argument| expression_tainted(argument, state, resolver, semantics)),
             "a client-controlled value reaches process execution",
         ),
         ScriptKind::PathTraversal
-            if semantics.path_first_sinks.contains(&path.as_str())
-                || semantics.path_any_sinks.contains(&path.as_str()) =>
+            if has(&semantics.path_first_sinks, &path) || has(&semantics.path_any_sinks, &path) =>
         {
-            let first = semantics.path_first_sinks.contains(&path.as_str()) && tainted(0);
-            let any =
-                semantics.path_any_sinks.contains(&path.as_str()) && (tainted(0) || tainted(1));
+            let first = has(&semantics.path_first_sinks, &path) && tainted(0);
+            let any = has(&semantics.path_any_sinks, &path) && (tainted(0) || tainted(1));
             (
                 first || any,
                 "a client-controlled value is used as a filesystem path",
             )
         }
-        ScriptKind::Ssrf if semantics.url_sinks.contains(&path.as_str()) => (
+        ScriptKind::Ssrf if has(&semantics.url_sinks, &path) => (
             tainted(0),
             "a client-controlled value is used as a network URL",
         ),
@@ -209,7 +210,7 @@ pub(super) fn static_check(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
     kind: ScriptKind,
-    semantics: &'static Semantics,
+    semantics: &Semantics,
     resolver: &Resolver,
     out: &mut Vec<Finding>,
     seen: &mut BTreeSet<(usize, usize)>,
@@ -230,7 +231,7 @@ struct StaticCheck<'a> {
     ctx: &'a FileCtx<'a>,
     meta: &'static RuleMeta,
     kind: ScriptKind,
-    semantics: &'static Semantics,
+    semantics: &'a Semantics,
     resolver: &'a Resolver,
     out: &'a mut Vec<Finding>,
     seen: &'a mut BTreeSet<(usize, usize)>,
@@ -248,10 +249,10 @@ impl Visitor for StaticCheck<'_> {
 
         let matches = match self.kind {
             ScriptKind::Plaintext => {
-                self.semantics.url_sinks.contains(&path.as_str()) && text.contains("http://")
+                has(&self.semantics.url_sinks, &path) && text.contains("http://")
             }
             ScriptKind::SecretLogging => {
-                self.semantics.log_sinks.contains(&path.as_str())
+                has(&self.semantics.log_sinks, &path)
                     && text.to_ascii_lowercase().contains("secret")
             }
             _ => false,
@@ -285,7 +286,7 @@ pub(super) fn seed_sources(
     block: &Block,
     names: &mut BTreeSet<String>,
     resolver: &Resolver,
-    semantics: &'static Semantics,
+    semantics: &Semantics,
 ) {
     let mut seeder = Seeder {
         names,
@@ -299,7 +300,7 @@ pub(super) fn seed_sources(
 struct Seeder<'a> {
     names: &'a mut BTreeSet<String>,
     resolver: &'a Resolver,
-    semantics: &'static Semantics,
+    semantics: &'a Semantics,
     depth: usize,
 }
 
@@ -349,8 +350,11 @@ fn expression_tainted(
     expression: &Expression,
     state: &State,
     resolver: &Resolver,
-    semantics: &'static Semantics,
+    semantics: &Semantics,
 ) -> bool {
+    if is_sanitizer(expression, resolver, semantics) {
+        return false;
+    }
     if is_source(expression, resolver, semantics)
         || transfer::expression(expression, state).is_tainted()
     {
@@ -392,15 +396,14 @@ impl Visitor for Tainted<'_> {
     }
 }
 
-fn is_source(expression: &Expression, resolver: &Resolver, semantics: &'static Semantics) -> bool {
+fn is_source(expression: &Expression, resolver: &Resolver, semantics: &Semantics) -> bool {
     match expression {
-        Expression::Var(variable) => semantics
-            .source_vars
-            .contains(&resolver.var_path(variable).as_str()),
+        Expression::Var(variable) => has(&semantics.source_vars, &resolver.var_path(variable)),
         Expression::FunctionCall(call) => {
-            semantics
-                .source_calls
-                .contains(&resolver.call_path(call).as_str())
+            if is_sanitizer(expression, resolver, semantics) {
+                return false;
+            }
+            has(&semantics.source_calls, &resolver.call_path(call))
                 || arguments(call)
                     .into_iter()
                     .any(|argument| is_source(argument, resolver, semantics))
@@ -427,15 +430,30 @@ fn is_source(expression: &Expression, resolver: &Resolver, semantics: &'static S
     }
 }
 
+fn is_sanitizer(expression: &Expression, resolver: &Resolver, semantics: &Semantics) -> bool {
+    match expression {
+        Expression::FunctionCall(call) => has(&semantics.sanitizers, &resolver.call_path(call)),
+        Expression::Parentheses { expression, .. }
+        | Expression::TypeAssertion { expression, .. } => {
+            is_sanitizer(expression, resolver, semantics)
+        }
+        _ => false,
+    }
+}
+
+fn has(values: &[String], value: &str) -> bool {
+    values.iter().any(|entry| entry == value)
+}
+
 pub(super) struct Bodies<'a> {
     pub(super) functions: Vec<FunctionBody>,
     serve: BTreeSet<usize>,
     resolver: &'a Resolver,
-    semantics: &'static Semantics,
+    semantics: &'a Semantics,
 }
 
 impl<'a> Bodies<'a> {
-    pub(super) fn new(resolver: &'a Resolver, semantics: &'static Semantics) -> Self {
+    pub(super) fn new(resolver: &'a Resolver, semantics: &'a Semantics) -> Self {
         Self {
             functions: Vec::new(),
             serve: BTreeSet::new(),
@@ -460,7 +478,7 @@ impl Visitor for Bodies<'_> {
 
     fn visit_function_call(&mut self, call: &FunctionCall) {
         let path = self.resolver.call_path(call);
-        if !self.semantics.serve_calls.contains(&path.as_str()) {
+        if !has(&self.semantics.serve_calls, &path) {
             return;
         }
         let Some(function) =

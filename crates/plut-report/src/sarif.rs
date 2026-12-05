@@ -90,6 +90,20 @@ fn result(finding: &Finding) -> Value {
 
     let mut properties = serde_json::Map::new();
     properties.insert(
+        "namespace".to_owned(),
+        Value::String(finding.namespace.as_str().to_owned()),
+    );
+    properties.insert(
+        "targets".to_owned(),
+        Value::Array(
+            finding
+                .targets
+                .iter()
+                .map(|target| Value::String(target.as_str().to_owned()))
+                .collect(),
+        ),
+    );
+    properties.insert(
         "confidence".to_owned(),
         Value::String(finding.confidence.as_str().to_owned()),
     );
@@ -151,5 +165,7 @@ mod tests {
         assert!(text.contains("shortDescription"));
         assert!(text.contains("\"confidence\": \"high\""));
         assert!(text.contains("\"cwe\": 94"));
+        assert!(text.contains("\"namespace\": \"gb\""));
+        assert!(text.contains("\"targets\":"));
     }
 }

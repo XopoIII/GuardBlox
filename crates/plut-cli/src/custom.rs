@@ -73,7 +73,7 @@ fn run(
     )?;
 
     let stdout = execute(config, &runner, &manifest, &project.root)?;
-    parse(project, &stdout)
+    parse(project, targets, &stdout)
 }
 
 fn manifest(
@@ -211,7 +211,11 @@ fn read(mut stream: impl Read) -> String {
     text
 }
 
-fn parse(project: &Project, stdout: &str) -> Result<Vec<Finding>, String> {
+fn parse(
+    project: &Project,
+    targets: &[plut_core::Target],
+    stdout: &str,
+) -> Result<Vec<Finding>, String> {
     let last = stdout
         .lines()
         .rev()
@@ -244,7 +248,7 @@ fn parse(project: &Project, stdout: &str) -> Result<Vec<Finding>, String> {
         .into_iter()
         .flatten()
     {
-        match finding_from(project, &mut cache, value) {
+        match finding_from(project, targets, &mut cache, value) {
             Ok(finding) => findings.push(finding),
             Err(message) => errors.push(message),
         }
@@ -256,6 +260,7 @@ fn parse(project: &Project, stdout: &str) -> Result<Vec<Finding>, String> {
 
 fn finding_from(
     project: &Project,
+    targets: &[plut_core::Target],
     cache: &mut HashMap<PathBuf, Option<String>>,
     value: &Value,
 ) -> Result<Finding, String> {
@@ -282,6 +287,8 @@ fn finding_from(
 
     Ok(Finding {
         rule: rule.to_owned(),
+        namespace: plut_core::Namespace::Custom,
+        targets: targets.to_vec(),
         severity: severity(text(value, "severity")),
         confidence: confidence(text(value, "confidence")),
         cwe: number(value, "cwe").and_then(|cwe| u32::try_from(cwe).ok()),
