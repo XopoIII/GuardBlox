@@ -1,0 +1,24 @@
+# Public LuneBlox and Lute projects used to measure precision, pinned by commit.
+#
+# Nothing here is vendored into the repository: scripts/fetch-standalone.sh downloads a
+# tarball into tests/corpus/standalone/, which is gitignored. Never commit corpus contents.
+#
+# expect:
+#   clean   no findings from the runtime's own rules (LNB for luneblox, LT for lute)
+#   measure record every finding and rule; no assertion
+#
+# Format: runtime <TAB> repository <TAB> commit <TAB> directory <TAB> expect <TAB> note
+luneblox	XopoIII/LuneBlox	ca82d6e4625d4c0cbc4123aa545f1711f2ed8b40	.	clean	the runtime itself: examples and tests
+luneblox	lune-org/lune	1608bcd453faa49090f3fc41a7b0b4121f5fc948	.	clean	upstream Lune tests and examples
+luneblox	Provokke/tithe	9c7191d1c61380c60fcfe87a9369c961bdb7a90c	.	clean	Roblox groups and clans with Lune tests
+luneblox	metamethods/typed	d2814cba66de4fbde35b6106d7f0162548f7a789	.	clean	runtime type validation
+luneblox	Nicell/lynx	a35d21be3533ea0f82d2ca55de37507a140a921b	.	clean	web framework for Lute and Lune
+luneblox	Braden1996/luau-true-myth	820109489fa288005f0f85bda91cf05232f0acbf	.	clean	Result and Task for strict Luau
+luneblox	oluies/luau-crap	ad22a85a6a2364359b72741543a75ba0a94dabe9	.	clean	complexity scoring on Lune
+lute	luau-lang/lute	44dbb5f8bccebd645e24c5dcd679af263d795313	.	measure	the runtime itself
+lute	Zentiph/luautils	acd9e2172cb9231b9d68a43696cbaf26343a7875	.	clean	general Luau utilities
+lute	flipbook-labs/archivist	f983d1b72411e42e55e9b99befcf28817cd485c5	.	clean	structured logging for Lute and Roblox
+lute	ernisto/lxit	e9de31a2c28818cee61937401df749fe77b1a14b	.	clean	task runner on Lute
+lute	lutest-dev/lutest	5e575c5597bd62538fa2238fc70b624c4700e9fb	.	measure	test runner for Luau
+lute	prominly/moontrace	dd3d2529a0728a9b6d3e18784b15618f8b12afd1	.	clean	ray tracer written with Lute
+lute	checkraisefold/warmluau	8299341613adfef565a19b8ee7da25c1c66ccb10	.	clean	bundler and transformer written with Lute

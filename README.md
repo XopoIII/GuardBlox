@@ -57,6 +57,7 @@ see [Custom rules](https://xopoiii.github.io/Plut/guides/custom-rules/).
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
 | Plain Luau, LuneBlox and Lute targets | done |
+| Standalone corpus (LuneBlox/Lute) | 14 pinned projects |
 | Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB110`, `GB111`, `GB112`, `GB113`, `GB114`, `GB115`, `GB116`, `GB117`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905`, `GB906`; LuneBlox: `LNB001`-`LNB005`; Lute: `LT001`-`LT005` |
 | Custom rules in Luau (LuneBlox) | done |
 | Human / JSON / SARIF output | done |
@@ -320,6 +321,19 @@ family: `Ransomwave/BetterChassis` is a positive (its `CarSoundEvent` dispatches
 function for any car), and `Hohojae7/MotoRig` is a negative (both handlers return unless the
 player is the rider). The generated sourcemap maps each plugin script to the RemoteEvent it
 handles.
+
+A sixth corpus covers the standalone runtimes. Every row is a public project pinned by
+commit; `clean` rows fail if a runtime rule (`LNB` or `LT`) fires, while `measure` rows
+only record what fired for review:
+
+```sh
+sh scripts/fetch-standalone.sh
+sh scripts/standalone-report.sh
+```
+
+There are 14 projects: seven LuneBlox and seven Lute. Twelve are clean controls; the Lute
+runtime itself and `lutest-dev/lutest` are `measure` rows because their CLI code takes
+user-chosen paths and commands on purpose.
 
 ## Design
 
