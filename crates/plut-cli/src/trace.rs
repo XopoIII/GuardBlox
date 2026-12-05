@@ -266,6 +266,7 @@ fn sanitizer_names(set: SanitizerSet) -> Vec<&'static str> {
             Sanitizer::IsA => "IsA",
             Sanitizer::IsDescendantOf => "IsDescendantOf",
             Sanitizer::Distance => "Distance",
+            Sanitizer::Owner => "Owner",
         })
         .collect()
 }

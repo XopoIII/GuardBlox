@@ -57,15 +57,15 @@ impl ConditionFacts {
 
 /// Read the sanitizer facts a condition implies.
 #[must_use]
-pub fn facts(expression: &Expression) -> ConditionFacts {
+pub fn facts(expression: &Expression, player: Option<&Binding>) -> ConditionFacts {
     match expression {
-        Expression::Parentheses { expression, .. } => facts(expression),
+        Expression::Parentheses { expression, .. } => facts(expression, player),
         Expression::UnaryOperator {
             unop: UnOp::Not(_),
             expression,
-        } => facts(expression).invert(),
+        } => facts(expression, player).invert(),
         Expression::BinaryOperator { lhs, binop, rhs } => {
-            let mut facts = binary_facts(lhs, binop, rhs);
+            let mut facts = binary_facts(lhs, binop, rhs, player);
 
             // `x < A or x > B` on the false branch means `A <= x <= B`: both infinities
             // are excluded. A single bound is not enough, because `x < B` still admits
@@ -91,23 +91,39 @@ pub fn facts(expression: &Expression) -> ConditionFacts {
     }
 }
 
-fn binary_facts(lhs: &Expression, binop: &BinOp, rhs: &Expression) -> ConditionFacts {
+fn binary_facts(
+    lhs: &Expression,
+    binop: &BinOp,
+    rhs: &Expression,
+    player: Option<&Binding>,
+) -> ConditionFacts {
     match binop {
-        BinOp::TwoEqual(_) => equal_facts(lhs, rhs),
-        BinOp::TildeEqual(_) => equal_facts(lhs, rhs).invert(),
+        BinOp::TwoEqual(_) => equal_facts(lhs, rhs, player),
+        BinOp::TildeEqual(_) => equal_facts(lhs, rhs, player).invert(),
         BinOp::LessThan(_) | BinOp::LessThanEqual(_) => length_bound(lhs)
             .or_else(|| magnitude_bound(lhs))
             .unwrap_or_default(),
         BinOp::GreaterThan(_) | BinOp::GreaterThanEqual(_) => {
             length_bound_false(lhs).unwrap_or_default()
         }
-        BinOp::And(_) => facts(lhs).merge_true(facts(rhs)),
-        BinOp::Or(_) => facts(lhs).merge_false(facts(rhs)),
+        BinOp::And(_) => facts(lhs, player).merge_true(facts(rhs, player)),
+        BinOp::Or(_) => facts(lhs, player).merge_false(facts(rhs, player)),
         _ => ConditionFacts::default(),
     }
 }
 
-fn equal_facts(lhs: &Expression, rhs: &Expression) -> ConditionFacts {
+fn equal_facts(lhs: &Expression, rhs: &Expression, player: Option<&Binding>) -> ConditionFacts {
+    if let (Some(object), Some(other)) = (owner_of(lhs), binding_of(rhs))
+        && is_player(&other, player)
+    {
+        return ConditionFacts::true_only(object, Sanitizer::Owner);
+    }
+    if let (Some(object), Some(other)) = (owner_of(rhs), binding_of(lhs))
+        && is_player(&other, player)
+    {
+        return ConditionFacts::true_only(object, Sanitizer::Owner);
+    }
+
     if let (Some(binding), Some(name)) = (typeof_argument(lhs), string_literal(rhs)) {
         return match name.as_str() {
             "number" => ConditionFacts::true_only(binding, Sanitizer::TypeNumber),
@@ -146,6 +162,62 @@ fn parent_binding(expression: &Expression) -> Option<Binding> {
     } else {
         None
     }
+}
+
+/// The object side of `x.Owner.Value`, `x.Owner`, or `x:GetAttribute("Owner")`.
+fn owner_of(expression: &Expression) -> Option<Binding> {
+    owner_binding(expression).or_else(|| owner_attribute(expression))
+}
+
+fn owner_binding(expression: &Expression) -> Option<Binding> {
+    let binding = binding_of(expression)?;
+    let text = binding.as_str();
+    let without_value = text.strip_suffix(".Value").unwrap_or(text);
+    let object = without_value
+        .strip_suffix(".Owner")
+        .or_else(|| without_value.strip_suffix(".owner"))?;
+    (!object.is_empty()).then(|| Binding::new(object.to_owned()))
+}
+
+/// `x:GetAttribute("Owner")`.
+fn owner_attribute(expression: &Expression) -> Option<Binding> {
+    let Expression::FunctionCall(call) = expression else {
+        return None;
+    };
+    let mut method = None;
+    let mut arguments = None;
+    for suffix in call.suffixes() {
+        if let Suffix::Call(Call::MethodCall(call)) = suffix {
+            method = Some(call.name().token().to_string());
+            arguments = Some(call.args());
+        }
+    }
+    if method.as_deref() != Some("GetAttribute") {
+        return None;
+    }
+    let FunctionArgs::Parentheses { arguments, .. } = arguments? else {
+        return None;
+    };
+    let first = arguments.first()?;
+    if !string_literal(first.value()).is_some_and(|name| name.eq_ignore_ascii_case("owner")) {
+        return None;
+    }
+    match call.prefix() {
+        Prefix::Name(token) => Some(Binding::new(token.token().to_string())),
+        Prefix::Expression(inner) => binding_of(inner),
+        _ => None,
+    }
+}
+
+fn is_player(binding: &Binding, player: Option<&Binding>) -> bool {
+    player.is_some_and(|player| {
+        binding == player
+            || binding
+                .as_str()
+                .strip_prefix(player.as_str())
+                .is_some_and(|rest| rest.starts_with('.'))
+    }) || binding.as_str().eq_ignore_ascii_case("player")
+        || binding.as_str().to_ascii_lowercase().starts_with("player.")
 }
 
 fn length_bound(expression: &Expression) -> Option<ConditionFacts> {
@@ -344,133 +416,4 @@ fn is_math_huge(expression: &Expression) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use plut_syntax::ParsedFile;
-    use plut_syntax::full_moon::ast::Expression;
-
-    use super::facts;
-    use crate::sanitizer::Sanitizer;
-
-    fn condition(source: &str) -> Expression {
-        let parsed = ParsedFile::parse(&format!("if {source} then end")).expect("parse");
-        let ast = parsed.ast.nodes();
-        let statement = ast.stmts().next().expect("one if");
-        let plut_syntax::full_moon::ast::Stmt::If(statement) = statement else {
-            panic!("expected an if");
-        };
-        statement.condition().clone()
-    }
-
-    fn true_has(source: &str, sanitizer: Sanitizer) -> bool {
-        facts(&condition(source))
-            .when_true
-            .iter()
-            .any(|fact| fact.sanitizer == sanitizer)
-    }
-
-    fn false_has(source: &str, sanitizer: Sanitizer) -> bool {
-        facts(&condition(source))
-            .when_false
-            .iter()
-            .any(|fact| fact.sanitizer == sanitizer)
-    }
-
-    #[test]
-    fn typeof_number_is_true_on_the_true_branch() {
-        assert!(true_has(
-            "typeof(amount) == \"number\"",
-            Sanitizer::TypeNumber
-        ));
-        assert!(!false_has(
-            "typeof(amount) == \"number\"",
-            Sanitizer::TypeNumber
-        ));
-    }
-
-    #[test]
-    fn typeof_not_number_is_false_on_the_false_branch() {
-        assert!(false_has(
-            "typeof(amount) ~= \"number\"",
-            Sanitizer::TypeNumber
-        ));
-    }
-
-    #[test]
-    fn nan_equality_is_true_on_the_equality_branch() {
-        assert!(true_has("amount == amount", Sanitizer::NotNan));
-        assert!(false_has("amount ~= amount", Sanitizer::NotNan));
-    }
-
-    #[test]
-    fn finite_check_is_false_on_the_equality_branch() {
-        assert!(false_has(
-            "math.abs(amount) == math.huge",
-            Sanitizer::Finite
-        ));
-    }
-
-    #[test]
-    fn a_hash_bound_sanitizes_the_true_branch() {
-        assert!(true_has("#name <= 32", Sanitizer::BoundedLength));
-    }
-
-    #[test]
-    fn an_upper_bound_sanitizes_the_false_branch() {
-        assert!(false_has("#name > 64", Sanitizer::BoundedLength));
-    }
-
-    #[test]
-    fn utf8_length_sanitizes_the_not_nil_branch() {
-        assert!(true_has("utf8.len(name) ~= nil", Sanitizer::Utf8));
-    }
-
-    #[test]
-    fn is_a_sanitizes_the_true_branch() {
-        assert!(true_has("item:IsA(\"BasePart\")", Sanitizer::IsA));
-    }
-
-    #[test]
-    fn is_descendant_of_sanitizes_the_true_branch() {
-        assert!(true_has(
-            "item:IsDescendantOf(workspace.Drops)",
-            Sanitizer::IsDescendantOf
-        ));
-    }
-
-    #[test]
-    fn a_parent_check_sanitizes_the_true_branch() {
-        assert!(true_has(
-            "item.Parent == workspace.Drops",
-            Sanitizer::IsDescendantOf
-        ));
-    }
-
-    #[test]
-    fn not_inverts_the_branch() {
-        assert!(false_has("not item:IsA(\"BasePart\")", Sanitizer::IsA));
-    }
-
-    #[test]
-    fn and_keeps_both_true_facts() {
-        assert!(true_has(
-            "typeof(amount) == \"number\" and amount == amount",
-            Sanitizer::TypeNumber
-        ));
-        assert!(true_has(
-            "typeof(amount) == \"number\" and amount == amount",
-            Sanitizer::NotNan
-        ));
-    }
-
-    #[test]
-    fn two_sided_numeric_bounds_are_finite_on_the_false_branch() {
-        assert!(false_has("amount < 0 or amount > 100", Sanitizer::Finite));
-        assert!(false_has("amount <= 0 or amount >= 100", Sanitizer::Finite));
-    }
-
-    #[test]
-    fn one_sided_numeric_bound_is_not_finite() {
-        assert!(!false_has("amount < 100", Sanitizer::Finite));
-        assert!(!false_has("amount > 0", Sanitizer::Finite));
-    }
-}
+mod tests;

@@ -55,11 +55,18 @@ impl<'a> Cfg<'a> {
     /// Build a graph for one function body.
     #[must_use]
     pub fn build(block: &'a Block) -> Self {
+        Self::build_with_player(block, None)
+    }
+
+    /// Build a graph and resolve ownership comparisons against the handler's player.
+    #[must_use]
+    pub fn build_with_player(block: &'a Block, player: Option<Binding>) -> Self {
         let mut builder = Builder {
             graph: FlowGraph::new(2),
             nodes: vec![Node::Entry, Node::Exit],
             entry: 0,
             exit: 1,
+            player,
         };
 
         let body = builder.block(block, builder.exit, LoopCtx::default());
@@ -125,6 +132,8 @@ struct Builder<'a> {
     nodes: Vec<Node<'a>>,
     entry: NodeId,
     exit: NodeId,
+    /// The handler's player parameter, used to resolve `Owner == player` facts.
+    player: Option<Binding>,
 }
 
 impl<'a> Builder<'a> {
@@ -189,7 +198,7 @@ impl<'a> Builder<'a> {
         }
 
         let then_entry = self.block(statement.block(), next, ctx);
-        let facts = condition::facts(statement.condition());
+        let facts = condition::facts(statement.condition(), self.player.as_ref());
         let condition = self.add(Node::Condition(statement.condition()));
         add_edges(&mut self.graph, condition, then_entry, fallback, &facts);
         condition
@@ -203,7 +212,7 @@ impl<'a> Builder<'a> {
         ctx: LoopCtx,
     ) -> NodeId {
         let then_entry = self.block(branch.block(), next, ctx);
-        let facts = condition::facts(branch.condition());
+        let facts = condition::facts(branch.condition(), self.player.as_ref());
         let condition = self.add(Node::Condition(branch.condition()));
         add_edges(&mut self.graph, condition, then_entry, fallback, &facts);
         condition
@@ -215,7 +224,7 @@ impl<'a> Builder<'a> {
         next: NodeId,
         _ctx: LoopCtx,
     ) -> NodeId {
-        let facts = condition::facts(statement.condition());
+        let facts = condition::facts(statement.condition(), self.player.as_ref());
         let header = self.add(Node::Condition(statement.condition()));
         let inner = LoopCtx {
             break_to: Some(next),
@@ -232,7 +241,7 @@ impl<'a> Builder<'a> {
         next: NodeId,
         _ctx: LoopCtx,
     ) -> NodeId {
-        let facts = condition::facts(statement.until());
+        let facts = condition::facts(statement.until(), self.player.as_ref());
         let condition = self.add(Node::Condition(statement.until()));
         let inner = LoopCtx {
             break_to: Some(next),

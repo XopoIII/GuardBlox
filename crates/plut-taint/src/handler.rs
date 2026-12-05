@@ -59,7 +59,8 @@ impl Handler {
     /// Build the function graph and run the transfer.
     #[must_use]
     pub fn analyze(&self) -> Vec<Option<State>> {
-        Cfg::build(self.body.block()).analyze(self.initial_state())
+        Cfg::build_with_player(self.body.block(), self.player.clone().map(Binding::new))
+            .analyze(self.initial_state())
     }
 }
 

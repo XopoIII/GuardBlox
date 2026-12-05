@@ -22,6 +22,10 @@
 
 ### Fixed
 
+- `GB118` checks ownership at the sink through a CFG fact: `x.Owner.Value == player`,
+  `x.Owner.Value ~= player`, and `x:GetAttribute("Owner") == player.UserId` protect only
+  the branch that reaches the sink. A check after the sink, or for another object, no
+  longer suppresses the finding.
 - `GB118` reports an inline unparent, `Items.itemsLUT[id].Parent = nil`, not only a bound
   local.
 - `GB118` no longer treats a client index into the player's own backpack or character, or

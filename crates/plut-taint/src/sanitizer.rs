@@ -41,6 +41,9 @@ pub enum Sanitizer {
     IsDescendantOf,
     /// A distance or magnitude check against a server-owned root.
     Distance,
+    /// `x.Owner.Value == player` or an equivalent ownership comparison. The fact is
+    /// attached to `x`, the object, and only on the branch where the check holds.
+    Owner,
 }
 
 /// A set of sanitizer checks. This is a must-analysis set: a binding is sanitized

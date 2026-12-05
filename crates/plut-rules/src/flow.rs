@@ -47,6 +47,9 @@ struct Work {
 
 /// Run `sink` over every node reachable from a remote handler. The sink returns the
 /// findings for one node; the caller keeps its own rule metadata and message.
+// The worklist loop reads better as one function: every branch touches the same queues
+// and seed map, and splitting it would pass eight mutable locals through a helper.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn run(
     project: &Project,
     sources: &[(SourceFile, LexedFile)],
@@ -57,10 +60,17 @@ pub(crate) fn run(
     let index = resolve::Index::build(project, &files);
     let data = cross::build_data(sources, &index);
     let fields = cross::collect_fields(&data);
+    let body_ownership: Option<Vec<String>> = ownership.map(without_owner);
 
     let mut seeds: BTreeMap<Key, Seed> = BTreeMap::new();
     let mut queue: VecDeque<Work> = VecDeque::new();
-    seed_handlers(&data, &fields, &mut seeds, &mut queue, ownership);
+    seed_handlers(
+        &data,
+        &fields,
+        &mut seeds,
+        &mut queue,
+        body_ownership.as_deref(),
+    );
 
     let mut out = Vec::new();
 
@@ -74,7 +84,7 @@ pub(crate) fn run(
             parsed: &item.parsed,
             dependencies: &project.dependencies,
         };
-        let cfg = Cfg::build(work.body.block());
+        let cfg = Cfg::build_with_player(work.body.block(), work.state.player().cloned());
         let states = cfg.analyze(work.state);
 
         for (id, state) in states.iter().enumerate() {
@@ -130,10 +140,14 @@ pub(crate) fn run(
                 file: target,
                 start: start(&function.body),
             };
-            let guarded = work.guarded
-                || ownership.is_some_and(|sanitizers| {
-                    crate::guard::has_ownership_check(&function.body, sanitizers)
-                });
+            let guarded = is_guarded(
+                work.guarded,
+                &work.body,
+                function,
+                body_ownership.as_deref(),
+                ownership,
+                call,
+            );
             let changed = if let Some(existing) = seeds.get_mut(&key) {
                 let state_changed = existing.state.join(&next);
                 let guard_changed = existing.guarded && !guarded;
@@ -165,12 +179,37 @@ pub(crate) fn run(
     out
 }
 
+fn without_owner(sanitizers: &[String]) -> Vec<String> {
+    sanitizers
+        .iter()
+        .filter(|name| !name.eq_ignore_ascii_case("owner"))
+        .cloned()
+        .collect()
+}
+
+fn is_guarded(
+    already: bool,
+    body: &FunctionBody,
+    function: &cross::Function,
+    body_ownership: Option<&[String]>,
+    ownership: Option<&[String]>,
+    call: &FunctionCall,
+) -> bool {
+    let callee_body = body_ownership
+        .is_some_and(|sanitizers| crate::guard::has_ownership_check(&function.body, sanitizers));
+    let caller = ownership.is_some_and(|sanitizers| {
+        let span = call.start_position().map_or(usize::MAX, Position::bytes);
+        crate::guard::has_ownership_check_before(body, span, sanitizers)
+    });
+    already || callee_body || caller
+}
+
 fn seed_handlers(
     data: &[Option<cross::FileData>],
     fields: &BTreeMap<String, usize>,
     seeds: &mut BTreeMap<Key, Seed>,
     queue: &mut VecDeque<Work>,
-    ownership: Option<&[String]>,
+    body_ownership: Option<&[String]>,
 ) {
     for (file, item) in data.iter().enumerate() {
         let Some(item) = item else {
@@ -178,7 +217,7 @@ fn seed_handlers(
         };
 
         for handler in plut_taint::handlers(&item.parsed.ast) {
-            let guarded = ownership.is_some_and(|sanitizers| {
+            let guarded = body_ownership.is_some_and(|sanitizers| {
                 crate::guard::has_ownership_check(&handler.body, sanitizers)
             });
             enqueue(file, handler, guarded, seeds, queue);
@@ -196,7 +235,7 @@ fn seed_handlers(
             } else {
                 1
             };
-            let guarded = ownership.is_some_and(|sanitizers| {
+            let guarded = body_ownership.is_some_and(|sanitizers| {
                 crate::guard::has_ownership_check(&function.body, sanitizers)
             });
             enqueue(

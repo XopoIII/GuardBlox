@@ -17,7 +17,9 @@ use plut_syntax::full_moon::ast::{
     Assignment, Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix, Var,
 };
 use plut_syntax::full_moon::node::Node as NodeTrait;
-use plut_taint::{Binding, Cfg, Node, State, Tags, TaintValue, condition, handlers, transfer};
+use plut_taint::{
+    Binding, Cfg, Node, Sanitizer, State, Tags, TaintValue, condition, handlers, transfer,
+};
 
 use crate::{ContextMask, FileCtx, Rule, RuleMeta, finding, with_remediation};
 
@@ -54,14 +56,16 @@ impl Rule for Gb118 {
         }
 
         let sanitizers: Vec<String> = SANITIZERS.iter().map(|name| (*name).to_owned()).collect();
+        let body_sanitizers = without_owner(&sanitizers);
         let mut out: Vec<Finding> = Vec::new();
 
         for handler in handlers(&ctx.parsed.ast) {
-            if crate::guard::has_ownership_check(&handler.body, &sanitizers) {
+            if crate::guard::has_ownership_check(&handler.body, &body_sanitizers) {
                 continue;
             }
 
-            let cfg = Cfg::build(handler.body.block());
+            let player = handler.player.clone().map(Binding::new);
+            let cfg = Cfg::build_with_player(handler.body.block(), player);
             let states = cfg.analyze(handler.initial_state());
 
             for (id, state) in states.iter().enumerate() {
@@ -102,6 +106,16 @@ pub fn check_project(
     });
     out.dedup_by(|left, right| left.path == right.path && left.span == right.span);
     out
+}
+
+/// The body-level guard list without `owner`: ownership is checked per sink through the
+/// CFG fact, so a check after the sink does not suppress it.
+fn without_owner(sanitizers: &[String]) -> Vec<String> {
+    sanitizers
+        .iter()
+        .filter(|name| !name.eq_ignore_ascii_case("owner"))
+        .cloned()
+        .collect()
 }
 
 fn project_sink(ctx: &FileCtx<'_>, node: &Node<'_>, state: &State, guarded: bool) -> Vec<Finding> {
@@ -200,7 +214,9 @@ fn unparent_sink(assignment: &Assignment, state: &State) -> Option<(Span, String
         }
         // A local such as `local item = Items[id]` carries the selection on its own
         // binding; an inline `Items[id].Parent` carries it on the indexed key.
-        if receiver.tags.contains(Tags::CLIENT_SELECTED) {
+        if receiver.tags.contains(Tags::CLIENT_SELECTED)
+            && !state.is_sanitized(&binding, Sanitizer::Owner)
+        {
             return Some((span_of_node(variable)?, binding.as_str().to_owned()));
         }
     }
@@ -276,7 +292,9 @@ fn destroy_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {
                     value = transfer::children(value);
                     "the child list".clone_into(&mut label);
                 } else if is_destroy(&name) {
-                    if value.tags.contains(Tags::CLIENT_SELECTED) {
+                    if value.tags.contains(Tags::CLIENT_SELECTED)
+                        && !state.is_sanitized(&binding, Sanitizer::Owner)
+                    {
                         return Some((span_of(call)?, label));
                     }
                     return None;

@@ -5,13 +5,29 @@
 //! markers? A plain mention in a log line does not count, because it is not a branch.
 
 use plut_syntax::full_moon::ast::{FunctionBody, FunctionCall, If, Prefix};
+use plut_syntax::full_moon::node::Node as NodeTrait;
 use plut_syntax::full_moon::visitors::{Visit, Visitor};
 
 /// Whether the body contains an ownership condition or assertion.
 pub(crate) fn has_ownership_check(body: &FunctionBody, sanitizers: &[String]) -> bool {
+    check(body, sanitizers, None)
+}
+
+/// Whether an ownership check appears before the byte offset. A caller's check only
+/// protects a callee when it runs before the call.
+pub(crate) fn has_ownership_check_before(
+    body: &FunctionBody,
+    before: usize,
+    sanitizers: &[String],
+) -> bool {
+    check(body, sanitizers, Some(before))
+}
+
+fn check(body: &FunctionBody, sanitizers: &[String], before: Option<usize>) -> bool {
     let mut collect = Collect {
         found: false,
         sanitizers,
+        before,
     };
     body.visit(&mut collect);
     collect.found
@@ -20,17 +36,27 @@ pub(crate) fn has_ownership_check(body: &FunctionBody, sanitizers: &[String]) ->
 struct Collect<'a> {
     found: bool,
     sanitizers: &'a [String],
+    before: Option<usize>,
+}
+
+impl Collect<'_> {
+    fn is_before(&self, node: &impl NodeTrait) -> bool {
+        self.before.is_none_or(|before| {
+            node.start_position()
+                .is_some_and(|position| position.bytes() < before)
+        })
+    }
 }
 
 impl Visitor for Collect<'_> {
     fn visit_if(&mut self, node: &If) {
-        if !self.found && matches(self, node.condition()) {
+        if !self.found && self.is_before(node) && matches(self, node.condition()) {
             self.found = true;
         }
     }
 
     fn visit_function_call(&mut self, call: &FunctionCall) {
-        if self.found {
+        if self.found || !self.is_before(call) {
             return;
         }
         let asserted = matches!(

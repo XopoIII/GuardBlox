@@ -165,6 +165,50 @@ fn fires_on_another_plot_selected_by_a_client_key() {
 }
 
 #[test]
+fn fires_when_the_owner_check_is_after_the_destroy() {
+    assert_eq!(
+        check(
+            "Remote.OnServerEvent:Connect(function(player, id)\n\
+             \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+             \titem:Destroy()\n\
+             \tif item.Owner.Value ~= player then return end\n\
+             end)"
+        ),
+        1
+    );
+}
+
+#[test]
+fn stays_quiet_when_the_owner_check_guards_the_destroy() {
+    assert_eq!(
+        check(
+            "Remote.OnServerEvent:Connect(function(player, id)\n\
+             \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+             \tif item.Owner.Value == player then\n\
+             \t\titem:Destroy()\n\
+             \tend\n\
+             end)"
+        ),
+        0
+    );
+}
+
+#[test]
+fn fires_when_the_owner_check_is_for_another_object() {
+    assert_eq!(
+        check(
+            "Remote.OnServerEvent:Connect(function(player, id)\n\
+             \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+             \tlocal other = ServerStorage.Items:FindFirstChild(id)\n\
+             \tif other.Owner.Value ~= player then return end\n\
+             \titem:Destroy()\n\
+             end)"
+        ),
+        1
+    );
+}
+
+#[test]
 fn fires_on_wait_for_child() {
     assert_eq!(
         check(

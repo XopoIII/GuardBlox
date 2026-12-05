@@ -81,6 +81,12 @@ impl State {
         self.player = Some(player);
     }
 
+    /// The handler's player parameter, if one was set.
+    #[must_use]
+    pub fn player(&self) -> Option<&Binding> {
+        self.player.as_ref()
+    }
+
     /// Whether a binding is the player parameter or a field under it.
     #[must_use]
     pub fn is_player_path(&self, binding: &Binding) -> bool {
