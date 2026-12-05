@@ -29,6 +29,8 @@ pub static GB906: RuleMeta = RuleMeta {
     id: "GB906",
     name: "client-value-written-to-saved-profile",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "a client value is written into a saved profile framework",
     default_enabled: false,

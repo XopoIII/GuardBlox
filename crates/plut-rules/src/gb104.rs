@@ -26,6 +26,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB104",
     name: "datastore-key-from-instance-name",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a DataStore key built from Player.Name can collide or lose data",
     default_enabled: true,

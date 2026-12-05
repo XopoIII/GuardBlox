@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB501",
     name: "client-script-kicks-player",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(863),
     contexts: ContextMask::CLIENT,
     summary: "client code calls Kick, which an exploiter can remove",
     default_enabled: true,

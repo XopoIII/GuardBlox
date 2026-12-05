@@ -31,6 +31,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB117",
     name: "vehicle-remote-without-ownership",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "a vehicle remote acts without checking that the player owns the vehicle",
     default_enabled: false,

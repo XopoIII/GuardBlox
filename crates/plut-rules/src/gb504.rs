@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB504",
     name: "client-script-hiding",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::CLIENT,
     summary: "client code hides a LocalScript instead of securing it",
     default_enabled: false,

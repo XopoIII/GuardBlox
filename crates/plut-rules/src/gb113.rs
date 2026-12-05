@@ -25,6 +25,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB113",
     name: "yield-before-state-commit",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a handler reads state, yields, then writes the same state without a lock",
     default_enabled: false,

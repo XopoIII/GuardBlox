@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB404",
     name: "find-first-child-without-check",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::ALL,
     summary: "FindFirstChild is indexed without checking for nil",
     default_enabled: false,

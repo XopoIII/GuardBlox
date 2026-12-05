@@ -16,6 +16,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB105",
     name: "remote-arg-sets-humanoid-state",
     severity: Severity::Error,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "a remote argument is written into Humanoid state",
     default_enabled: true,

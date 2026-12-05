@@ -28,6 +28,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB502",
     name: "executor-api-in-game-code",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(506),
     contexts: ContextMask::ALL,
     summary: "game code references an executor-only API",
     default_enabled: true,

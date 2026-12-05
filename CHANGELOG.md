@@ -1,5 +1,27 @@
 # Changelog
 
+## v2.3.0 - 2026-12-05
+
+Bandit-style adoption features: inline suppression, rule selection and discovery,
+confidence thresholds, and SARIF rule metadata.
+
+### Added
+
+- `-- nosec` and `-- plut-ignore` inline suppression, with optional rule IDs;
+  `-- plut-ignore-next-line` and `-- plut-ignore-file`. `GB000` is never suppressed.
+  `--show-suppressed` prints what was removed.
+- `--tests ID,ID` and `--skips ID,ID` on the command line.
+- `--min-confidence low|medium|high`.
+- `--list-rules` and `--explain ID`.
+- `plut init` creates a minimal `plut.toml` and `.plut/rules/`.
+- Confidence and CWE on every built-in rule; SARIF `tool.driver.rules` now carries rule
+  names, summaries, help URLs, default levels, confidence and CWE.
+- JSON schema 2 adds confidence and CWE to findings.
+
+### Changed
+
+- The human summary reports suppressed findings separately.
+
 ## v2.2.0 - 2026-12-05
 
 Custom rules get an AST and taint facts, and findings carry a confidence and CWE.

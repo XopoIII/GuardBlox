@@ -39,9 +39,16 @@ sanitizers = ["owner", "vehicletokens", "isdescendantof"]
 A rule that is not listed uses its default. `on` forces a rule on, `off` disables it. Any
 other value leaves the default in place.
 
+From the command line, `--tests GB101,GB201` runs only those built-in rules and
+`--skips GB204` disables a rule for this run. `--list-rules` prints every built-in ID with
+its severity, confidence, default and CWE; `--explain GB201` prints one rule's details and
+documentation URL.
+
 `PLUT_ALL_RULES=1` is a development switch that turns every built-in rule on, including
 the opt-in ones. It is for measuring a rule on a real project, not for a release gate.
 Custom rules are unaffected: they are on when the files are present.
+
+Run `plut init` once in a project to create a minimal `plut.toml` and `.plut/rules/`.
 
 ## Default exclusions
 

@@ -22,6 +22,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB114",
     name: "unvalidated-utf8-and-table-bomb",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a client string or table reaches a sink without a length or shape check",
     default_enabled: false,

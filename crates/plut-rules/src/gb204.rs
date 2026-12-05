@@ -16,6 +16,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB204",
     name: "environment-access",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(94),
     contexts: ContextMask::ALL,
     summary: "getfenv and setfenv hide code from every analysis tool",
     default_enabled: false,

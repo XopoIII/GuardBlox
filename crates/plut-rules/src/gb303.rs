@@ -23,6 +23,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB303",
     name: "shared-module-touches-server-api",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SHARED_ONLY,
     summary: "a shared module names a server-only service",
     // Library repositories deliberately ship server modules through ReplicatedStorage, so

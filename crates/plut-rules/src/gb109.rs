@@ -16,6 +16,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB109",
     name: "client-value-sets-transform",
     severity: Severity::Error,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "a remote argument is written into a transform or a velocity",
     default_enabled: true,

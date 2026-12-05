@@ -18,6 +18,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB107",
     name: "remote-arg-indexes-a-write",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a client value is the index of a table write",
     default_enabled: false,

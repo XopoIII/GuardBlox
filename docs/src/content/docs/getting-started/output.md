@@ -18,10 +18,11 @@ fix. The last line is the file count and the tally.
 plut --format json
 ```
 
-A versioned document with `schema`, `files` and `findings`. Each finding carries its rule,
-severity, path, line and column, byte span, message and optional help, exploit and
-remediation. The schema version moves whenever a field is removed or changes meaning;
-additive fields do not bump it.
+A versioned document with `schema`, `files` and `findings`. Schema 2 adds `confidence`
+and optional `cwe` to each finding. A finding carries its rule, severity, confidence,
+path, line and column, byte span, message and optional help, exploit and remediation. The
+schema version moves whenever a field is removed or changes meaning; additive fields do
+not bump it.
 
 ## SARIF
 
@@ -30,8 +31,9 @@ plut --format sarif > plut.sarif
 ```
 
 SARIF 2.1.0 for GitHub code scanning and any other SARIF consumer. Each result carries the
-rule ID, level, message and physical location. `exploit` and `remediation` are in the
-result's `properties` bag.
+rule ID, level, message, physical location, confidence, optional CWE, `exploit` and
+`remediation`. `tool.driver.rules` carries the rule name, summary, help URL and default
+level, so code scanning shows the catalog instead of bare IDs.
 
 ## Markdown
 
@@ -65,5 +67,20 @@ project that already has a backlog, then remove entries as they are fixed.
 ## Severity and exit
 
 `--deny` selects the level that fails the run: `info`, `warning` (default) or `error`.
+`--min-confidence` hides findings below `low`, `medium` or `high`; the default is `low`.
 Exit codes are `0` clean or baselined only, `1` findings at or above the deny level, `2`
 internal or usage error.
+
+## Suppression comments
+
+A reviewed finding can be suppressed in place:
+
+```lua
+loadstring(payload) -- nosec GB201
+loadstring(payload) -- plut-ignore GB201
+```
+
+`-- plut-ignore-next-line [IDs]` applies to the following line; `-- plut-ignore-file
+[IDs]` applies to the whole file. Without IDs, every rule on that line or in that file is
+suppressed. `GB000` is never suppressed. The summary reports the number suppressed, and
+`--show-suppressed` prints the suppressed findings.

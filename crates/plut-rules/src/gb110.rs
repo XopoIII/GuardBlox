@@ -27,6 +27,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB110",
     name: "untrusted-number-reaches-persistent-state",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a client-controlled number reaches DataStore without a NaN/Infinity check",
     default_enabled: false,

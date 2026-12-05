@@ -27,6 +27,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB118",
     name: "client-selected-instance-destroyed",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(639),
     contexts: ContextMask::SERVER,
     summary: "a server instance selected by a client key is destroyed or unparented without an ownership check",
     default_enabled: false,

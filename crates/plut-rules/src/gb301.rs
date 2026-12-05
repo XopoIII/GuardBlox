@@ -14,6 +14,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB301",
     name: "secret-in-client-code",
     severity: Severity::Error,
+    confidence: plut_core::Confidence::High,
+    cwe: Some(798),
     contexts: ContextMask::CLIENT.union(ContextMask::SHARED),
     summary: "a credential-shaped literal is in code that ships to every client",
     default_enabled: true,

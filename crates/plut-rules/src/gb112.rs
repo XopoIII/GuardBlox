@@ -25,6 +25,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB112",
     name: "missing-server-rate-limit",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(770),
     contexts: ContextMask::SERVER,
     summary: "a remote handler reaches an expensive server call without a per-player cooldown",
     default_enabled: false,

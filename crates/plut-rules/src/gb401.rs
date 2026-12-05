@@ -20,6 +20,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB401",
     name: "connection-without-disconnect",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::ALL,
     summary: "this file connects a signal and never disconnects it",
     default_enabled: false,

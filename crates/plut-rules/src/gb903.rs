@@ -16,6 +16,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB903",
     name: "process-receipt-bypasses-keepblox",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: Some(862),
     contexts: ContextMask::SERVER,
     summary: "KeepBlox is installed, but ProcessReceipt is assigned a direct handler",
     default_enabled: true,

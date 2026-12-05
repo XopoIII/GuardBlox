@@ -27,6 +27,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB503",
     name: "fragile-client-detection",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::CLIENT,
     summary: "a client detection rests on a signal an honest client can trip",
     default_enabled: false,

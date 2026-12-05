@@ -4,7 +4,7 @@ use plut_core::Finding;
 use serde_json::{Value, json};
 
 /// The schema version. Bumped only on a breaking change.
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
 /// Render findings as JSON.
 pub fn render(files: usize, findings: &[Finding]) -> Result<String, serde_json::Error> {

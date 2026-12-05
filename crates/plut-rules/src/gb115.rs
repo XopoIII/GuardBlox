@@ -25,6 +25,8 @@ static META: RuleMeta = RuleMeta {
     id: "GB115",
     name: "client-owned-character-state",
     severity: Severity::Warning,
+    confidence: plut_core::Confidence::Medium,
+    cwe: None,
     contexts: ContextMask::SERVER,
     summary: "a server decision reads a property the client owns",
     default_enabled: false,

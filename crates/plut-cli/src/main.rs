@@ -4,11 +4,13 @@ mod analyze;
 mod custom;
 mod drift;
 mod fix;
+mod init;
 mod lsp;
 mod mcp;
 mod metrics;
 mod place;
 mod studio;
+mod suppress;
 mod trace;
 mod virtual_project;
 
@@ -77,9 +79,50 @@ struct Cli {
     #[arg(long, requires = "fix_write")]
     allow_migration: bool,
 
+    /// Run only these rule IDs. May be repeated or comma-separated.
+    #[arg(long, value_delimiter = ',', value_name = "ID")]
+    tests: Vec<String>,
+
+    /// Skip these rule IDs. May be repeated or comma-separated.
+    #[arg(long, value_delimiter = ',', value_name = "ID")]
+    skips: Vec<String>,
+
+    /// Hide findings below this confidence.
+    #[arg(long, value_enum, default_value_t = ConfidenceLevel::Low)]
+    min_confidence: ConfidenceLevel,
+
+    /// List every built-in rule and exit.
+    #[arg(long)]
+    list_rules: bool,
+
+    /// Explain one built-in rule and exit.
+    #[arg(long, value_name = "ID")]
+    explain: Option<String>,
+
+    /// Print findings removed by a suppression comment.
+    #[arg(long)]
+    show_suppressed: bool,
+
     /// Print where the project model came from.
     #[arg(short, long)]
     verbose: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ConfidenceLevel {
+    Low,
+    Medium,
+    High,
+}
+
+impl From<ConfidenceLevel> for plut_core::Confidence {
+    fn from(level: ConfidenceLevel) -> Self {
+        match level {
+            ConfidenceLevel::Low => Self::Low,
+            ConfidenceLevel::Medium => Self::Medium,
+            ConfidenceLevel::High => Self::High,
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -96,6 +139,8 @@ enum Command {
     Trace(trace::Args),
     /// Analyze the scripts inside a .rbxl, .rbxlx, .rbxm or .rbxmx file.
     Place(place::Args),
+    /// Create a minimal plut.toml and a custom-rules directory.
+    Init(init::Args),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -139,6 +184,10 @@ impl From<Level> for Severity {
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
+    if cli.list_rules || cli.explain.is_some() {
+        return rules_info(&cli);
+    }
+
     match &cli.command {
         Some(Command::Mcp) => return mcp::serve(),
         Some(Command::Lsp) => return lsp::serve(),
@@ -170,6 +219,15 @@ fn main() -> ExitCode {
                 }
             };
         }
+        Some(Command::Init(args)) => {
+            return match init::run(args) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("plut: {error}");
+                    ExitCode::from(2)
+                }
+            };
+        }
         None => {}
     }
 
@@ -182,11 +240,82 @@ fn main() -> ExitCode {
     }
 }
 
+fn rule_infos() -> Vec<plut_report::sarif::RuleInfo> {
+    let mut rules: Vec<plut_report::sarif::RuleInfo> = plut_rules::all_meta()
+        .into_iter()
+        .map(|meta| plut_report::sarif::RuleInfo {
+            id: meta.id.to_owned(),
+            name: meta.name.to_owned(),
+            summary: meta.summary.to_owned(),
+            severity: meta.severity,
+            confidence: meta.confidence,
+            cwe: meta.cwe,
+        })
+        .collect();
+    rules.push(plut_report::sarif::RuleInfo {
+        id: "GB000".to_owned(),
+        name: "file-not-analyzed".to_owned(),
+        summary: "a file could not be read or parsed".to_owned(),
+        severity: plut_core::Severity::Error,
+        confidence: plut_core::Confidence::High,
+        cwe: None,
+    });
+    rules
+}
+
+fn rules_info(cli: &Cli) -> ExitCode {
+    if let Some(id) = &cli.explain {
+        let Some(meta) = plut_rules::all_meta()
+            .into_iter()
+            .find(|meta| meta.id.eq_ignore_ascii_case(id))
+        else {
+            eprintln!("plut: unknown rule '{id}'");
+            return ExitCode::from(2);
+        };
+
+        println!("{}  {}", meta.id, meta.name);
+        println!("severity: {}", meta.severity.as_str());
+        println!("confidence: {}", meta.confidence.as_str());
+        println!(
+            "default: {}",
+            if meta.default_enabled { "on" } else { "off" }
+        );
+        if let Some(cwe) = meta.cwe {
+            println!("cwe: {cwe}");
+        }
+        println!("{}", meta.summary);
+        println!(
+            "docs: https://xopoiii.github.io/Plut/rules/{}/",
+            meta.id.to_ascii_lowercase()
+        );
+        return ExitCode::SUCCESS;
+    }
+
+    println!(
+        "{:<8} {:<10} {:<8} {:<8} {:<5} NAME",
+        "ID", "SEVERITY", "CONF", "DEFAULT", "CWE"
+    );
+    for meta in plut_rules::all_meta() {
+        println!(
+            "{:<8} {:<10} {:<8} {:<8} {:<5} {}",
+            meta.id,
+            meta.severity.as_str(),
+            meta.confidence.as_str(),
+            if meta.default_enabled { "on" } else { "off" },
+            meta.cwe
+                .map_or_else(|| "-".to_owned(), |cwe| cwe.to_string()),
+            meta.name
+        );
+    }
+    ExitCode::SUCCESS
+}
+
 fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
     let started = Instant::now();
     let roots = roots(cli)?;
     let mut findings = Vec::new();
     let mut files = 0;
+    let mut suppressed_total = 0;
 
     for root in &roots {
         let config = Config::load(cli.config.as_deref(), root)?;
@@ -205,11 +334,17 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
         }
 
         files += project.files.len();
-        let switches = switches(&config);
+        let switches = switches_selected(&config, false, &cli.tests, &cli.skips);
         let rules = plut_rules::enabled(&switches);
         let mut root_findings = analyze::project(&project, &rules, &switches, &config);
         root_findings.extend(drift::check(&project, &switches));
         root_findings.extend(custom::check(&project, &config, &switches));
+
+        let suppressed = suppress::apply(root, &mut root_findings);
+        suppressed_total += suppressed.len();
+        if cli.show_suppressed && !suppressed.is_empty() {
+            print!("{}", plut_report::human::render(&suppressed));
+        }
 
         if cli.fix {
             let report = fix::apply_root(
@@ -227,6 +362,9 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
 
         findings.extend(root_findings);
     }
+
+    let minimum = plut_core::Confidence::from(cli.min_confidence);
+    findings.retain(|finding| finding.confidence >= minimum);
 
     findings.sort_by(|left, right| {
         left.path
@@ -269,6 +407,7 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
 
     let mut tally = Tally::new(files, &findings);
     tally.baselined = baselined.len();
+    tally.suppressed = suppressed_total;
     emit(
         cli.format.into(),
         files,
@@ -305,7 +444,7 @@ fn emit(
             }
         }
         plut_report::Format::Sarif => {
-            if let Ok(text) = plut_report::sarif::render(findings) {
+            if let Ok(text) = plut_report::sarif::render_with_rules(findings, &rule_infos()) {
                 println!("{text}");
             }
         }
@@ -326,14 +465,38 @@ pub(crate) fn switches(config: &Config) -> BTreeMap<String, String> {
 
 /// Rule switches with an explicit `--all-rules` flag in addition to the environment.
 pub(crate) fn switches_with(config: &Config, force_all: bool) -> BTreeMap<String, String> {
+    switches_selected(config, force_all, &[], &[])
+}
+
+/// Rule switches with CLI test/skip selection.
+pub(crate) fn switches_selected(
+    config: &Config,
+    force_all: bool,
+    tests: &[String],
+    skips: &[String],
+) -> BTreeMap<String, String> {
     let all = force_all
         || std::env::var("PLUT_ALL_RULES").is_ok_and(|value| value == "1" || value == "true");
 
-    if all {
+    let mut switches = if all || !tests.is_empty() {
         plut_rules::all_on()
     } else {
         config.rules.clone()
+    };
+
+    if !tests.is_empty() {
+        for value in switches.values_mut() {
+            "off".clone_into(value);
+        }
+        for id in tests {
+            switches.insert(id.clone(), "on".to_owned());
+        }
     }
+    for id in skips {
+        switches.insert(id.clone(), "off".to_owned());
+    }
+
+    switches
 }
 
 fn roots(cli: &Cli) -> Result<Vec<PathBuf>, plut_core::Error> {
@@ -387,5 +550,25 @@ fn print_context(project: &Project) {
             file.run_context.as_str(),
             width = width
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Config, switches_selected};
+
+    #[test]
+    fn tests_select_only_the_named_rules() {
+        let config = Config::default();
+        let switches = switches_selected(&config, false, &["GB201".to_owned()], &[]);
+        assert_eq!(switches.get("GB201").map(String::as_str), Some("on"));
+        assert_eq!(switches.get("GB101").map(String::as_str), Some("off"));
+    }
+
+    #[test]
+    fn skips_turn_a_rule_off() {
+        let config = Config::default();
+        let switches = switches_selected(&config, false, &[], &["GB204".to_owned()]);
+        assert_eq!(switches.get("GB204").map(String::as_str), Some("off"));
     }
 }
