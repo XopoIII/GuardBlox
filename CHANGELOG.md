@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v2.1.2 - 2026-12-05
+
+A patch release for the self-owned lookup-key precision fix and a wider measurement pass:
+four new GB118 public positives, two GB117 vehicle frameworks outside A-Chassis, and
+fourteen small games in the precision corpus.
+
 
 ### Added
 
