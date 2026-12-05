@@ -16,15 +16,19 @@ use std::collections::{BTreeMap, VecDeque};
 use plut_core::{Finding, Project, SourceFile};
 use plut_syntax::LexedFile;
 use plut_syntax::full_moon::ast::{
-    Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Stmt, Suffix,
+    Call, Expression, FunctionArgs, FunctionBody, FunctionCall, LastStmt, Suffix,
 };
 use plut_syntax::full_moon::node::Node as _;
 use plut_syntax::full_moon::tokenizer::Position;
+use plut_syntax::full_moon::visitors::{Visit, Visitor};
 use plut_taint::{Binding, Cfg, Node, State, TaintValue, condition, transfer};
 
 use crate::FileCtx;
 use crate::gb103::resolve;
 use crate::gb113::cross;
+
+/// The sink callback shared by the per-node walk.
+type Sink = fn(&FileCtx<'_>, &Node<'_>, &State, bool) -> Vec<Finding>;
 
 /// A function body reached during the walk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -33,16 +37,30 @@ struct Key {
     start: usize,
 }
 
+#[derive(Clone)]
 struct Seed {
     state: State,
     guarded: bool,
 }
 
+#[derive(Clone)]
 struct Work {
     key: Key,
+    name: Option<String>,
     body: FunctionBody,
     state: State,
     guarded: bool,
+}
+
+/// The immutable context shared by the two worklist passes.
+#[derive(Clone, Copy)]
+struct Pass<'a> {
+    data: &'a [Option<cross::FileData>],
+    project: &'a Project,
+    fields: &'a BTreeMap<String, usize>,
+    ownership: Option<&'a [String]>,
+    body_ownership: Option<&'a [String]>,
+    summaries: Option<&'a BTreeMap<String, TaintValue>>,
 }
 
 /// Run `sink` over every node reachable from a remote handler. The sink returns the
@@ -53,8 +71,9 @@ struct Work {
 pub(crate) fn run(
     project: &Project,
     sources: &[(SourceFile, LexedFile)],
-    sink: fn(&FileCtx<'_>, &Node<'_>, &State, bool) -> Vec<Finding>,
+    sink: Sink,
     ownership: Option<&[String]>,
+    summaries: bool,
 ) -> Vec<Finding> {
     let files: Vec<&SourceFile> = sources.iter().map(|(file, _)| file).collect();
     let index = resolve::Index::build(project, &files);
@@ -72,111 +91,204 @@ pub(crate) fn run(
         body_ownership.as_deref(),
     );
 
+    let pass = Pass {
+        data: &data,
+        project,
+        fields: &fields,
+        ownership,
+        body_ownership: body_ownership.as_deref(),
+        summaries: None,
+    };
+
+    if !summaries {
+        let mut collected = BTreeMap::new();
+        return run_pass(&pass, &mut seeds, &mut queue, Some(sink), &mut collected);
+    }
+
+    let initial_seeds = seeds.clone();
+    let initial_queue = queue.clone();
+    let mut collected = BTreeMap::new();
+    run_pass(&pass, &mut seeds, &mut queue, None, &mut collected);
+    seeds = initial_seeds;
+    queue = initial_queue;
+    let pass = Pass {
+        summaries: Some(&collected),
+        ..pass
+    };
+    let mut ignored = BTreeMap::new();
+    run_pass(&pass, &mut seeds, &mut queue, Some(sink), &mut ignored)
+}
+
+// The worklist loop reads better as one function: every branch touches the same queues
+// and seed map, and splitting it would pass eight mutable locals through a helper.
+#[allow(clippy::too_many_lines)]
+fn run_pass(
+    pass: &Pass<'_>,
+    seeds: &mut BTreeMap<Key, Seed>,
+    queue: &mut VecDeque<Work>,
+    sink: Option<Sink>,
+    collected: &mut BTreeMap<String, TaintValue>,
+) -> Vec<Finding> {
     let mut out = Vec::new();
 
     while let Some(work) = queue.pop_front() {
-        let Some(item) = data.get(work.key.file).and_then(Option::as_ref) else {
+        let Some(item) = pass.data.get(work.key.file).and_then(Option::as_ref) else {
             continue;
         };
 
         let ctx = FileCtx {
             file: &item.source,
             parsed: &item.parsed,
-            dependencies: &project.dependencies,
+            dependencies: &pass.project.dependencies,
         };
-        let cfg = Cfg::build_with_player(work.body.block(), work.state.player().cloned());
-        let states = cfg.analyze(work.state);
+        let mut state = work.state;
+        if let Some(summaries) = pass.summaries {
+            state.set_summaries(summaries.clone());
+        }
+        let cfg = Cfg::build_with_player(work.body.block(), state.player().cloned());
+        let states = cfg.analyze(state);
+
+        if let Some(name) = &work.name {
+            let returned = return_taint(&cfg, &states);
+            collected
+                .entry(name.clone())
+                .and_modify(|value| *value = value.join(returned))
+                .or_insert(returned);
+        }
 
         for (id, state) in states.iter().enumerate() {
             let Some(state) = state else {
                 continue;
             };
 
-            out.extend(sink(&ctx, cfg.node(id), state, work.guarded));
+            if let Some(sink) = sink {
+                out.extend(sink(&ctx, cfg.node(id), state, work.guarded));
+            }
 
-            let Node::Stmt(Stmt::FunctionCall(call)) = cfg.node(id) else {
-                continue;
-            };
-            let Some((target, function, info)) =
-                cross::resolve_ast(&data, &fields, work.key.file, call)
-            else {
-                continue;
-            };
+            for call in calls_in_node(cfg.node(id)) {
+                let Some(info) = cross::call_info(&call, &[]) else {
+                    continue;
+                };
+                let Some((target, function)) =
+                    cross::resolve_call(pass.data, pass.fields, work.key.file, &info)
+                else {
+                    continue;
+                };
 
-            let mut next = State::default();
-            let mut seeded = false;
+                let mut next = State::default();
+                let mut seeded = false;
 
-            for (position, argument) in call_arguments(call).iter().enumerate() {
-                let taint = transfer::expression(argument, state);
-                if !taint.is_tainted() {
+                for (position, argument) in call_arguments(&call).iter().enumerate() {
+                    let taint = transfer::expression(argument, state);
+                    if !taint.is_tainted() {
+                        continue;
+                    }
+
+                    // A method call receives the receiver as the implicit first parameter.
+                    let slot = if info.method.is_some() {
+                        position + 1
+                    } else {
+                        position
+                    };
+
+                    if let Some(name) = function.params.get(slot) {
+                        let parameter = Binding::new(name.clone());
+                        next.assign(&parameter, TaintValue::tainted(taint.tags));
+
+                        // A check in the caller still protects the callee parameter.
+                        if let Some(binding) = condition::binding_of(argument) {
+                            next.copy_sanitizers(&binding, &parameter);
+                        }
+
+                        seeded = true;
+                    }
+                }
+
+                if !seeded {
                     continue;
                 }
 
-                // A method call receives the receiver as the implicit first parameter.
-                let slot = if info.method.is_some() {
-                    position + 1
+                let key = Key {
+                    file: target,
+                    start: start(&function.body),
+                };
+                let guarded = is_guarded(
+                    work.guarded,
+                    &work.body,
+                    function,
+                    pass.body_ownership,
+                    pass.ownership,
+                    &call,
+                );
+                let changed = if let Some(existing) = seeds.get_mut(&key) {
+                    let state_changed = existing.state.join(&next);
+                    let guard_changed = existing.guarded && !guarded;
+                    existing.guarded &= guarded;
+                    state_changed || guard_changed
                 } else {
-                    position
+                    seeds.insert(
+                        key,
+                        Seed {
+                            state: next.clone(),
+                            guarded,
+                        },
+                    );
+                    true
                 };
 
-                if let Some(name) = function.params.get(slot) {
-                    let parameter = Binding::new(name.clone());
-                    next.assign(&parameter, TaintValue::tainted(taint.tags));
-
-                    // A check in the caller still protects the callee parameter.
-                    if let Some(binding) = condition::binding_of(argument) {
-                        next.copy_sanitizers(&binding, &parameter);
-                    }
-
-                    seeded = true;
+                if changed {
+                    let seed = &seeds[&key];
+                    queue.push_back(Work {
+                        key,
+                        name: Some(function.name.clone()),
+                        body: function.body.clone(),
+                        state: seed.state.clone(),
+                        guarded: seed.guarded,
+                    });
                 }
-            }
-
-            if !seeded {
-                continue;
-            }
-
-            let key = Key {
-                file: target,
-                start: start(&function.body),
-            };
-            let guarded = is_guarded(
-                work.guarded,
-                &work.body,
-                function,
-                body_ownership.as_deref(),
-                ownership,
-                call,
-            );
-            let changed = if let Some(existing) = seeds.get_mut(&key) {
-                let state_changed = existing.state.join(&next);
-                let guard_changed = existing.guarded && !guarded;
-                existing.guarded &= guarded;
-                state_changed || guard_changed
-            } else {
-                seeds.insert(
-                    key,
-                    Seed {
-                        state: next.clone(),
-                        guarded,
-                    },
-                );
-                true
-            };
-
-            if changed {
-                let seed = &seeds[&key];
-                queue.push_back(Work {
-                    key,
-                    body: function.body.clone(),
-                    state: seed.state.clone(),
-                    guarded: seed.guarded,
-                });
             }
         }
     }
 
     out
+}
+
+struct CallCollect {
+    calls: Vec<FunctionCall>,
+}
+
+impl Visitor for CallCollect {
+    fn visit_function_call(&mut self, call: &FunctionCall) {
+        self.calls.push(call.clone());
+    }
+}
+
+/// Every call in one CFG node, including calls nested in assignments and conditions.
+fn calls_in_node(node: &Node<'_>) -> Vec<FunctionCall> {
+    let mut collect = CallCollect { calls: Vec::new() };
+    match node {
+        Node::Stmt(statement) => statement.visit(&mut collect),
+        Node::Condition(expression) => expression.visit(&mut collect),
+        Node::Last(statement) => statement.visit(&mut collect),
+        _ => {}
+    }
+    collect.calls
+}
+
+/// The taint of every `return` in one function, joined into one summary.
+fn return_taint(cfg: &Cfg<'_>, states: &[Option<State>]) -> TaintValue {
+    let mut value = TaintValue::CLEAN;
+    for (id, state) in states.iter().enumerate() {
+        let Some(state) = state else {
+            continue;
+        };
+        if let Node::Last(LastStmt::Return(ret)) = cfg.node(id) {
+            for expression in ret.returns() {
+                value = value.join(transfer::expression(expression, state));
+            }
+        }
+    }
+    value
 }
 
 fn without_owner(sanitizers: &[String]) -> Vec<String> {
@@ -273,6 +385,7 @@ fn enqueue(
         if changed {
             queue.push_back(Work {
                 key,
+                name: None,
                 body: handler.body,
                 state: existing.state.clone(),
                 guarded: existing.guarded,
@@ -291,6 +404,7 @@ fn enqueue(
     );
     queue.push_back(Work {
         key,
+        name: None,
         body: handler.body,
         state,
         guarded,

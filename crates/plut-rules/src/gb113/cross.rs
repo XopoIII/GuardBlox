@@ -420,17 +420,3 @@ pub(crate) fn resolve_handler<'a>(
         },
     }
 }
-
-/// Resolve a call node against the project. The returned [`Call`] carries the receiver
-/// path and whether the call used method syntax, which tells the caller how arguments
-/// map onto parameters.
-pub(crate) fn resolve_ast<'a>(
-    data: &'a [Option<FileData>],
-    fields: &BTreeMap<String, usize>,
-    file: usize,
-    call: &FunctionCall,
-) -> Option<(usize, &'a Function, Call)> {
-    let info = call_info(call, &[])?;
-    let (target, function) = resolve_call(data, fields, file, &info)?;
-    Some((target, function, info))
-}

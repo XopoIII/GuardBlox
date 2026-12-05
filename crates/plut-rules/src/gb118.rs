@@ -98,7 +98,7 @@ pub fn check_project(
     }
 
     let sanitizers: Vec<String> = SANITIZERS.iter().map(|name| (*name).to_owned()).collect();
-    let mut out = crate::flow::run(project, sources, project_sink, Some(&sanitizers));
+    let mut out = crate::flow::run(project, sources, project_sink, Some(&sanitizers), true);
     out.sort_by(|left, right| {
         left.path
             .cmp(&right.path)

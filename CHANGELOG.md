@@ -13,6 +13,8 @@
 - A pinned `GB117` corpus: A-Chassis and seven public forks. The official project and six
   forks produce two findings each; one fork produces one; a guarded `Mobile` handler is the
   negative row.
+- `GB118` follows a helper's return value: `local item = getItem(id)` is reported when
+  `getItem` returns a client-selected instance and the call carries a tainted argument.
 
 ### Changed
 
@@ -21,6 +23,8 @@
 - `GB117` skips a handler that does not read the player or a client argument.
 - `GB117` requires an ownership check before the first call or assignment that can act
   on the car; a check after the action no longer suppresses the finding.
+- The project pass walks calls nested in assignments and conditions, and `GB118` runs a
+  two-pass return-summary analysis before the sink pass.
 
 ### Fixed
 

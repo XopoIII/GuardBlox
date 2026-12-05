@@ -64,6 +64,8 @@ pub struct State {
     sanitizers: BTreeMap<Binding, SanitizerSet>,
     /// The handler's player parameter. Every path under it is owned by that player.
     player: Option<Binding>,
+    /// Interprocedural return summaries, keyed by the callee name.
+    summaries: BTreeMap<String, TaintValue>,
 }
 
 impl State {
@@ -85,6 +87,17 @@ impl State {
     #[must_use]
     pub fn player(&self) -> Option<&Binding> {
         self.player.as_ref()
+    }
+
+    /// Install the interprocedural return summaries for this function.
+    pub fn set_summaries(&mut self, summaries: BTreeMap<String, TaintValue>) {
+        self.summaries = summaries;
+    }
+
+    /// The return summary of a callee, if one was computed.
+    #[must_use]
+    pub fn summary(&self, name: &str) -> Option<TaintValue> {
+        self.summaries.get(name).copied()
     }
 
     /// Whether a binding is the player parameter or a field under it.
@@ -237,6 +250,9 @@ impl State {
 
         if self.player.is_none() {
             self.player.clone_from(&other.player);
+        }
+        if self.summaries.is_empty() {
+            self.summaries.clone_from(&other.summaries);
         }
 
         *self != before

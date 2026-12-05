@@ -307,6 +307,15 @@ fn call_value(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -
         return TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED);
     }
 
+    // A resolved helper that returns a client-selected value makes its call site
+    // selected too: `local item = getItem(id); item:Destroy()`. The summary is only
+    // applied when the call carries tainted data, so a constant call stays clean.
+    if arguments.is_tainted()
+        && let Some(summary) = call_key(call).and_then(|name| state.summary(&name))
+    {
+        return summary;
+    }
+
     // An unknown call is not a proof of sanitization. Keep its result as
     // `Maybe` so a rule can decide whether the call is a known helper. A clean
     // ownership tag is preserved: it is a fact about the receiver, not taint.
@@ -315,6 +324,16 @@ fn call_value(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -
     } else {
         maybe_payload(arguments)
     }
+}
+
+fn call_key(call: &plut_syntax::full_moon::ast::FunctionCall) -> Option<String> {
+    if let Some(method) = call.suffixes().find_map(|suffix| match suffix {
+        Suffix::Call(Call::MethodCall(method)) => Some(method.name().token().to_string()),
+        _ => None,
+    }) {
+        return Some(method);
+    }
+    condition::call_path(call).last().cloned()
 }
 
 fn call_has_self_argument(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -> bool {
