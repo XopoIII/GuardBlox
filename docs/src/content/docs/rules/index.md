@@ -62,10 +62,16 @@ Every built-in rule, its default, and the page that states its false-positive bo
 | [LNB003](/Plut/rules/lnb003/) | luneblox-ssrf | error | on |
 | [LNB004](/Plut/rules/lnb004/) | luneblox-plaintext-transport | warning | on |
 | [LNB005](/Plut/rules/lnb005/) | luneblox-secret-logging | warning | on |
+| [LT001](/Plut/rules/lt001/) | lute-command-injection | error | on |
+| [LT002](/Plut/rules/lt002/) | lute-path-traversal | error | on |
+| [LT003](/Plut/rules/lt003/) | lute-ssrf | error | on |
+| [LT004](/Plut/rules/lt004/) | lute-plaintext-transport | warning | on |
+| [LT005](/Plut/rules/lt005/) | lute-secret-logging | warning | on |
 
 `GB` rules run on the `roblox` target unless the rule is runtime-agnostic. `LNB` rules run
-on the `luneblox` target. A rule is skipped when the project's targets do not include its
-own; `--list-rules` prints the targets of every rule.
+on the `luneblox` target and `LT` rules on the `lute` target. A rule is skipped when the
+project's targets do not include its own; `--list-rules` prints the targets of every
+rule.
 
 `PLUT_ALL_RULES=1 plut .` runs every built-in rule, including the opt-in ones.
 

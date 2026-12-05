@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/Plut@v2.6.0
+      - uses: XopoIII/Plut@v2.7.0
         with:
           path: .
           args: --format sarif
@@ -47,5 +47,5 @@ up on the workflow run page.
 
 ```yaml
       - run: rokit install
-      - uses: XopoIII/Plut@v2.6.0
+      - uses: XopoIII/Plut@v2.7.0
 ```

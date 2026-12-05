@@ -51,6 +51,7 @@ pub mod gb906;
 mod guard;
 pub mod idl;
 pub mod luneblox;
+pub mod lute;
 pub mod secrets;
 pub mod tokens;
 
@@ -260,6 +261,11 @@ static RULES: &[&dyn Rule] = &[
     &luneblox::Lnb003,
     &luneblox::Lnb004,
     &luneblox::Lnb005,
+    &lute::Lt001,
+    &lute::Lt002,
+    &lute::Lt003,
+    &lute::Lt004,
+    &lute::Lt005,
 ];
 
 /// The built-in rules, in report order.
@@ -277,6 +283,7 @@ pub fn targets_for(id: &str) -> TargetMask {
             TargetMask::ANY
         }
         "LNB001" | "LNB002" | "LNB003" | "LNB004" | "LNB005" => TargetMask::LUNEBLOX,
+        "LT001" | "LT002" | "LT003" | "LT004" | "LT005" => TargetMask::LUTE,
         _ => TargetMask::ROBLOX,
     }
 }
@@ -369,12 +376,22 @@ mod target_tests {
     }
 
     #[test]
-    fn luneblox_rules_run_only_on_the_luneblox_target() {
+    fn lune_rules_run_only_on_the_luneblox_target() {
         assert_eq!(targets_for("LNB001"), TargetMask::LUNEBLOX);
         let bare = enabled_for(&BTreeMap::new(), TargetMask::BARE);
         assert!(!bare.iter().any(|rule| rule.meta().id == "LNB001"));
         let luneblox = enabled_for(&BTreeMap::new(), TargetMask::LUNEBLOX);
         assert!(luneblox.iter().any(|rule| rule.meta().id == "LNB001"));
         assert!(!luneblox.iter().any(|rule| rule.meta().id == "GB101"));
+    }
+
+    #[test]
+    fn lute_rules_run_only_on_the_lute_target() {
+        assert_eq!(targets_for("LT001"), TargetMask::LUTE);
+        let luneblox = enabled_for(&BTreeMap::new(), TargetMask::LUNEBLOX);
+        assert!(!luneblox.iter().any(|rule| rule.meta().id == "LT001"));
+        let lute = enabled_for(&BTreeMap::new(), TargetMask::LUTE);
+        assert!(lute.iter().any(|rule| rule.meta().id == "LT001"));
+        assert!(!lute.iter().any(|rule| rule.meta().id == "GB101"));
     }
 }

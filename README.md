@@ -42,7 +42,7 @@ Nothing in the existing toolchain says a word about this file. Plut does.
 
 ## Status
 
-**v2.6.0.** The pipeline is complete: project model, run context, parsing,
+**v2.7.0.** The pipeline is complete: project model, run context, parsing,
 rules, all three output formats and the baseline. The built-in catalog plus `GB000` has
 shipped, each rule with tests and a stated false-positive boundary. A project can also add
 custom rules in Luau, with an AST and taint facts when it uses LuneBlox 0.14.0 or newer;
@@ -55,7 +55,7 @@ see [Custom rules](https://xopoiii.github.io/Plut/guides/custom-rules/).
 | File discovery, dependency and generated-code exclusion | done |
 | Parser (`full_moon`, Luau) | done |
 | Rule engine | done |
-| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB110`, `GB111`, `GB112`, `GB113`, `GB114`, `GB115`, `GB116`, `GB117`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905`, `GB906`; LuneBlox: `LNB001`-`LNB005` |
+| Rules | security: `GB101`, `GB102`, `GB103`, `GB104`, `GB105`, `GB109`, `GB201`, `GB202`, `GB301`, `GB302`, `GB304`, `GB307`, `GB501`, `GB502`, `GB901`, `GB903`, `GB910`, `GB911`, `GB921`; opt-in: `GB106`, `GB107`, `GB108`, `GB110`, `GB111`, `GB112`, `GB113`, `GB114`, `GB115`, `GB116`, `GB117`, `GB203`, `GB204`, `GB303`, `GB306`, `GB308`, `GB309`, `GB401`-`GB404`, `GB503`, `GB504`, `GB902`, `GB904`, `GB905`, `GB906`; LuneBlox: `LNB001`-`LNB005`; Lute: `LT001`-`LT005` |
 | Custom rules in Luau (LuneBlox) | done |
 | Human / JSON / SARIF output | done |
 | Baseline | done |
@@ -197,7 +197,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/Plut@v2.6.0
+      - uses: XopoIII/Plut@v2.7.0
         with:
           path: .
           args: --format sarif
@@ -373,7 +373,7 @@ badge, plus a baseline file for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.6.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.7.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 

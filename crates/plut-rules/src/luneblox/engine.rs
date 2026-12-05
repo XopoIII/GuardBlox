@@ -320,7 +320,7 @@ impl Visitor for Seeder<'_> {
 }
 
 fn expression_tainted(expression: &Expression, state: &State, resolver: &Resolver) -> bool {
-    if transfer::expression(expression, state).is_tainted() {
+    if is_source(expression, resolver) || transfer::expression(expression, state).is_tainted() {
         return true;
     }
     let mut visitor = Tainted {
