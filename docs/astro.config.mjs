@@ -108,6 +108,7 @@ const sidebar = [
 			'guides/place',
 			'guides/trace',
 			'guides/outside-roblox',
+			'guides/semantics',
 			'guides/coding-agents',
 			'guides/github-action',
 			'guides/custom-rules',
