@@ -57,8 +57,19 @@ impl RunContext {
 
     /// Resolve a file. The filename suffix wins over the service because
     /// `ReplicatedStorage/Foo.client.luau` is a client script in a shared container.
+    ///
+    /// `allow_path_guessing` is false in the plain model: an explicit `.server.luau` or
+    /// `.client.luau` suffix still sets the context, but `src/server` and `src/client`
+    /// directory names do not. A Lune project is not a Roblox project just because a
+    /// folder is called `server`.
     #[must_use]
     pub fn resolve(relative: &Path, instance_path: &str) -> Self {
+        Self::resolve_in(relative, instance_path, true)
+    }
+
+    /// Resolve a file, optionally allowing directory-name guessing. See [`resolve`](Self::resolve).
+    #[must_use]
+    pub fn resolve_in(relative: &Path, instance_path: &str, allow_path_guessing: bool) -> Self {
         let file_name = relative
             .file_name()
             .and_then(|name| name.to_str())
@@ -74,10 +85,7 @@ impl RunContext {
             return context;
         }
 
-        // A repository without a sourcemap still says where a file runs through its
-        // directories: `ServerScriptService/Foo.lua`, `src/server/Foo.luau`,
-        // `src/client/Foo.luau`. A service name wins over a generic folder.
-        if let Some(context) = Self::from_path(relative) {
+        if allow_path_guessing && let Some(context) = Self::from_path(relative) {
             return context;
         }
 
@@ -161,6 +169,18 @@ mod tests {
         assert_eq!(
             RunContext::resolve(Path::new("ReplicatedStorage/Foo.lua"), ""),
             RunContext::Shared
+        );
+    }
+
+    #[test]
+    fn plain_mode_does_not_guess_from_directories() {
+        assert_eq!(
+            RunContext::resolve_in(Path::new("src/server/Foo.luau"), "", false),
+            RunContext::Unknown
+        );
+        assert_eq!(
+            RunContext::resolve_in(Path::new("src/Foo.server.luau"), "", false),
+            RunContext::Server
         );
     }
 

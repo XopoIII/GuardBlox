@@ -24,6 +24,8 @@ pub fn run(args: &Args) -> Result<(), plut_core::Error> {
         let text = "[project]\n\
                     # auto generates a sourcemap with rojo when one is missing.\n\
                     sourcemap = \"auto\"\n\
+                    model = \"auto\"\n\
+                    targets = \"auto\"\n\
                     \n\
                     [custom]\n\
                     dir = \".plut/rules\"\n\

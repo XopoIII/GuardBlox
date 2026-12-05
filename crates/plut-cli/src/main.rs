@@ -9,6 +9,7 @@ mod lsp;
 mod mcp;
 mod metrics;
 mod place;
+mod project_cli;
 mod rules_cli;
 mod studio;
 mod suppress;
@@ -23,7 +24,7 @@ use std::time::Instant;
 use switches::switches_selected;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use plut_core::{Config, Project, Severity};
+use plut_core::{Config, ModelSource, Project, Severity};
 use plut_report::{Tally, baseline};
 
 /// Security analysis for Luau and Roblox projects.
@@ -49,6 +50,14 @@ struct Cli {
     /// Use this sourcemap instead of looking for one.
     #[arg(long, value_name = "FILE")]
     sourcemap: Option<PathBuf>,
+
+    /// Project model: auto, rojo or plain. Defaults to plut.toml.
+    #[arg(long, value_enum)]
+    model: Option<ModelLevel>,
+
+    /// Runtime semantics: roblox, lute, lune or bare. May be repeated.
+    #[arg(long, value_enum, value_name = "TARGET")]
+    target: Vec<TargetLevel>,
 
     /// Baseline file, relative to the working directory.
     #[arg(long, value_name = "FILE")]
@@ -116,6 +125,42 @@ enum ConfidenceLevel {
     Low,
     Medium,
     High,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ModelLevel {
+    Auto,
+    Rojo,
+    Plain,
+}
+
+impl From<ModelLevel> for plut_core::Model {
+    fn from(level: ModelLevel) -> Self {
+        match level {
+            ModelLevel::Auto => Self::Auto,
+            ModelLevel::Rojo => Self::Rojo,
+            ModelLevel::Plain => Self::Plain,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum TargetLevel {
+    Roblox,
+    Lute,
+    Lune,
+    Bare,
+}
+
+impl From<TargetLevel> for plut_core::Target {
+    fn from(level: TargetLevel) -> Self {
+        match level {
+            TargetLevel::Roblox => Self::Roblox,
+            TargetLevel::Lute => Self::Lute,
+            TargetLevel::Lune => Self::Lune,
+            TargetLevel::Bare => Self::Bare,
+        }
+    }
 }
 
 impl From<ConfidenceLevel> for plut_core::Confidence {
@@ -243,6 +288,7 @@ fn main() -> ExitCode {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
     let started = Instant::now();
     let roots = roots(cli)?;
@@ -251,27 +297,34 @@ fn run(cli: &Cli) -> Result<ExitCode, plut_core::Error> {
     let mut suppressed_total = 0;
 
     for root in &roots {
-        let config = Config::load(cli.config.as_deref(), root)?;
+        let mut config = Config::load(cli.config.as_deref(), root)?;
+        if let Some(model) = cli.model {
+            config.project.model = model.into();
+        }
         let project = Project::load(root, &config, cli.sourcemap.as_deref(), !cli.no_generate)?;
 
         for note in &project.notes {
             eprintln!("plut: {note}");
         }
 
+        let targets =
+            rules_cli::resolve_targets(&config, project.model == ModelSource::Plain, &cli.target);
+        let target_mask = plut_rules::TargetMask::from_targets(&targets);
+
         if cli.verbose {
-            print_model(&project);
+            project_cli::print_model(&project, &targets);
         }
 
         if cli.print_context {
-            print_context(&project);
+            project_cli::print_context(&project);
         }
 
         files += project.files.len();
         let switches = switches_selected(&config, false, &cli.tests, &cli.skips);
-        let rules = plut_rules::enabled(&switches);
-        let mut root_findings = analyze::project(&project, &rules, &switches, &config);
+        let rules = plut_rules::enabled_for(&switches, target_mask);
+        let mut root_findings = analyze::project(&project, &rules, &switches, &config, target_mask);
         root_findings.extend(drift::check(&project, &switches));
-        root_findings.extend(custom::check(&project, &config, &switches));
+        root_findings.extend(custom::check(&project, &config, &switches, &targets));
 
         let suppressed = suppress::apply(root, &mut root_findings);
         suppressed_total += suppressed.len();
@@ -401,45 +454,4 @@ fn roots(cli: &Cli) -> Result<Vec<PathBuf>, plut_core::Error> {
         .into_iter()
         .map(|path| std::fs::canonicalize(&path).map_err(|_| plut_core::Error::NotFound(path)))
         .collect()
-}
-
-fn print_model(project: &Project) {
-    let counts = project.context_counts();
-    println!("model: {}", project.model.describe());
-    println!(
-        "contexts: server {}, client {}, shared {}, unknown {}",
-        counts[0], counts[1], counts[2], counts[3]
-    );
-    if project.generated > 0 {
-        println!("generated: {} files not analyzed", project.generated);
-    }
-    println!(
-        "rules: {} (engine {}), taint {}",
-        plut_rules::registry().len(),
-        env!("CARGO_PKG_VERSION"),
-        plut_taint::VERSION
-    );
-}
-
-fn print_context(project: &Project) {
-    let width = project
-        .files
-        .iter()
-        .map(|file| file.relative.to_string_lossy().chars().count())
-        .max()
-        .unwrap_or(0);
-
-    for file in &project.files {
-        let relative = file.relative.to_string_lossy();
-        let instance = if file.instance_path.is_empty() {
-            "-"
-        } else {
-            file.instance_path.as_str()
-        };
-        println!(
-            "{:<7} {relative:<width$}  {instance}",
-            file.run_context.as_str(),
-            width = width
-        );
-    }
 }

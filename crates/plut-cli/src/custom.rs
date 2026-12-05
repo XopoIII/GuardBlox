@@ -27,13 +27,14 @@ pub fn check(
     project: &Project,
     config: &Config,
     switches: &BTreeMap<String, String>,
+    targets: &[plut_core::Target],
 ) -> Vec<Finding> {
     let rules = discover(project, config);
     if rules.is_empty() {
         return Vec::new();
     }
 
-    match run(project, config, switches, &rules) {
+    match run(project, config, switches, &rules, targets) {
         Ok(findings) => findings,
         Err(note) => {
             eprintln!("plut: {note}");
@@ -62,19 +63,26 @@ fn run(
     config: &Config,
     switches: &BTreeMap<String, String>,
     rules: &[PathBuf],
+    targets: &[plut_core::Target],
 ) -> Result<Vec<Finding>, String> {
     let workspace = Workspace::new()?;
     let runner = workspace.write("custom_runner.luau", RUNNER)?;
     let manifest = workspace.write(
         "manifest.json",
-        &manifest(project, rules, switches).to_string(),
+        &manifest(project, rules, switches, targets).to_string(),
     )?;
 
     let stdout = execute(config, &runner, &manifest, &project.root)?;
     parse(project, &stdout)
 }
 
-fn manifest(project: &Project, rules: &[PathBuf], switches: &BTreeMap<String, String>) -> Value {
+fn manifest(
+    project: &Project,
+    rules: &[PathBuf],
+    switches: &BTreeMap<String, String>,
+    targets: &[plut_core::Target],
+) -> Value {
+    let file_targets: Vec<&str> = targets.iter().map(|target| target.as_str()).collect();
     let files: Vec<Value> = project
         .files
         .iter()
@@ -89,7 +97,7 @@ fn manifest(project: &Project, rules: &[PathBuf], switches: &BTreeMap<String, St
                 "path": file.path.to_string_lossy(),
                 "relative": file.relative.to_string_lossy(),
                 "context": file.run_context.as_str(),
-                "targets": ["roblox"],
+                "targets": file_targets.clone(),
                 "taint": taint,
             })
         })
@@ -118,7 +126,7 @@ fn manifest(project: &Project, rules: &[PathBuf], switches: &BTreeMap<String, St
             "capabilities": ["ast", "taint"],
         },
         "model": "rojo",
-        "targets": ["roblox"],
+        "targets": file_targets.clone(),
         "files": files,
         "rules": rules,
         "switches": switches,
@@ -385,7 +393,7 @@ mod tests {
     use std::path::PathBuf;
     use std::process::Command;
 
-    use plut_core::{Config, FileKind, ModelSource, Project, RunContext, SourceFile};
+    use plut_core::{Config, FileKind, ModelSource, Project, RunContext, SourceFile, Target};
 
     use super::span_for;
 
@@ -455,7 +463,7 @@ return {
             notes: Vec::new(),
         };
 
-        let findings = super::check(&project, &config, &BTreeMap::new());
+        let findings = super::check(&project, &config, &BTreeMap::new(), &[Target::Roblox]);
         std::fs::remove_dir_all(&root).ok();
 
         assert_eq!(findings.len(), 1);

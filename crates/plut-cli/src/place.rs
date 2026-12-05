@@ -119,8 +119,14 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
     let root = args.file.parent().unwrap_or_else(|| Path::new("."));
     let config = Config::load(args.config.as_deref(), root)?;
     let switches = crate::switches::switches_with(&config, args.all_rules);
-    let rules = plut_rules::enabled(&switches);
-    let findings = analyze::project(&place.project, &rules, &switches, &config);
+    let rules = plut_rules::enabled_for(&switches, plut_rules::TargetMask::ROBLOX);
+    let findings = analyze::project(
+        &place.project,
+        &rules,
+        &switches,
+        &config,
+        plut_rules::TargetMask::ROBLOX,
+    );
 
     let files = place.project.files.len();
     let tally = Tally::new(files, &findings);

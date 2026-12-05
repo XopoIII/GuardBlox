@@ -56,6 +56,62 @@ pub mod tokens;
 use plut_core::{Finding, RunContext, Severity, SourceFile, Span};
 use plut_syntax::ParsedFile;
 
+/// The runtimes a rule applies to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TargetMask(u8);
+
+impl TargetMask {
+    pub const ROBLOX: Self = Self(0b0001);
+    pub const LUTE: Self = Self(0b0010);
+    pub const LUNE: Self = Self(0b0100);
+    pub const BARE: Self = Self(0b1000);
+    pub const ANY: Self = Self(0b1111);
+
+    /// Build a mask from a list of targets.
+    #[must_use]
+    pub fn from_targets(targets: &[plut_core::Target]) -> Self {
+        targets.iter().fold(Self(0), |mask, target| {
+            mask.union(match target {
+                plut_core::Target::Roblox => Self::ROBLOX,
+                plut_core::Target::Lute => Self::LUTE,
+                plut_core::Target::Lune => Self::LUNE,
+                plut_core::Target::Bare => Self::BARE,
+            })
+        })
+    }
+
+    /// The union of two masks.
+    #[must_use]
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Whether the masks share a target.
+    #[must_use]
+    pub const fn intersects(self, other: Self) -> bool {
+        self.0 & other.0 != 0
+    }
+
+    /// Whether the mask is empty.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// A short label for the rule catalog.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self.0 {
+            0b1111 => "any",
+            0b0001 => "roblox",
+            0b0010 => "lute",
+            0b0100 => "lune",
+            0b1000 => "bare",
+            _ => "mixed",
+        }
+    }
+}
+
 /// The set of run contexts a rule applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ContextMask(u8);
@@ -206,6 +262,18 @@ pub fn registry() -> &'static [&'static dyn Rule] {
     RULES
 }
 
+/// The runtimes a rule applies to. The generic Luau checks run anywhere; the rest are
+/// Roblox semantics and must not fire on a plain Lune or Lute project.
+#[must_use]
+pub fn targets_for(id: &str) -> TargetMask {
+    match id {
+        "GB201" | "GB202" | "GB203" | "GB204" | "GB304" | "GB308" | "GB401" | "GB402" | "GB403" => {
+            TargetMask::ANY
+        }
+        _ => TargetMask::ROBLOX,
+    }
+}
+
 /// Every built-in rule description, including the project-level rules that are not in
 /// [`registry`]. Used by `--list-rules`, `--explain` and SARIF metadata.
 #[must_use]
@@ -260,4 +328,36 @@ pub fn enabled(switches: &std::collections::BTreeMap<String, String>) -> Vec<&'s
             }
         })
         .collect()
+}
+
+/// The rules that should run for these targets.
+#[must_use]
+pub fn enabled_for(
+    switches: &std::collections::BTreeMap<String, String>,
+    targets: TargetMask,
+) -> Vec<&'static dyn Rule> {
+    enabled(switches)
+        .into_iter()
+        .filter(|rule| targets_for(rule.meta().id).intersects(targets))
+        .collect()
+}
+
+#[cfg(test)]
+mod target_tests {
+    use super::{TargetMask, enabled_for, targets_for};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn generic_rules_run_everywhere_and_roblox_rules_do_not() {
+        assert!(targets_for("GB201").intersects(TargetMask::BARE));
+        assert!(!targets_for("GB101").intersects(TargetMask::BARE));
+        assert!(targets_for("GB101").intersects(TargetMask::ROBLOX));
+    }
+
+    #[test]
+    fn enabling_for_bare_keeps_only_generic_rules() {
+        let rules = enabled_for(&BTreeMap::new(), TargetMask::BARE);
+        assert!(rules.iter().any(|rule| rule.meta().id == "GB201"));
+        assert!(!rules.iter().any(|rule| rule.meta().id == "GB101"));
+    }
 }

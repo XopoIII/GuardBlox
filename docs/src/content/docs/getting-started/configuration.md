@@ -11,6 +11,13 @@ Plut reads `plut.toml` from the project root. Every section is optional.
 # Any other value is a path relative to the project root.
 sourcemap = "auto"
 
+# auto: rojo when a project file/sourcemap exists, otherwise plain.
+model = "auto"
+
+# auto: roblox for a Rojo/place model, bare for a plain tree.
+# Or an explicit list: ["roblox", "lune", "lute", "bare"].
+targets = "auto"
+
 [run]
 # Extra globs that are never analyzed.
 exclude = ["**/third_party/**"]
@@ -40,9 +47,10 @@ A rule that is not listed uses its default. `on` forces a rule on, `off` disable
 other value leaves the default in place.
 
 From the command line, `--tests GB101,GB201` runs only those built-in rules and
-`--skips GB204` disables a rule for this run. `--list-rules` prints every built-in ID with
-its severity, confidence, default and CWE; `--explain GB201` prints one rule's details and
-documentation URL.
+`--skips GB204` disables a rule for this run. `--model auto|rojo|plain` overrides the
+project model; `--target roblox` (repeatable) overrides the runtime targets. `--list-rules`
+prints every built-in ID with its severity, confidence, default, targets and CWE;
+`--explain GB201` prints one rule's details and documentation URL.
 
 `PLUT_ALL_RULES=1` is a development switch that turns every built-in rule on, including
 the opt-in ones. It is for measuring a rule on a real project, not for a release gate.
@@ -63,6 +71,12 @@ A file that declares itself generated is skipped and counted separately.
 
 ## Project model
 
+`model = "auto"` chooses Rojo when the project has `*.project.json` or `sourcemap.json`;
+otherwise it chooses `plain`. `model = "rojo"` forces the Rojo fallback chain;
+`model = "plain"` ignores sourcemaps and treats the tree as plain Luau.
+
+With Rojo:
+
 1. `--sourcemap FILE`.
 2. `[project] sourcemap`, when it is not `auto`.
 3. `rojo sourcemap`, cached under `.plut/`.
@@ -72,7 +86,25 @@ A file that declares itself generated is skipped and counted separately.
 
 The run context comes from the instance tree first and the filename suffix second; the
 suffix wins when both exist, because `ReplicatedStorage/Foo.client.luau` is a client script
-in a shared container.
+in a shared container. `plut place` and `plut studio` read the context from the place.
+
+In plain mode only an explicit `.server.luau` or `.client.luau` suffix sets the context.
+`src/server` and `src/client` directory names are not guessed: a Lune or Lute project is
+not a Roblox project just because a folder is called `server`.
+
+## Targets
+
+`targets = "auto"` means `roblox` for a Rojo/place model and `bare` for a plain tree.
+An explicit list is also accepted:
+
+```toml
+[project]
+targets = ["lune"]
+```
+
+`roblox` enables the trust-boundary rules; `lune` and `lute` are runtime semantics for
+standalone projects; `bare` keeps only runtime-agnostic Luau rules. A rule whose targets
+do not intersect the run is skipped.
 
 A `sourcemap.json` maps instance names and `className` onto file paths. It does not carry
 script properties, so it cannot provide `RunContext`. A filesystem scan therefore uses the

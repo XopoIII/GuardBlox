@@ -184,9 +184,19 @@ fn scan(path: &Path) -> Result<Value, String> {
     let config = Config::load(None, &root).map_err(|error| error.to_string())?;
     let project =
         plut_core::Project::load(&root, &config, None, true).map_err(|error| error.to_string())?;
-    let rules = plut_rules::enabled(&config.rules);
-    let mut findings = analyze::project(&project, &rules, &config.rules, &config);
-    findings.extend(crate::custom::check(&project, &config, &config.rules));
+    let targets = config
+        .project
+        .targets
+        .resolve(matches!(project.model, plut_core::ModelSource::Plain));
+    let target_mask = plut_rules::TargetMask::from_targets(&targets);
+    let rules = plut_rules::enabled_for(&config.rules, target_mask);
+    let mut findings = analyze::project(&project, &rules, &config.rules, &config, target_mask);
+    findings.extend(crate::custom::check(
+        &project,
+        &config,
+        &config.rules,
+        &targets,
+    ));
 
     Ok(json!({
         "root": root.to_string_lossy(),

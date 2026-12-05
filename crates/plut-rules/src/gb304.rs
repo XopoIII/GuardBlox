@@ -18,7 +18,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(319),
-    contexts: ContextMask::SERVER,
+    contexts: ContextMask::ALL,
     summary: "HttpService is called with an http:// URL",
     default_enabled: true,
 };
