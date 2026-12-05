@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v2.1.1 - 2026-12-05
+
+A patch release for the post-2.1.0 precision fixes and the remaining handler-resolution and closure limits.
+
 
 ### Added
 
