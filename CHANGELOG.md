@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.9.0 - 2026-12-05
+
+Trace output for the standalone runtimes.
+
+### Added
+
+- `plut trace` prints the exact source and sink tables for a `luneblox` or `lute` target.
+- `plut_rules::semantics_for` and `SemanticsSummary` expose the same tables to embedders.
+
 ## v2.8.0 - 2026-12-05
 
 Rule target metadata.

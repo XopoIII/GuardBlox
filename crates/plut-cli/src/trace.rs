@@ -37,6 +37,17 @@ pub fn run(args: &Args) -> Result<(), plut_core::Error> {
             std::fs::canonicalize(&path).map_err(|_| plut_core::Error::NotFound(path.clone()))?;
         let config = Config::load(None, &root)?;
         let project = Project::load(&root, &config, None, true)?;
+        let targets = crate::rules_cli::resolve_targets(
+            &config,
+            matches!(project.model, plut_core::ModelSource::Plain),
+            &[],
+        );
+
+        for target in targets {
+            if let Some(semantics) = plut_rules::semantics_for(target) {
+                print_semantics(&semantics);
+            }
+        }
 
         for file in &project.files {
             if file.kind != FileKind::Luau || file.run_context == RunContext::Client {
@@ -108,6 +119,23 @@ pub fn run(args: &Args) -> Result<(), plut_core::Error> {
     }
 
     Ok(())
+}
+
+fn print_semantics(semantics: &plut_rules::SemanticsSummary) {
+    println!("semantics {}", semantics.runtime);
+    let line = |label: &str, values: &[&str]| {
+        if !values.is_empty() {
+            println!("  {label}: {}", values.join(", "));
+        }
+    };
+    line("sources", semantics.source_vars);
+    line("source calls", semantics.source_calls);
+    line("serve callbacks", semantics.serve_calls);
+    line("command sinks", semantics.command_sinks);
+    line("path sinks", semantics.path_first_sinks);
+    line("path sinks (either argument)", semantics.path_any_sinks);
+    line("url sinks", semantics.url_sinks);
+    line("log sinks", semantics.log_sinks);
 }
 
 fn print_call(parsed: &ParsedFile, call: &FunctionCall, state: &State) {
