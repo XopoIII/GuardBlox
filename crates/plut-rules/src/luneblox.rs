@@ -66,6 +66,7 @@ macro_rules! rule {
                     severity: Severity::$severity,
                     confidence: plut_core::Confidence::High,
                     cwe: Some($cwe),
+                    targets: crate::TargetMask::LUNEBLOX,
                     contexts: ContextMask::ALL,
                     summary: $summary,
                     default_enabled: true,

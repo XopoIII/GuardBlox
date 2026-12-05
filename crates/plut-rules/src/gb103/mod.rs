@@ -32,6 +32,7 @@ pub static GB103: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: Some(862),
+    targets: crate::TargetMask::ROBLOX,
     contexts: crate::ContextMask::SERVER,
     summary: "a client value reaches trusted state in another module",
     default_enabled: true,

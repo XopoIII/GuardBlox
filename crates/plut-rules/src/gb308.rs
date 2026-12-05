@@ -17,6 +17,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ANY,
     contexts: ContextMask::ALL,
     summary: "a string is concatenated onto itself inside an unbounded loop",
     default_enabled: false,

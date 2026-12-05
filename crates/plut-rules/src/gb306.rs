@@ -15,6 +15,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::ALL,
     summary: "GetService is called with a name built at runtime",
     // On the corpus it fires on generic wrappers and on a local constant that happens to

@@ -38,6 +38,7 @@ pub static GB902: RuleMeta = RuleMeta {
     severity: Severity::Error,
     confidence: plut_core::Confidence::High,
     cwe: Some(639),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SERVER,
     summary: "a field from a BlinkBlox client event reaches authoritative server state",
     default_enabled: false,

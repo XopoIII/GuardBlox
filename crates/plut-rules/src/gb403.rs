@@ -15,6 +15,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ANY,
     contexts: ContextMask::ALL,
     summary: "a pcall runs as a statement and its result is discarded",
     default_enabled: false,

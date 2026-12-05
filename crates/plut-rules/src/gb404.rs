@@ -16,6 +16,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::ALL,
     summary: "FindFirstChild is indexed without checking for nil",
     default_enabled: false,

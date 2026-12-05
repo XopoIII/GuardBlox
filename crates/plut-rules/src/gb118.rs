@@ -29,6 +29,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::High,
     cwe: Some(639),
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SERVER,
     summary: "a server instance selected by a client key is destroyed or unparented without an ownership check",
     default_enabled: false,

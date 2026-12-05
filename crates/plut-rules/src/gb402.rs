@@ -18,6 +18,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ANY,
     contexts: ContextMask::CLIENT,
     summary: "a while true loop never yields",
     default_enabled: false,

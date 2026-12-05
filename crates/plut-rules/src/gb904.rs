@@ -28,6 +28,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Error,
     confidence: plut_core::Confidence::High,
     cwe: None,
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::ALL,
     summary: "a telemetry payload carries a credential-shaped value",
     default_enabled: false,

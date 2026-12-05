@@ -17,6 +17,7 @@ static META: RuleMeta = RuleMeta {
     severity: Severity::Warning,
     confidence: plut_core::Confidence::Medium,
     cwe: None,
+    targets: crate::TargetMask::ROBLOX,
     contexts: ContextMask::SERVER.union(ContextMask::CLIENT),
     summary: "Instance.new receives a class chosen at runtime",
     default_enabled: false,
