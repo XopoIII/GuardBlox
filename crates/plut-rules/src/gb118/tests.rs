@@ -383,3 +383,16 @@ fn stays_quiet_on_a_client_owned_table_index() {
         0
     );
 }
+
+#[test]
+fn stays_quiet_on_a_nested_lookup_keyed_by_the_player_name() {
+    assert_eq!(
+        check(
+            "Remote.OnServerEvent:Connect(function(player, petName)\n\
+             \tlocal pets = workspace.PlayerPets\n\
+             \tpets:FindFirstChild(player.Name):FindFirstChild(petName):Destroy()\n\
+             end)"
+        ),
+        0
+    );
+}

@@ -28,3 +28,5 @@ a-chassis-vnnsousa	vnnsousa/A-ChassisClaudeTest	3533c32ed04210fd11eaa8d4c45ddc5d
 a-chassis-ned4	antunesdaniel2006-sudo/ned4	67f6b6ddc3fcb058a4a7396bf72ada7f9d3f7c82	positive	Tires,Sounds	-	2	update(player, packet) shape
 a-chassis-wildrikoo	wildrikoo/A-Chassis	5769f9bb4fa44ab3d804f2088c6ccf31dea002a9	negative	Tires,Sounds	-	0	older A-Chassis without the unguarded Tires/Sounds update
 a-chassis-kyiv	KyivSec/A-Chassis	9e4d924f396670028fe5cee3517b4539a8c0adfb	negative	Tires,Sounds	-	0	older A-Chassis without the unguarded Tires/Sounds update
+betterchassis	Ransomwave/BetterChassis	665064d2a1588cdc4ed16a4243c45b7f58dbda3b	positive	CarSoundEvent	-	1	CarSoundEvent dispatches any chassisSound function on any car without an owner check
+motorig	Hohojae7/MotoRig	018ce32da619c8f520d2e9d95ac2e9a5f1b15568	negative	BikeRemote,BikeVisualRemote	rider	0	both handlers return unless the player is the current rider

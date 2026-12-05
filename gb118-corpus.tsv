@@ -32,3 +32,9 @@ steal-a-critter	Erste-Hilfe-Hero/steal-a-critter	5842ed93a5a4734f0da1fe235f4dd28
 capstone-items	cameo-5958/capstone	2b9bd2c580e300cbefa96c95cc9aeca8a6e7d892	negative	0	inventory entries are player-scoped server data
 inventory-lab	lab2SecurityProjectsR/inventory-logic-NoGoodUi	a5515dda6e08bd5f95fcb29f66f19c03073d29f5	negative	0	inventory slots live in the player's server profile
 factory-tycoon	Noctino52/Mayor-Factory-Tycoon	ef0167e299946cdfcef0c4a2880978cd64c80e87	negative	0	DeleteItem requires plot ownership and a tracked placed item
+metauni	metauni/metauniOS	948e90b03d5e07b545c57ab9247a547687f6b454	positive	1	UnlinkDrone destroys Drones[droneUserId] and ignores the caller
+stage-maker	EveryoneDestroysTheWorld/stage-maker	f9711e1170b3ab75ee1fb0fcd8d006d907d59f35	positive	1	DestroyPart destroys stage:FindFirstChild(partID) after a global toggle, not an owner check
+shovel-champions	orangeydev/Shovel-Champions	400431bab925dd1b2ce56feb47bf5f149a65696f	positive	4	reward, gamepass and pet ids select shared folders to destroy
+sakurafluff	sakurafluff/code-base	40256a3ee633f42af589b6caf8a1492d17a93d3a	positive	1	Kick destroys the target player's party folder; no leader check
+kynn-pets	Kynn274/RobloxLua	b4cf689ff2ca7fb3effcf48dc752a522f9e361d7	negative	0	a self-owned lookup key keeps the player's own folder
+herracur-guns	Herracur/Guns	0be1060fcc8934e4dfc076e44e4a533e0530902f	edge	1	known false positive: key is prefix..GunName..player.Name, so it is player-scoped

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Four GB118 public positives (`metauni/metauniOS`, `EveryoneDestroysTheWorld/stage-maker`,
+  `orangeydev/Shovel-Champions`, `sakurafluff/code-base`) and the `Kynn274/RobloxLua`
+  negative; the GB118 corpus is now 31 projects (5 positives, 19 negatives, 7 edges).
+- Two GB117 projects outside A-Chassis: `Ransomwave/BetterChassis` (positive) and
+  `Hohojae7/MotoRig` (negative); the corpus is now 17 projects (13 positives, 4 negatives).
+- Fourteen small game projects in the precision corpus; the `c` tier is now 23 projects.
+
+### Fixed
+
+- A self-owned lookup key keeps its ownership when it is passed as a call argument:
+  `pets:FindFirstChild(player.Name):FindFirstChild(petName):Destroy()` is quiet. The
+  argument fold started at `Clean`, and joining `Clean` dropped the `SELF_OWNED_MUST`
+  fact before the lookup saw it.
+
 ## v2.1.1 - 2026-12-05
 
 A patch release for the post-2.1.0 precision fixes and the remaining handler-resolution and closure limits.

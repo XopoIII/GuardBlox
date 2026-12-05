@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Write a Rojo project, a sourcemap, and a GB117 config for an A-Chassis checkout.
+"""Write a Rojo project, a sourcemap, and a GB117 config for a vehicle checkout.
 
-The A-Chassis plugin layout is a folder per plugin with a `Server.luau` script.
-In the built car the folder becomes the RemoteEvent, so the script's parent is the
-remote and `script.Parent.OnServerEvent` names it indirectly. This helper maps each
-`Scripts/Plugins/<Name>/Server.luau` to a `RemoteEvent` named `<Name>`.
+The A-Chassis plugin layout is a folder per plugin with a `Server.luau` script. A
+framework that puts a plugin script under a folder named after its remote (for example
+`Plugins/ChassisSound/CarSoundEvent/Handler.server.luau`) is mapped the same way. When
+neither layout exists, a single server script that connects a remote is mapped under
+each configured remote, so the remote name becomes its parent instance.
 
 The sourcemap is written directly, so the report does not need Rojo installed.
 
@@ -18,18 +19,46 @@ import sys
 from pathlib import Path
 
 
+def plugin_layout(root: Path, remotes: list[str]) -> list[tuple[str, Path]]:
+    """Map the plugin scripts of one of the supported vehicle layouts to remotes."""
+    plugins = root / "Scripts" / "Plugins"
+    if plugins.is_dir():
+        mapped = []
+        for directory in sorted(plugins.iterdir()):
+            server = directory / "Server.luau"
+            if server.is_file():
+                mapped.append((directory.name, server.relative_to(root)))
+        return mapped
+
+    names = {"server.luau", "server.lua", "handler.server.luau", "handler.server.lua"}
+    wanted = {remote.lower() for remote in remotes}
+    mapped = []
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and path.name.lower() in names and path.parent.name.lower() in wanted:
+            mapped.append((path.parent.name, path.relative_to(root)))
+    if mapped:
+        return mapped
+
+    handlers = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix not in {".lua", ".luau"}:
+            continue
+        if ".client." in path.name:
+            continue
+        text = path.read_text(errors="ignore")
+        if "OnServerEvent" in text or "OnServerInvoke" in text:
+            handlers.append(path)
+    if len(handlers) == 1:
+        mapped = [(remote, handlers[0].relative_to(root)) for remote in remotes]
+    return mapped
+
+
 def main() -> None:
     root = Path(sys.argv[1])
     remotes = [value for value in sys.argv[2].split(",") if value and value != "-"]
     sanitizers = [value for value in sys.argv[3].split(",") if value and value != "-"]
 
-    plugins = root / "Scripts" / "Plugins"
-    mapped = []
-    if plugins.is_dir():
-        for directory in sorted(plugins.iterdir()):
-            server = directory / "Server.luau"
-            if server.is_file():
-                mapped.append((directory.name, server.relative_to(root)))
+    mapped = plugin_layout(root, remotes)
 
     rojo = {
         name: {

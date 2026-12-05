@@ -237,12 +237,7 @@ fn value_of(binding: &Binding, state: &State) -> TaintValue {
 }
 
 fn arguments_taint(arguments: &FunctionArgs, state: &State) -> TaintValue {
-    let FunctionArgs::Parentheses { arguments, .. } = arguments else {
-        return TaintValue::CLEAN;
-    };
-    arguments.iter().fold(TaintValue::CLEAN, |value, argument| {
-        value.join(transfer::expression(argument, state))
-    })
+    transfer::arguments_value(arguments, state)
 }
 
 /// Whether the rule should run under these switches.

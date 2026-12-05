@@ -7,8 +7,8 @@
 //! `Maybe`, so a helper cannot silently hide a client value.
 
 use plut_syntax::full_moon::ast::{
-    BinOp, Call, CompoundOp, Expression, Field, Index, LastStmt, Stmt, Suffix, TableConstructor,
-    UnOp, Var,
+    BinOp, Call, CompoundOp, Expression, Field, FunctionArgs, Index, LastStmt, Stmt, Suffix,
+    TableConstructor, UnOp, Var,
 };
 
 use crate::condition;
@@ -429,18 +429,22 @@ fn arguments_value_from_call(
     value
 }
 
-fn arguments_value(
-    arguments: &plut_syntax::full_moon::ast::FunctionArgs,
-    state: &State,
-) -> TaintValue {
-    match arguments {
-        plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. } => {
-            arguments.iter().fold(TaintValue::CLEAN, |value, argument| {
-                value.join(expression(argument, state))
-            })
-        }
-        _ => TaintValue::CLEAN,
+/// The joined value of a call's arguments. The fold starts at the first argument, not at
+/// `Clean`: joining `Clean` drops a `SELF_OWNED_MUST` fact that a lookup key needs.
+#[must_use]
+pub fn arguments_value(arguments: &FunctionArgs, state: &State) -> TaintValue {
+    let FunctionArgs::Parentheses { arguments, .. } = arguments else {
+        return TaintValue::CLEAN;
+    };
+    let mut values = arguments.iter();
+    let Some(first) = values.next() else {
+        return TaintValue::CLEAN;
+    };
+    let mut value = expression(first, state);
+    for argument in values {
+        value = value.join(expression(argument, state));
     }
+    value
 }
 
 fn join_payload(left: TaintValue, right: TaintValue) -> TaintValue {

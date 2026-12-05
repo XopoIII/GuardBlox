@@ -288,11 +288,13 @@ sh scripts/fetch-gb118.sh
 sh scripts/gb118-report.sh
 ```
 
-`BSheII/KatsCafe` is the confirmed positive: `DeleteItem` accepts a client UUID, looks it
+`BSheII/KatsCafe` is the original positive: `DeleteItem` accepts a client UUID, looks it
 up in the global item table and destroys the item without an ownership check. The same
-project reaches the trash-bin manager with a client cup id. The corpus has 25 pinned
-projects: one positive, 18 negatives and six edge cases; the report fails if a project's
-`GB118` count changes.
+project reaches the trash-bin manager with a client cup id. Four more positives came from a
+code-search scan: `metauni/metauniOS`, `EveryoneDestroysTheWorld/stage-maker`,
+`orangeydev/Shovel-Champions`, and `sakurafluff/code-base`. The corpus has 31 pinned
+projects: five positives, 19 negatives and seven edge cases; the report fails if a
+project's `GB118` count changes.
 
 A fifth corpus targets `GB117` with A-Chassis and its public forks:
 
@@ -302,9 +304,12 @@ sh scripts/gb117-report.sh
 ```
 
 The official A-Chassis and ten forks each produce two findings (`Tires` and `Sounds` apply
-client packets without an owner check). One fork produces one; three projects are
-negative, including the fork with a guarded `Mobile` handler. The generated sourcemap maps
-each plugin `Server.luau` to the RemoteEvent it handles.
+client packets without an owner check). One fork produces one; four projects are negative,
+including the fork with a guarded `Mobile` handler. Two rows sit outside the A-Chassis
+family: `Ransomwave/BetterChassis` is a positive (its `CarSoundEvent` dispatches any sound
+function for any car), and `Hohojae7/MotoRig` is a negative (both handlers return unless the
+player is the rider). The generated sourcemap maps each plugin script to the RemoteEvent it
+handles.
 
 ## Design
 
