@@ -22,3 +22,9 @@ a-chassis-yamishio	yamishio11/A-Chassis	0e24caa75254d7abbcf13b6c2894136b308ff0d0
 a-chassis-hanslevi	thehanslevi/A-Chassis	94c6bbde72cf28771529b944b83eec806dfecefe	positive	Tires,Sounds	-	2	update(player, packet) shape
 b-chassis-vanilla	VanillaEdge/B-Chassis	36da8d859fb36a836dbc61d54fee850d035650d2	positive	Tires,Sounds	-	1	Sounds update is unguarded; Tires is guarded in this fork
 b-chassis-mobile	VanillaEdge/B-Chassis	36da8d859fb36a836dbc61d54fee850d035650d2	negative	Mobile	driver,owner,vehicletokens,isdescendantof	0	Mobile checks player.UserId against the seat driver
+a-chassis-mattis	MattisIsEpic/A-Chassis	a4fcd80ad0be1e46502d622e91061c5d8253235b	positive	Tires,Sounds	-	2	update(player, packet) applies client data without an owner check
+a-chassis-roadwork	project-roadwork/chassis	8f6d6056ed4c39ffdde6803a39b139eefd43ae00	positive	Tires,Sounds	-	2	update(player, packet) shape
+a-chassis-vnnsousa	vnnsousa/A-ChassisClaudeTest	3533c32ed04210fd11eaa8d4c45ddc5da951f6fb	positive	Tires,Sounds	-	2	update(player, packet) shape
+a-chassis-ned4	antunesdaniel2006-sudo/ned4	67f6b6ddc3fcb058a4a7396bf72ada7f9d3f7c82	positive	Tires,Sounds	-	2	update(player, packet) shape
+a-chassis-wildrikoo	wildrikoo/A-Chassis	5769f9bb4fa44ab3d804f2088c6ccf31dea002a9	negative	Tires,Sounds	-	0	older A-Chassis without the unguarded Tires/Sounds update
+a-chassis-kyiv	KyivSec/A-Chassis	9e4d924f396670028fe5cee3517b4539a8c0adfb	negative	Tires,Sounds	-	0	older A-Chassis without the unguarded Tires/Sounds update

@@ -13,6 +13,8 @@ A patch release for the post-2.1.0 precision fixes and the remaining handler-res
   destroy()`) and a local function called later.
 - Seven pinned negatives from the 46-project scan; the GB118 corpus is now 25 projects
   (1 positive, 18 negatives, 6 edges).
+- The GB117 corpus grows to 15 projects (12 positives, 3 negatives), adding four newer
+  A-Chassis forks and two older ones.
 
 ### Fixed
 

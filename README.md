@@ -301,10 +301,10 @@ sh scripts/fetch-gb117.sh
 sh scripts/gb117-report.sh
 ```
 
-The official A-Chassis and six forks each produce two findings (`Tires` and `Sounds` apply
-client packets without an owner check). One fork produces one, and its guarded `Mobile`
-handler is the negative row. The generated sourcemap maps each plugin `Server.luau` to the
-RemoteEvent it handles.
+The official A-Chassis and ten forks each produce two findings (`Tires` and `Sounds` apply
+client packets without an owner check). One fork produces one; three projects are
+negative, including the fork with a guarded `Mobile` handler. The generated sourcemap maps
+each plugin `Server.luau` to the RemoteEvent it handles.
 
 ## Design
 
