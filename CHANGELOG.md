@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A property write of a selected value no longer marks the container as client-selected:
+  `part.CFrame = template.CFrame; part:Destroy()` is quiet. A wider scan of 46 public
+  projects now reports no GB118 or GB117 findings.
+
 ## v2.1.0 - 2026-12-05
 
 Plut 2.1 adds ownership provenance: values that belong to the requesting player, their

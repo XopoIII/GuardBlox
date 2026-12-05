@@ -355,3 +355,18 @@ fn fires_when_only_one_branch_is_self_owned() {
         1
     );
 }
+
+#[test]
+fn stays_quiet_when_a_selected_property_is_copied_to_a_new_instance() {
+    assert_eq!(
+        check(
+            "Remote.OnServerEvent:Connect(function(player, id)\n\
+             \tlocal template = ServerStorage.Items:FindFirstChild(id)\n\
+             \tlocal part = Instance.new(\"Part\")\n\
+             \tpart.CFrame = template.CFrame\n\
+             \tpart:Destroy()\n\
+             end)"
+        ),
+        0
+    );
+}

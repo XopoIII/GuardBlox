@@ -154,16 +154,20 @@ impl State {
         if value.is_tainted()
             && let Some(parent) = binding.parent()
         {
-            // A property write says the container is tainted, not that the client
-            // chose which instance it is. Keeping `INSTANCE`/`CLIENT_OWNED` here would
-            // make `part.Position = client_number` look like a client-supplied Instance.
+            // A property write says the container is tainted, not that the client chose
+            // which instance it is. Keep only the value-shape tags; identity and
+            // ownership belong to the value, not to the container.
             let inherited = TaintValue {
                 level: crate::lattice::Taint::Maybe,
                 tags: Tags::TABLE
-                    | value
-                        .tags
-                        .without(Tags::INSTANCE)
-                        .without(Tags::CLIENT_OWNED),
+                    | value.tags.without(
+                        Tags::INSTANCE
+                            | Tags::CLIENT_OWNED
+                            | Tags::CLIENT_SELECTED
+                            | Tags::SERVER_CHILDREN
+                            | Tags::SELF_OWNED
+                            | Tags::SELF_OWNED_MUST,
+                    ),
             };
             let current = self.get(&parent);
             self.values.insert(parent, current.join(inherited));
@@ -329,6 +333,20 @@ mod tests {
         state.assign(&coins, TaintValue::tainted(Tags::NUMBER));
         assert!(state.get(&profile).is_tainted());
         assert!(state.get(&profile).tags.contains(Tags::TABLE));
+    }
+
+    #[test]
+    fn a_selected_field_write_does_not_select_the_container() {
+        let part = Binding::from("part");
+        let cframe = part.field("CFrame");
+        let mut state = State::default();
+
+        state.assign(
+            &cframe,
+            TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED),
+        );
+        assert!(state.get(&part).is_tainted());
+        assert!(!state.get(&part).tags.contains(Tags::CLIENT_SELECTED));
     }
 
     #[test]
