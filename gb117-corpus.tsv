@@ -1,0 +1,24 @@
+# GB117 corpus: A-Chassis and its public forks, pinned by commit.
+#
+# The rule is name-based, so a row is only meaningful with the remote names the
+# project actually uses. `Tires` and `Sounds` are the two A-Chassis plugin remotes
+# whose handlers act on the car; `Mobile` is a guarded fork handler.
+#
+# A positive row configures a remote whose handler reads client data and never
+# compares the player to the car owner. The official A-Chassis `update(player,
+# packet)` is the base shape; the forks either keep it or dispatch a client-named
+# function through a table.
+#
+# The project is generated from `Scripts/Plugins/<Name>/Server.luau`, mapped to a
+# RemoteEvent named `<Name>`, so `script.Parent` is the remote the rule names.
+#
+# Format: slug <TAB> repository <TAB> commit <TAB> kind <TAB> remotes <TAB> sanitizers <TAB> expected GB117 <TAB> note
+a-chassis-official	lisphm/A-Chassis	4b54eaa2f4f8cf9dcf6e76caad197ad32fdb3d0a	positive	Tires,Sounds	-	2	official update(player, packet) applies client data without an owner check
+a-chassis-vladimir	VladimirLuciver1/A-Chassis-1	9193a0c9e1935f85f8d3b97a67214cfbd716c775	positive	Tires,Sounds	-	2	client func dispatches functionTable on any car
+a-chassis-2b3	2B3/Chipeo-Chassis	18f64a07132f95415544d05683466e73634c8225	positive	Tires,Sounds	-	2	same client-func dispatch shape
+a-chassis-goodboy	GoodBoy621/A-Chassis	77dcc0f58b8703ff8783ef1e0d0d40cd443f516f	positive	Tires,Sounds	-	2	same client-func dispatch shape
+a-chassis-core	corehimself/A-Chassis-Forked	e6fbac4eb257012fbdeb725a6bf95295266a1e85	positive	Tires,Sounds	-	2	same client-func dispatch shape
+a-chassis-yamishio	yamishio11/A-Chassis	0e24caa75254d7abbcf13b6c2894136b308ff0d0	positive	Tires,Sounds	-	2	same client-func dispatch shape
+a-chassis-hanslevi	thehanslevi/A-Chassis	94c6bbde72cf28771529b944b83eec806dfecefe	positive	Tires,Sounds	-	2	update(player, packet) shape
+b-chassis-vanilla	VanillaEdge/B-Chassis	36da8d859fb36a836dbc61d54fee850d035650d2	positive	Tires,Sounds	-	1	Sounds update is unguarded; Tires is guarded in this fork
+b-chassis-mobile	VanillaEdge/B-Chassis	36da8d859fb36a836dbc61d54fee850d035650d2	negative	Mobile	driver,owner,vehicletokens,isdescendantof	0	Mobile checks player.UserId against the seat driver

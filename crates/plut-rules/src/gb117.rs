@@ -15,7 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use plut_core::{Finding, Gb117Options, Project, Severity, SourceFile, Span};
 use plut_syntax::LexedFile;
 use plut_syntax::full_moon::ast::{
-    Assignment, Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Index, Suffix, Var,
+    Assignment, Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Index, Parameter,
+    Suffix, Var,
 };
 use plut_syntax::full_moon::node::Node as NodeTrait;
 use plut_syntax::full_moon::visitors::Visitor;
@@ -49,10 +50,14 @@ impl Rule for Gb117 {
 
         let options = Gb117Options::default();
         let mut out = Vec::new();
-        for entry in collect(&ctx.parsed.ast, &options.remotes) {
+        let hint = remote_hint(ctx.file);
+        for entry in collect(&ctx.parsed.ast, &options.remotes, hint) {
             let Entry::Body { label, span, body } = entry else {
                 continue;
             };
+            if !uses_client_request(&body) {
+                continue;
+            }
             if guard::has_ownership_check(&body, &options.sanitizers) {
                 continue;
             }
@@ -93,6 +98,9 @@ pub fn check_project(
     let mut seen = BTreeSet::new();
 
     for (position, (source, _)) in sources.iter().enumerate() {
+        if !META.contexts.contains(source.run_context) {
+            continue;
+        }
         let Some(item) = data.get(position).and_then(Option::as_ref) else {
             continue;
         };
@@ -102,7 +110,8 @@ pub fn check_project(
             dependencies: &project.dependencies,
         };
 
-        for entry in collect(&item.parsed.ast, &options.remotes) {
+        let hint = remote_hint(source);
+        for entry in collect(&item.parsed.ast, &options.remotes, hint) {
             let (label, span, body) = match entry {
                 Entry::Body { label, span, body } => (label, span, body),
                 Entry::Named {
@@ -119,6 +128,9 @@ pub fn check_project(
                 }
             };
 
+            if !uses_client_request(&body) {
+                continue;
+            }
             if guard::has_ownership_check(&body, &options.sanitizers) {
                 continue;
             }
@@ -147,14 +159,16 @@ enum Entry {
 struct Collect<'a> {
     entries: Vec<Entry>,
     remotes: &'a [String],
+    /// The parent instance of the script: for a plugin script, the `RemoteEvent` name.
+    hint: Option<&'a str>,
 }
 
 impl Visitor for Collect<'_> {
     fn visit_function_call(&mut self, call: &FunctionCall) {
-        if !has_connect(call) {
+        if !has_server_event(call) || !has_connect(call) {
             return;
         }
-        let Some(label) = remote_label(&call.to_string(), self.remotes) else {
+        let Some(label) = remote_label(&call.to_string(), self.remotes, self.hint) else {
             return;
         };
         let Some(span) = span_of(call) else {
@@ -173,7 +187,7 @@ impl Visitor for Collect<'_> {
         let Some(expr) = assignment.expressions().iter().next() else {
             return;
         };
-        let Some(label) = remote_label(&assignment.to_string(), self.remotes) else {
+        let Some(label) = remote_label(&assignment.to_string(), self.remotes, self.hint) else {
             return;
         };
         let Some(span) = span_of_node(assignment) else {
@@ -214,6 +228,18 @@ fn has_connect(call: &FunctionCall) -> bool {
     })
 }
 
+/// The handler must be connected to `OnServerEvent`; a `Heartbeat`, `InputBegan` or
+/// `OnClientEvent` connection is not a server remote.
+fn has_server_event(call: &FunctionCall) -> bool {
+    call.suffixes().any(|suffix| {
+        matches!(
+            suffix,
+            Suffix::Index(Index::Dot { name, .. })
+                if name.token().to_string() == "OnServerEvent"
+        )
+    })
+}
+
 fn is_server_invoke(variable: &Var) -> bool {
     let Var::Expression(variable) = variable else {
         return false;
@@ -227,18 +253,69 @@ fn is_server_invoke(variable: &Var) -> bool {
     })
 }
 
-fn remote_label(text: &str, remotes: &[String]) -> Option<String> {
+/// Whether the handler reads the player or a client argument.
+///
+/// A handler that takes a named argument after the player, takes `...`, or uses the
+/// player is a request the server acts on. A handler that ignores every client value
+/// cannot let a client act on another car.
+fn uses_client_request(body: &FunctionBody) -> bool {
+    let parameters: Vec<&Parameter> = body.parameters().iter().collect();
+    if parameters
+        .iter()
+        .skip(1)
+        .copied()
+        .any(|parameter| matches!(parameter, Parameter::Name(_) | Parameter::Ellipsis(_)))
+    {
+        return true;
+    }
+    let Some(Parameter::Name(player)) = parameters.first().copied() else {
+        return false;
+    };
+    let name = player.token().to_string();
+    body.block().to_string().contains(&name)
+}
+
+fn remote_label(text: &str, remotes: &[String], hint: Option<&str>) -> Option<String> {
     let text = text.to_ascii_lowercase();
+    let direct = remotes
+        .iter()
+        .find(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()));
+    if let Some(name) = direct {
+        return Some(name.clone());
+    }
+
+    // A plugin script names the remote indirectly: `script.Parent.OnServerEvent` or a
+    // local alias of it. The parent instance is the RemoteEvent, so its name is the
+    // remote name. Only the instance path (or the directory) is available here.
+    let hint = hint?;
     remotes
         .iter()
-        .find(|name| !name.is_empty() && text.contains(name.to_ascii_lowercase().as_str()))
+        .find(|name| !name.is_empty() && name.eq_ignore_ascii_case(hint))
         .cloned()
 }
 
-fn collect(ast: &plut_syntax::full_moon::ast::Ast, remotes: &[String]) -> Vec<Entry> {
+/// The parent instance name of the script, used when the call names `script.Parent`.
+fn remote_hint(file: &SourceFile) -> Option<&str> {
+    let path = if file.instance_path.is_empty() {
+        file.relative.to_str()?
+    } else {
+        file.instance_path.as_str()
+    };
+    let mut parts = path.rsplit('/');
+    let _script = parts.next()?;
+    let parent = parts.next()?;
+    (!parent.is_empty()).then_some(parent)
+}
+
+fn collect(
+    ast: &plut_syntax::full_moon::ast::Ast,
+    remotes: &[String],
+    hint: Option<&str>,
+) -> Vec<Entry> {
     let mut collect = Collect {
         entries: Vec::new(),
         remotes,
+        hint,
     };
     collect.visit_ast(ast);
     collect.entries
@@ -296,121 +373,4 @@ fn span_of(call: &FunctionCall) -> Option<Span> {
 }
 
 #[cfg(test)]
-mod tests {
-    use plut_core::{FileKind, Gb117Options, RunContext, SourceFile};
-    use plut_syntax::ParsedFile;
-    use plut_syntax::full_moon::visitors::Visitor;
-
-    use super::Gb117;
-    use crate::{FileCtx, Rule};
-
-    fn check(source: &str) -> usize {
-        let parsed = ParsedFile::parse(source).expect("fixture must parse");
-        let file = SourceFile {
-            path: "Vehicle.server.luau".into(),
-            kind: FileKind::Luau,
-            relative: "Vehicle.server.luau".into(),
-            instance_path: "ServerScriptService/Vehicle".to_owned(),
-            class_name: "Script".to_owned(),
-            run_context: RunContext::Server,
-        };
-        let ctx = FileCtx {
-            file: &file,
-            parsed: &parsed,
-            dependencies: &[],
-        };
-        Gb117.check(&ctx).len()
-    }
-
-    #[test]
-    fn fires_on_smeers_lights_without_ownership() {
-        assert_eq!(
-            check(
-                "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
-                 \tprocess(data)\n\
-                 end)"
-            ),
-            1
-        );
-    }
-
-    #[test]
-    fn stays_quiet_with_an_owner_check() {
-        assert_eq!(
-            check(
-                "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
-                 \tlocal vehicle = getVehicle(player)\n\
-                 \tif vehicle.Owner.Value ~= player then return end\n\
-                 \tprocess(data)\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn stays_quiet_with_a_session_token() {
-        assert_eq!(
-            check(
-                "Horn.OnServerEvent:Connect(function(player, token)\n\
-                 \tlocal session = vehicleTokens[token]\n\
-                 \tif not session or session.owner ~= player then return end\n\
-                 \thonk(session.vehicle)\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn ignores_an_unrelated_remote() {
-        assert_eq!(
-            check(
-                "Shop.OnServerEvent:Connect(function(player, item)\n\
-                 \tbuy(player, item)\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn reads_the_configured_remote_and_sanitizer_names() {
-        let parsed = ParsedFile::parse(
-            "MyChassis.Horn:Connect(function(player)\n\
-             \tif player ~= driver then return end\n\
-             \thonk()\n\
-             end)",
-        )
-        .expect("fixture must parse");
-        let file = SourceFile {
-            path: "Vehicle.server.luau".into(),
-            kind: FileKind::Luau,
-            relative: "Vehicle.server.luau".into(),
-            instance_path: "ServerScriptService/Vehicle".to_owned(),
-            class_name: "Script".to_owned(),
-            run_context: RunContext::Server,
-        };
-        let ctx = FileCtx {
-            file: &file,
-            parsed: &parsed,
-            dependencies: &[],
-        };
-
-        let options = Gb117Options {
-            remotes: vec!["MyChassis".to_owned()],
-            sanitizers: vec!["driver".to_owned()],
-        };
-        let mut collect = super::Collect {
-            entries: Vec::new(),
-            remotes: &options.remotes,
-        };
-        collect.visit_ast(&ctx.parsed.ast);
-
-        assert_eq!(collect.entries.len(), 1);
-        let super::Entry::Body { body, .. } = &collect.entries[0] else {
-            panic!("expected an anonymous body");
-        };
-        assert!(crate::guard::has_ownership_check(body, &options.sanitizers));
-    }
-}
+mod tests;

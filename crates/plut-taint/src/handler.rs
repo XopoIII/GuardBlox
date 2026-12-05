@@ -32,6 +32,8 @@ use crate::tags::Tags;
 pub struct Handler {
     pub params: Vec<String>,
     pub body: FunctionBody,
+    /// The player parameter, which the engine injects and the client cannot choose.
+    pub player: Option<String>,
 }
 
 impl Handler {
@@ -40,6 +42,14 @@ impl Handler {
     pub fn initial_state(&self) -> State {
         let tags = Tags::NUMBER | Tags::STRING | Tags::INSTANCE | Tags::TABLE | Tags::CLIENT_OWNED;
         let mut state = State::default();
+        if let Some(player) = &self.player {
+            let binding = Binding::new(player.clone());
+            state.set_player(binding.clone());
+            state.assign(
+                &binding,
+                TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
+            );
+        }
         for param in &self.params {
             state.assign(&Binding::new(param.clone()), TaintValue::tainted(tags));
         }
@@ -129,9 +139,17 @@ impl Collect {
                 Parameter::Ellipsis(_) | _ => None,
             })
             .collect();
+        let player = skip
+            .checked_sub(1)
+            .and_then(|index| body.parameters().iter().nth(index))
+            .and_then(|parameter| match parameter {
+                Parameter::Name(token) => Some(token.token().to_string()),
+                _ => None,
+            });
         self.handlers.push(Handler {
             params,
             body: body.clone(),
+            player,
         });
     }
 }

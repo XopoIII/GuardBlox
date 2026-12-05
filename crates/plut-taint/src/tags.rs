@@ -29,6 +29,10 @@ impl Tags {
     /// A server-owned list of instances, such as the result of `GetChildren()`. The
     /// list itself is not client data; an index into it can be.
     pub const SERVER_CHILDREN: Self = Self(1 << 6);
+    /// An instance or value that belongs to the requesting player: `player.Backpack`,
+    /// `player.Character`, or `playerCars[player.UserId]`. A client key can still choose
+    /// which of the player's own objects is used, but never another player's.
+    pub const SELF_OWNED: Self = Self(1 << 7);
 
     /// The union of two tag sets.
     #[must_use]

@@ -26,12 +26,14 @@ use super::events::analyze_body;
 mod collect;
 
 pub(crate) use collect::collect_fields;
-use collect::{functions, inline_requires, local_modules, lock_ranges, requires};
+use collect::{functions, inline_requires, local_modules, lock_ranges, requires, table_functions};
 
 pub(crate) struct FileData {
     pub(crate) source: SourceFile,
     pub(crate) parsed: plut_syntax::ParsedFile,
     pub(crate) functions: Vec<Function>,
+    /// Local table literals and their function fields, by table name.
+    pub(crate) tables: BTreeMap<String, BTreeMap<String, Function>>,
     pub(crate) requires: BTreeMap<String, usize>,
     /// An inline `require(...)` by the byte offset of its call, for a handler target
     /// such as `Connect(require(script.Handlers).onValue)`.
@@ -97,6 +99,7 @@ pub(crate) fn build_data(
         };
         let locked_ranges = lock_ranges(&parsed.ast);
         let functions = functions(&parsed.ast);
+        let tables = table_functions(&parsed.ast, &functions);
         let tokens = Significant::from_lexed(lexed);
         let requires = requires(&tokens, index, position);
         let inline_requires = inline_requires(&tokens, index, position);
@@ -105,6 +108,7 @@ pub(crate) fn build_data(
             source: source.clone(),
             parsed,
             functions,
+            tables,
             requires,
             inline_requires,
             locals,
@@ -297,11 +301,24 @@ pub(crate) fn resolve_call<'a>(
 
     if let Some(method) = &call.method {
         let alias = call.path.first()?;
-        let target = *item
+        if let Some(target) = item
             .requires
             .get(alias)
             .or_else(|| item.locals.get(alias))
-            .or_else(|| call.path.last().and_then(|name| fields.get(name)))?;
+            .copied()
+        {
+            let function = data
+                .get(target)?
+                .as_ref()?
+                .functions
+                .iter()
+                .find(|f| &f.name == method)?;
+            return Some((target, function));
+        }
+        if let Some(function) = item.tables.get(alias).and_then(|t| t.get(method)) {
+            return Some((file, function));
+        }
+        let target = *call.path.last().and_then(|name| fields.get(name))?;
         let function = data
             .get(target)?
             .as_ref()?
@@ -312,12 +329,26 @@ pub(crate) fn resolve_call<'a>(
     }
 
     if call.path.len() == 2 {
-        let target = *item
-            .requires
-            .get(&call.path[0])
-            .or_else(|| item.locals.get(&call.path[0]))
-            .or_else(|| fields.get(&call.path[1]))?;
+        let module = &call.path[0];
         let name = &call.path[1];
+        if let Some(target) = item
+            .requires
+            .get(module)
+            .or_else(|| item.locals.get(module))
+            .copied()
+        {
+            let function = data
+                .get(target)?
+                .as_ref()?
+                .functions
+                .iter()
+                .find(|f| &f.name == name)?;
+            return Some((target, function));
+        }
+        if let Some(function) = item.tables.get(module).and_then(|t| t.get(name)) {
+            return Some((file, function));
+        }
+        let target = *fields.get(name)?;
         let function = data
             .get(target)?
             .as_ref()?
@@ -369,6 +400,9 @@ pub(crate) fn resolve_handler<'a>(
                 Some((file, function))
             }
             [module, name] => {
+                if let Some(function) = item.tables.get(module).and_then(|table| table.get(name)) {
+                    return Some((file, function));
+                }
                 let target = *item
                     .requires
                     .get(module)

@@ -62,6 +62,8 @@ impl From<String> for Binding {
 pub struct State {
     values: BTreeMap<Binding, TaintValue>,
     sanitizers: BTreeMap<Binding, SanitizerSet>,
+    /// The handler's player parameter. Every path under it is owned by that player.
+    player: Option<Binding>,
 }
 
 impl State {
@@ -74,10 +76,52 @@ impl State {
             .unwrap_or(TaintValue::CLEAN)
     }
 
+    /// Mark the handler's player parameter. Every path under it belongs to the player.
+    pub fn set_player(&mut self, player: Binding) {
+        self.player = Some(player);
+    }
+
+    /// Whether a binding is the player parameter or a field under it.
+    #[must_use]
+    pub fn is_player_path(&self, binding: &Binding) -> bool {
+        self.player.as_ref().is_some_and(|player| {
+            binding == player
+                || binding
+                    .as_str()
+                    .strip_prefix(player.as_str())
+                    .is_some_and(|rest| rest.starts_with('.'))
+        })
+    }
+
+    /// Whether a binding carries `SELF_OWNED`, directly or through a parent path.
+    ///
+    /// `local plot = Plots.get(player); plot.Items[id]` keeps the tag on `plot.Items`
+    /// even though only `plot` was assigned.
+    #[must_use]
+    pub fn self_owned(&self, binding: &Binding) -> bool {
+        if self.is_player_path(binding) {
+            return true;
+        }
+        let mut current = binding.clone();
+        loop {
+            if self
+                .get(&current)
+                .tags
+                .contains(crate::tags::Tags::SELF_OWNED)
+            {
+                return true;
+            }
+            let Some(parent) = current.parent() else {
+                return false;
+            };
+            current = parent;
+        }
+    }
+
     /// Assign a value to a binding. A new assignment invalidates every check that
     /// was made about the old value.
     pub fn assign(&mut self, binding: &Binding, value: TaintValue) {
-        if value.is_tainted() {
+        if value.is_tainted() || !value.tags.is_empty() {
             self.values.insert(binding.clone(), value);
         } else {
             self.values.remove(binding);
@@ -185,6 +229,10 @@ impl State {
             }
         }
 
+        if self.player.is_none() {
+            self.player.clone_from(&other.player);
+        }
+
         *self != before
     }
 }
@@ -246,5 +294,35 @@ mod tests {
         state.assign(&coins, TaintValue::tainted(Tags::NUMBER));
         assert!(state.get(&profile).is_tainted());
         assert!(state.get(&profile).tags.contains(Tags::TABLE));
+    }
+
+    #[test]
+    fn the_player_path_is_recognized_and_survives_a_join() {
+        let mut state = State::default();
+        state.set_player(Binding::from("player"));
+        assert!(state.is_player_path(&Binding::from("player")));
+        assert!(state.is_player_path(&Binding::from("player.Backpack")));
+        assert!(!state.is_player_path(&Binding::from("player2")));
+
+        state.join(&State::default());
+        assert!(state.is_player_path(&Binding::from("player.Backpack")));
+
+        let mut other = State::default();
+        other.set_player(Binding::from("player"));
+        state.join(&other);
+        assert!(state.is_player_path(&Binding::from("player.Backpack")));
+    }
+
+    #[test]
+    fn self_owned_is_inherited_by_a_field_path() {
+        let mut state = State::default();
+        state.assign(
+            &Binding::from("plot"),
+            TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED),
+        );
+
+        assert!(state.self_owned(&Binding::from("plot")));
+        assert!(state.self_owned(&Binding::from("plot.Items")));
+        assert!(!state.self_owned(&Binding::from("other.Items")));
     }
 }

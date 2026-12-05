@@ -132,7 +132,11 @@ pub fn expression(input: &Expression, state: &State) -> TaintValue {
 
 fn variable_value(variable: &Var, state: &State) -> TaintValue {
     if let Some(binding) = condition::binding_of_var(variable) {
-        return state.get(&binding);
+        let value = state.get(&binding);
+        if state.self_owned(&binding) {
+            return add_tag(value, Tags::SELF_OWNED);
+        }
+        return value;
     }
 
     let Var::Expression(variable) = variable else {
@@ -166,22 +170,9 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
                     // key came from the client. A lookup on a client-owned object returns
                     // a child whose identity the client chose.
                     let key = arguments_value(call.args(), state);
-                    value = if value.is_tainted() {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
-                    } else if key.is_tainted() {
-                        // The object is server-owned, but the client chose which one.
-                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
-                    } else {
-                        TaintValue::CLEAN
-                    };
+                    value = lookup(value, key);
                 } else if matches!(name.as_str(), "GetChildren" | "GetDescendants") {
-                    // The list is server data; an index chosen by the client selects an
-                    // element from it.
-                    value = if value.tags.contains(Tags::CLIENT_OWNED) {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::TABLE | Tags::CLIENT_OWNED)
-                    } else {
-                        TaintValue::maybe(Tags::INSTANCE | Tags::TABLE | Tags::SERVER_CHILDREN)
-                    };
+                    value = children(value);
                 } else if name == "Clone" {
                     // The server made a new instance; its identity is not client-chosen.
                     value = TaintValue::tainted(Tags::INSTANCE);
@@ -194,18 +185,67 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
                 ..
             }) => {
                 let key = expression(key_expression, state);
-                if key.is_tainted() {
-                    // A client key into a server table selects an element the same way a
-                    // `FindFirstChild` lookup does.
-                    value = TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED);
-                } else if value.tags.contains(Tags::SERVER_CHILDREN) {
-                    value = TaintValue::tainted(Tags::INSTANCE);
-                }
+                value = index(value, key);
             }
             _ => {}
         }
     }
     value
+}
+
+/// A child lookup: `FindFirstChild`, `WaitForChild`, and their variants.
+///
+/// A lookup on a player-owned container stays player-owned: the client can pick one of
+/// the player's own children, never another player's. A lookup on a shared server
+/// container with a client key is the selected-instance case.
+#[must_use]
+pub fn lookup(receiver: TaintValue, key: TaintValue) -> TaintValue {
+    if receiver.tags.contains(Tags::SELF_OWNED) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    } else if receiver.is_tainted() {
+        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
+    } else if key.is_tainted() {
+        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
+    } else if key.tags.contains(Tags::SELF_OWNED) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    } else {
+        TaintValue::CLEAN
+    }
+}
+
+/// A child list: `GetChildren` or `GetDescendants`.
+#[must_use]
+pub fn children(receiver: TaintValue) -> TaintValue {
+    if receiver.tags.contains(Tags::SELF_OWNED) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::TABLE | Tags::SELF_OWNED)
+    } else if receiver.tags.contains(Tags::CLIENT_OWNED) {
+        TaintValue::tainted(Tags::INSTANCE | Tags::TABLE | Tags::CLIENT_OWNED)
+    } else {
+        TaintValue::maybe(Tags::INSTANCE | Tags::TABLE | Tags::SERVER_CHILDREN)
+    }
+}
+
+/// An index into a table or a child list.
+#[must_use]
+pub fn index(receiver: TaintValue, key: TaintValue) -> TaintValue {
+    if receiver.tags.contains(Tags::SELF_OWNED) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    } else if key.is_tainted() {
+        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
+    } else if key.tags.contains(Tags::SELF_OWNED) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    } else if receiver.tags.contains(Tags::SERVER_CHILDREN) {
+        TaintValue::tainted(Tags::INSTANCE)
+    } else {
+        TaintValue::CLEAN
+    }
+}
+
+fn add_tag(value: TaintValue, tag: Tags) -> TaintValue {
+    TaintValue {
+        level: value.level,
+        tags: value.tags.union(tag),
+    }
 }
 
 fn binary(left: TaintValue, operator: &BinOp, right: TaintValue) -> TaintValue {
@@ -259,9 +299,39 @@ fn call_value(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -
         return retag(arguments, Tags::NUMBER);
     }
 
+    // A helper called with the player (or a key under the player) returns a value
+    // about that player: `Plots.get(player)`, `Vehicles.getVehicle(player)`,
+    // `Players:GetPlayerByUserId(player.UserId)`. A helper called with a client id
+    // (`Plots.getById(plotId)`) does not.
+    if call_has_self_argument(call, state) {
+        return TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED);
+    }
+
     // An unknown call is not a proof of sanitization. Keep its result as
-    // `Maybe` so a rule can decide whether the call is a known helper.
-    maybe_payload(arguments)
+    // `Maybe` so a rule can decide whether the call is a known helper. A clean
+    // ownership tag is preserved: it is a fact about the receiver, not taint.
+    if arguments.tags.contains(Tags::SELF_OWNED) {
+        arguments
+    } else {
+        maybe_payload(arguments)
+    }
+}
+
+fn call_has_self_argument(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -> bool {
+    let arguments = call.suffixes().find_map(|suffix| match suffix {
+        Suffix::Call(Call::MethodCall(method)) => Some(method.args()),
+        Suffix::Call(Call::AnonymousCall(args)) => Some(args.as_ref()),
+        _ => None,
+    });
+    let Some(plut_syntax::full_moon::ast::FunctionArgs::Parentheses { arguments, .. }) = arguments
+    else {
+        return false;
+    };
+    arguments.first().is_some_and(|argument| {
+        expression(argument.value(), state)
+            .tags
+            .contains(Tags::SELF_OWNED)
+    })
 }
 
 fn if_value(input: &plut_syntax::full_moon::ast::luau::IfExpression, state: &State) -> TaintValue {
@@ -320,22 +390,9 @@ fn arguments_value_from_call(
                     // key came from the client. A lookup on a client-owned object returns
                     // a child whose identity the client chose.
                     let key = arguments_value(call.args(), state);
-                    value = if value.is_tainted() {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
-                    } else if key.is_tainted() {
-                        // The object is server-owned, but the client chose which one.
-                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
-                    } else {
-                        TaintValue::CLEAN
-                    };
+                    value = lookup(value, key);
                 } else if matches!(name.as_str(), "GetChildren" | "GetDescendants") {
-                    // The list is server data; an index chosen by the client selects an
-                    // element from it.
-                    value = if value.tags.contains(Tags::CLIENT_OWNED) {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::TABLE | Tags::CLIENT_OWNED)
-                    } else {
-                        TaintValue::maybe(Tags::INSTANCE | Tags::TABLE | Tags::SERVER_CHILDREN)
-                    };
+                    value = children(value);
                 } else if name == "Clone" {
                     // The server made a new instance; its identity is not client-chosen.
                     value = TaintValue::tainted(Tags::INSTANCE);

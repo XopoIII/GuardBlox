@@ -59,6 +59,40 @@ fn an_unknown_call_is_maybe_tainted() {
 }
 
 #[test]
+fn the_player_backpack_is_self_owned() {
+    let mut state = State::default();
+    let player = Binding::from("player");
+    state.set_player(player.clone());
+    state.assign(
+        &player,
+        TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
+    );
+
+    let value = expression(&expression_of("player.Backpack"), &state);
+    assert!(
+        state.is_player_path(&Binding::from("player.Backpack")),
+        "player path not recognized"
+    );
+    assert!(
+        state
+            .get(&Binding::from("player"))
+            .tags
+            .contains(Tags::SELF_OWNED),
+        "player binding not tagged"
+    );
+    assert!(value.tags.contains(Tags::SELF_OWNED), "{value:?}");
+
+    let value = expression(&expression_of("player.Backpack:GetChildren()"), &state);
+    assert!(value.tags.contains(Tags::SELF_OWNED), "{value:?}");
+
+    let value = expression(
+        &expression_of("player.Backpack:FindFirstChild(name)"),
+        &state,
+    );
+    assert!(value.tags.contains(Tags::SELF_OWNED), "{value:?}");
+}
+
+#[test]
 fn a_known_predicate_is_clean() {
     let value = expression(&expression_of("typeof(amount)"), &state_with_amount());
     assert!(!value.is_tainted());
@@ -124,4 +158,41 @@ fn an_if_expression_joins_its_branches() {
         &state_with_amount(),
     );
     assert!(value.is_tainted());
+}
+
+#[test]
+fn children_of_a_self_owned_container_stay_self_owned() {
+    let owned = TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED);
+    let list = super::children(owned);
+    assert!(list.tags.contains(Tags::SELF_OWNED), "{list:?}");
+}
+
+#[test]
+fn a_player_key_is_self_owned_but_a_client_key_is_selected() {
+    let mut state = State::default();
+    state.set_player(Binding::from("player"));
+    state.assign(
+        &Binding::from("player"),
+        TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
+    );
+
+    let mine = expression(&expression_of("playerCars[player.UserId]"), &state);
+    assert!(mine.tags.contains(Tags::SELF_OWNED), "{mine:?}");
+
+    state.assign(&Binding::from("other"), TaintValue::tainted(Tags::NUMBER));
+    let theirs = expression(&expression_of("playerCars[other]"), &state);
+    assert!(theirs.tags.contains(Tags::CLIENT_SELECTED), "{theirs:?}");
+}
+
+#[test]
+fn a_helper_called_with_the_player_is_self_owned() {
+    let mut state = State::default();
+    state.set_player(Binding::from("player"));
+    state.assign(
+        &Binding::from("player"),
+        TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
+    );
+
+    let value = expression(&expression_of("Plots.get(player)"), &state);
+    assert!(value.tags.contains(Tags::SELF_OWNED), "{value:?}");
 }

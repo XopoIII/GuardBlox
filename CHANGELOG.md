@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `GB117` follows a handler stored in a table literal (`local Handlers = { onHorn =
+  function ... }`) and one exported from a module (`return { onHorn = function ... }`),
+  in addition to function declarations, assignments and aliases.
+- `GB117` matches a plugin remote by the script's parent instance
+  (`script.Parent.OnServerEvent`), so the A-Chassis `Scripts/Plugins/Tires/Server.luau`
+  is the `Tires` remote even though the call does not name it.
+- A pinned `GB117` corpus: A-Chassis and seven public forks. The official project and six
+  forks produce two findings each; one fork produces one; a guarded `Mobile` handler is the
+  negative row.
+
+### Changed
+
+- `GB117` only reads `OnServerEvent` connections, not every `.Connect`, and only analyzes
+  server-context files in the project pass.
+- `GB117` skips a handler that does not read the player or a client argument.
+
+### Fixed
+
+- `GB118` reports an inline unparent, `Items.itemsLUT[id].Parent = nil`, not only a bound
+  local.
+- `GB118` no longer treats a client index into the player's own backpack or character, or
+  the player's own key into a server table (`playerCars[player.UserId]`), as a
+  client-selected instance. The handler's player parameter now carries `SELF_OWNED`
+  provenance, which survives lookups, indexing, field paths (`plot.Items`) and a helper
+  called with the player (`Plots.get(player)`). A helper called with a client id stays
+  selected.
+
 ## v2.0.0 - 2026-12-04
 
 Plut 2.0 is the first tagged release under the Plut name. The rule behavior and defaults

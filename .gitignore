@@ -32,3 +32,6 @@ CLAUDE.local.md
 
 # Pinned GB118 corpus, downloaded by scripts/fetch-gb118.sh.
 /tests/gb118
+
+# Pinned GB117 corpus, downloaded by scripts/fetch-gb117.sh.
+/tests/gb117

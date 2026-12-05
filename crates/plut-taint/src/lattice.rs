@@ -68,6 +68,16 @@ impl TaintValue {
         }
     }
 
+    /// A clean value that still carries ownership tags, such as an object the
+    /// requesting player owns.
+    #[must_use]
+    pub const fn tagged(tags: Tags) -> Self {
+        Self {
+            level: Taint::Clean,
+            tags,
+        }
+    }
+
     /// The least upper bound of two values.
     #[must_use]
     pub const fn join(self, other: Self) -> Self {

@@ -204,6 +204,10 @@ fn seed_handlers(
                 plut_taint::Handler {
                     params: function.params.iter().skip(skip).cloned().collect(),
                     body: function.body.clone(),
+                    player: skip
+                        .checked_sub(1)
+                        .and_then(|index| function.params.get(index))
+                        .cloned(),
                 },
                 guarded,
                 seeds,

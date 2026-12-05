@@ -1,83 +1,15 @@
 //! A handler that forwards a client value into a required module. The rules must
 //! follow the call, seed the callee parameter and report the sink at the module.
 
+mod support;
+
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
-use plut_core::{FileKind, Gb117Options, ModelSource, Project, RunContext, SourceFile};
+use plut_core::Gb117Options;
 use plut_rules::{gb110, gb111, gb113, gb114, gb117, gb118};
-use plut_syntax::{LexedFile, ParsedFile};
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
-
-struct Fixture {
-    root: PathBuf,
-    project: Project,
-    sources: Vec<(SourceFile, LexedFile)>,
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
-
-fn fixture(handler: &str, module: &str) -> Fixture {
-    let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!("plut-cross-{}-{number}", std::process::id()));
-    fs::create_dir_all(&root).expect("temp root");
-
-    let shop_path = root.join("Shop.server.luau");
-    let module_path = root.join("Handlers.luau");
-    fs::write(&shop_path, handler).expect("handler");
-    fs::write(&module_path, module).expect("module");
-
-    let shop = SourceFile {
-        path: shop_path,
-        relative: PathBuf::from("ServerScriptService/Shop.luau"),
-        kind: FileKind::Luau,
-        instance_path: "ServerScriptService/Shop".to_owned(),
-        class_name: "Script".to_owned(),
-        run_context: RunContext::Server,
-    };
-    let handlers = SourceFile {
-        path: module_path,
-        relative: PathBuf::from("ServerScriptService/Handlers.luau"),
-        kind: FileKind::Luau,
-        instance_path: "ServerScriptService/Handlers".to_owned(),
-        class_name: "ModuleScript".to_owned(),
-        run_context: RunContext::Server,
-    };
-
-    let sources = vec![
-        (
-            shop.clone(),
-            ParsedFile::parse(handler).expect("handler parses").lexed(),
-        ),
-        (
-            handlers.clone(),
-            ParsedFile::parse(module).expect("module parses").lexed(),
-        ),
-    ];
-
-    let project = Project {
-        root: root.clone(),
-        files: vec![shop, handlers],
-        generated: 0,
-        dependencies: Vec::new(),
-        aliases: Vec::new(),
-        model: ModelSource::Suffixes,
-        notes: Vec::new(),
-    };
-
-    Fixture {
-        root,
-        project,
-        sources,
-    }
-}
+use support::fixture;
 
 #[test]
 fn gb110_follows_a_number_into_a_module() {
@@ -247,6 +179,60 @@ fn gb117_follows_a_function_assigned_to_a_table_field() {
 }
 
 #[test]
+fn gb117_follows_a_handler_in_a_local_table_literal() {
+    let fixture = fixture(
+        "local Handlers = {\n\
+         \tonHorn = function(player, data)\n\
+         \t\tprocess(data)\n\
+         \tend,\n\
+         }\n\
+         SmeersLightsHandler.OnServerEvent:Connect(Handlers.onHorn)",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Shop.luau")
+    );
+}
+
+#[test]
+fn gb117_follows_a_table_literal_exported_from_a_module() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         SmeersLightsHandler.OnServerEvent:Connect(Handlers.onHorn)",
+        "return {\n\
+         \tonHorn = function(player, data)\n\
+         \t\tprocess(data)\n\
+         \tend,\n\
+         }",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(
+        findings[0].path,
+        PathBuf::from("ServerScriptService/Shop.luau")
+    );
+}
+
+#[test]
 fn gb117_follows_an_on_server_invoke_assignment() {
     let fixture = fixture(
         "SmeersLightsHandler.OnServerInvoke = onHorn\n\
@@ -270,7 +256,7 @@ fn gb117_follows_an_on_server_invoke_assignment() {
 #[test]
 fn gb117_uses_the_configured_remote_names() {
     let fixture = fixture(
-        "MyChassis.Horn:Connect(function(player)\n\
+        "MyChassis.Horn.OnServerEvent:Connect(function(player)\n\
          \tprocess(player)\n\
          end)",
         "return {}",

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use plut_syntax::full_moon::ast::{
     Assignment, Ast, Expression, Field, FunctionArgs, FunctionBody, FunctionCall,
-    FunctionDeclaration, Index, LocalFunction, Prefix, Suffix, Var,
+    FunctionDeclaration, Index, LocalAssignment, LocalFunction, Prefix, Suffix, Var,
 };
 use plut_syntax::full_moon::tokenizer::Symbol;
 use plut_syntax::full_moon::visitors::Visitor;
@@ -78,6 +78,119 @@ pub(super) fn functions(ast: &Ast) -> Vec<Function> {
     collect.functions
 }
 
+/// Functions stored in a local table literal, keyed by the table and the field.
+///
+/// `local Handlers = { onHorn = function(player, data) ... end }` resolved by the
+/// project pass has no `require`, so the flat function list cannot say which table
+/// owns `onHorn`. This map keeps the table name.
+pub(super) fn table_functions(
+    ast: &Ast,
+    functions: &[Function],
+) -> BTreeMap<String, BTreeMap<String, Function>> {
+    let mut collect = TableCollector {
+        tables: BTreeMap::new(),
+        aliases: Vec::new(),
+    };
+    collect.visit_ast(ast);
+
+    for (table, field, local) in std::mem::take(&mut collect.aliases) {
+        if let Some(function) = functions
+            .iter()
+            .find(|function| function.name == local)
+            .cloned()
+        {
+            collect.tables.entry(table).or_default().insert(
+                field.clone(),
+                Function {
+                    name: field,
+                    ..function
+                },
+            );
+        }
+    }
+
+    collect.tables
+}
+
+struct TableCollector {
+    tables: BTreeMap<String, BTreeMap<String, Function>>,
+    /// `(table, field, local function)` resolved after the whole file is read.
+    aliases: Vec<(String, String, String)>,
+}
+
+impl TableCollector {
+    fn insert(&mut self, table: &str, field: &str, body: &FunctionBody) {
+        self.tables.entry(table.to_owned()).or_default().insert(
+            field.to_owned(),
+            Function {
+                name: field.to_owned(),
+                params: parameters(body),
+                body: body.clone(),
+            },
+        );
+    }
+}
+
+impl Visitor for TableCollector {
+    fn visit_local_assignment(&mut self, node: &LocalAssignment) {
+        let names: Vec<String> = node.names().iter().map(|t| t.token().to_string()).collect();
+        for (name, expression) in names.iter().zip(node.expressions()) {
+            let Expression::TableConstructor(constructor) = expression else {
+                continue;
+            };
+            for field in constructor.fields() {
+                let Field::NameKey { key, value, .. } = field else {
+                    continue;
+                };
+                let field_name = key.token().to_string();
+                match value.as_ref() {
+                    Expression::Function(function) => {
+                        self.insert(name, &field_name, function.body());
+                    }
+                    Expression::Var(Var::Name(token)) => {
+                        self.aliases
+                            .push((name.clone(), field_name, token.token().to_string()));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn visit_assignment(&mut self, node: &Assignment) {
+        for (variable, expression) in node.variables().iter().zip(node.expressions()) {
+            let Some((table, field)) = table_field(variable) else {
+                continue;
+            };
+            match expression {
+                Expression::Function(function) => self.insert(&table, &field, function.body()),
+                Expression::Var(Var::Name(token)) => {
+                    self.aliases.push((table, field, token.token().to_string()));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn table_field(variable: &Var) -> Option<(String, String)> {
+    let Var::Expression(variable) = variable else {
+        return None;
+    };
+    let Prefix::Name(token) = variable.prefix() else {
+        return None;
+    };
+    let table = token.token().to_string();
+    let field = variable
+        .suffixes()
+        .filter_map(|suffix| match suffix {
+            Suffix::Index(Index::Dot { name, .. }) => Some(name.token().to_string()),
+            _ => None,
+        })
+        .last()?;
+    Some((table, field))
+}
+
 struct FunctionCollector {
     functions: Vec<Function>,
     /// `M.field = localFunction`, resolved after the whole file is read.
@@ -112,6 +225,25 @@ impl Visitor for FunctionCollector {
         };
 
         match value {
+            Expression::Function(function) => self.functions.push(Function {
+                name,
+                params: parameters(function.body()),
+                body: function.body().clone(),
+            }),
+            Expression::Var(Var::Name(token)) => {
+                self.aliases.push((name, token.token().to_string()));
+            }
+            _ => {}
+        }
+    }
+
+    /// A field written inside a table literal, such as `return { onHorn = function ... }`.
+    fn visit_field(&mut self, field: &Field) {
+        let Field::NameKey { key, value, .. } = field else {
+            return;
+        };
+        let name = key.token().to_string();
+        match value.as_ref() {
             Expression::Function(function) => self.functions.push(Function {
                 name,
                 params: parameters(function.body()),

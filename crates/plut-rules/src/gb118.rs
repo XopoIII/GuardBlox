@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 
 use plut_core::{Finding, Severity, SourceFile, Span};
 use plut_syntax::full_moon::ast::{
-    Assignment, Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix,
+    Assignment, Call, FunctionArgs, FunctionCall, Index, Prefix, Stmt, Suffix, Var,
 };
 use plut_syntax::full_moon::node::Node as NodeTrait;
 use plut_taint::{Binding, Cfg, Node, State, Tags, TaintValue, condition, handlers, transfer};
@@ -159,16 +159,74 @@ fn unparent_sink(assignment: &Assignment, state: &State) -> Option<(Span, String
         if value.to_string().trim() != "nil" {
             continue;
         }
-        let binding = condition::binding_of_var(variable)?;
-        if !binding.as_str().ends_with(".Parent") {
+        let Var::Expression(expression) = variable else {
+            continue;
+        };
+        let suffixes: Vec<&Suffix> = expression.suffixes().collect();
+        let Some(Suffix::Index(Index::Dot { name, .. })) = suffixes.last().copied() else {
+            continue;
+        };
+        if name.token().to_string() != "Parent" {
             continue;
         }
-        let parent = binding.parent()?;
-        if state.get(&parent).tags.contains(Tags::CLIENT_SELECTED) {
-            return Some((span_of_node(variable)?, parent.as_str().to_owned()));
+        let Prefix::Name(token) = expression.prefix() else {
+            continue;
+        };
+        let mut binding = Binding::new(token.token().to_string());
+        let mut receiver = value_of(&binding, state);
+        for suffix in &suffixes[..suffixes.len() - 1] {
+            match suffix {
+                Suffix::Index(Index::Dot { name, .. }) => {
+                    binding = binding.field(name.token().to_string().as_str());
+                    receiver = value_of(&binding, state);
+                }
+                Suffix::Index(Index::Brackets { expression, .. }) => {
+                    let key = transfer::expression(expression, state);
+                    receiver = transfer::index(receiver, key);
+                }
+                Suffix::Call(Call::MethodCall(method)) => {
+                    let name = method.name().token().to_string();
+                    if is_lookup(&name) {
+                        receiver =
+                            transfer::lookup(receiver, arguments_taint(method.args(), state));
+                    } else if matches!(name.as_str(), "GetChildren" | "GetDescendants") {
+                        receiver = transfer::children(receiver);
+                    } else {
+                        return None;
+                    }
+                }
+                _ => {}
+            }
+        }
+        // A local such as `local item = Items[id]` carries the selection on its own
+        // binding; an inline `Items[id].Parent` carries it on the indexed key.
+        if receiver.tags.contains(Tags::CLIENT_SELECTED) {
+            return Some((span_of_node(variable)?, binding.as_str().to_owned()));
         }
     }
     None
+}
+
+/// The value of a binding, with `SELF_OWNED` added for the player's own paths.
+fn value_of(binding: &Binding, state: &State) -> TaintValue {
+    let value = state.get(binding);
+    if state.self_owned(binding) {
+        TaintValue {
+            level: value.level,
+            tags: value.tags.union(Tags::SELF_OWNED),
+        }
+    } else {
+        value
+    }
+}
+
+fn arguments_taint(arguments: &FunctionArgs, state: &State) -> TaintValue {
+    let FunctionArgs::Parentheses { arguments, .. } = arguments else {
+        return TaintValue::CLEAN;
+    };
+    arguments.iter().fold(TaintValue::CLEAN, |value, argument| {
+        value.join(transfer::expression(argument, state))
+    })
 }
 
 /// Whether the rule should run under these switches.
@@ -187,14 +245,14 @@ fn destroy_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {
         Prefix::Expression(expression) => condition::binding_of(expression)?,
         _ => return None,
     };
-    let mut value = state.get(&binding);
+    let mut value = value_of(&binding, state);
     let mut label = binding.as_str().to_owned();
 
     for suffix in call.suffixes() {
         match suffix {
             Suffix::Index(Index::Dot { name, .. }) => {
                 binding = binding.field(name.token().to_string().as_str());
-                value = state.get(&binding);
+                value = value_of(&binding, state);
                 binding.as_str().clone_into(&mut label);
             }
             Suffix::Index(Index::Brackets {
@@ -202,32 +260,20 @@ fn destroy_sink(call: &FunctionCall, state: &State) -> Option<(Span, String)> {
                 ..
             }) => {
                 let key = transfer::expression(key_expression, state);
-                if key.is_tainted() {
-                    value = TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED);
+                value = transfer::index(value, key);
+                if value.tags.contains(Tags::CLIENT_SELECTED) {
                     "the selected item".clone_into(&mut label);
-                } else if value.tags.contains(Tags::SERVER_CHILDREN) {
-                    value = TaintValue::tainted(Tags::INSTANCE);
+                } else {
                     "the child".clone_into(&mut label);
                 }
             }
             Suffix::Call(Call::MethodCall(method)) => {
                 let name = method.name().token().to_string();
                 if is_lookup(&name) {
-                    let key = arguments_value(method.args(), state);
-                    value = if value.is_tainted() {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
-                    } else if key {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
-                    } else {
-                        TaintValue::CLEAN
-                    };
+                    value = transfer::lookup(value, arguments_taint(method.args(), state));
                     "the lookup result".clone_into(&mut label);
                 } else if matches!(name.as_str(), "GetChildren" | "GetDescendants") {
-                    value = if value.tags.contains(Tags::CLIENT_OWNED) {
-                        TaintValue::tainted(Tags::INSTANCE | Tags::TABLE | Tags::CLIENT_OWNED)
-                    } else {
-                        TaintValue::maybe(Tags::INSTANCE | Tags::TABLE | Tags::SERVER_CHILDREN)
-                    };
+                    value = transfer::children(value);
                     "the child list".clone_into(&mut label);
                 } else if is_destroy(&name) {
                     if value.tags.contains(Tags::CLIENT_SELECTED) {
@@ -256,15 +302,6 @@ fn is_destroy(name: &str) -> bool {
     matches!(name, "Destroy" | "Remove" | "ClearAllChildren")
 }
 
-fn arguments_value(arguments: &FunctionArgs, state: &State) -> bool {
-    let FunctionArgs::Parentheses { arguments, .. } = arguments else {
-        return false;
-    };
-    arguments
-        .iter()
-        .any(|argument| transfer::expression(argument, state).is_tainted())
-}
-
 fn span_of(call: &FunctionCall) -> Option<Span> {
     span_of_node(call)
 }
@@ -277,184 +314,4 @@ fn span_of_node(node: &impl NodeTrait) -> Option<Span> {
 }
 
 #[cfg(test)]
-mod tests {
-    use plut_core::{FileKind, RunContext, SourceFile};
-    use plut_syntax::ParsedFile;
-
-    use super::Gb118;
-    use crate::{FileCtx, Rule};
-
-    fn check(source: &str) -> usize {
-        let parsed = ParsedFile::parse(source).expect("fixture must parse");
-        let file = SourceFile {
-            path: "Items.server.luau".into(),
-            kind: FileKind::Luau,
-            relative: "Items.server.luau".into(),
-            instance_path: "ServerScriptService/Items".to_owned(),
-            class_name: "Script".to_owned(),
-            run_context: RunContext::Server,
-        };
-        let ctx = FileCtx {
-            file: &file,
-            parsed: &parsed,
-            dependencies: &[],
-        };
-        Gb118.check(&ctx).len()
-    }
-
-    #[test]
-    fn fires_on_a_client_selected_server_item() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
-                 \titem:Destroy()\n\
-                 end)"
-            ),
-            1
-        );
-    }
-
-    #[test]
-    fn fires_on_an_inline_lookup_chain() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tServerStorage.Items:FindFirstChild(id):Destroy()\n\
-                 end)"
-            ),
-            1
-        );
-    }
-
-    #[test]
-    fn fires_on_a_client_key_into_a_server_table() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tlocal item = Items.itemsLUT[id]\n\
-                 \titem:Destroy()\n\
-                 end)"
-            ),
-            1
-        );
-    }
-
-    #[test]
-    fn stays_quiet_on_a_constant_table_key() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player)\n\
-                 \tlocal item = Items.itemsLUT[1]\n\
-                 \titem:Destroy()\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn fires_on_wait_for_child() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tlocal item = ServerStorage.Items:WaitForChild(id)\n\
-                 \titem:Destroy()\n\
-                 end)"
-            ),
-            1
-        );
-    }
-
-    #[test]
-    fn fires_on_get_children_indexed_by_a_client_key() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tlocal items = ServerStorage.Items:GetChildren()\n\
-                 \titems[tonumber(id)]:Destroy()\n\
-                 end)"
-            ),
-            1
-        );
-    }
-
-    #[test]
-    fn stays_quiet_on_get_children_indexed_by_a_constant() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player)\n\
-                 \tlocal items = ServerStorage.Items:GetChildren()\n\
-                 \titems[1]:Destroy()\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn fires_on_unparenting() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
-                 \titem.Parent = nil\n\
-                 end)"
-            ),
-            1
-        );
-    }
-
-    #[test]
-    fn stays_quiet_when_unparenting_an_owned_item() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
-                 \tif item.Owner.Value ~= player then return end\n\
-                 \titem.Parent = nil\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn stays_quiet_when_the_item_is_owned() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, id)\n\
-                 \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
-                 \tif item.Owner.Value ~= player then return end\n\
-                 \titem:Destroy()\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn stays_quiet_on_a_client_owned_instance() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player, item)\n\
-                 \titem:Destroy()\n\
-                 end)"
-            ),
-            0
-        );
-    }
-
-    #[test]
-    fn stays_quiet_on_a_constant_lookup() {
-        assert_eq!(
-            check(
-                "Remote.OnServerEvent:Connect(function(player)\n\
-                 \tlocal item = ServerStorage.Items:FindFirstChild(\"Sword\")\n\
-                 \titem:Destroy()\n\
-                 end)"
-            ),
-            0
-        );
-    }
-}
+mod tests;
