@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v2.1.0 - 2026-12-05
+
+Plut 2.1 adds ownership provenance: values that belong to the requesting player, their
+plot or their vehicle; ownership guards that only protect the branch they cover; helper
+return values; and closures passed to `task.defer` and friends. `GB117` also gets a
+pinned public corpus and a more precise action guard.
 
 ### Added
 

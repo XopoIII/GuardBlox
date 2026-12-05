@@ -189,7 +189,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/Plut@v2.0.0
+      - uses: XopoIII/Plut@v2.1.0
         with:
           path: .
           args: --format sarif
@@ -359,7 +359,7 @@ badge, plus a baseline file for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.0.0`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.1.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 
