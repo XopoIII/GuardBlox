@@ -416,6 +416,34 @@ pub(crate) fn resolve_handler<'a>(
                     .find(|function| &function.name == name)?;
                 Some((target, function))
             }
+            // `Connect(Handlers.Group.onHorn)`: the module or local table is the first
+            // segment and the function is the last. The flat function index already
+            // contains a function stored in a nested table literal.
+            [module, .., name] => {
+                if let Some(target) = item
+                    .requires
+                    .get(module)
+                    .or_else(|| item.locals.get(module))
+                    .or_else(|| fields.get(module))
+                    .copied()
+                {
+                    let function = data
+                        .get(target)?
+                        .as_ref()?
+                        .functions
+                        .iter()
+                        .find(|function| &function.name == name)?;
+                    return Some((target, function));
+                }
+                if item.tables.contains_key(module) {
+                    let function = item
+                        .functions
+                        .iter()
+                        .find(|function| &function.name == name)?;
+                    return Some((file, function));
+                }
+                None
+            }
             _ => None,
         },
     }

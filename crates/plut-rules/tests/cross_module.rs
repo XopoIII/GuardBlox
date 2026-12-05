@@ -439,3 +439,53 @@ fn gb114_follows_a_string_into_a_module() {
         PathBuf::from("ServerScriptService/Handlers.luau")
     );
 }
+
+#[test]
+fn gb117_follows_a_handler_in_a_nested_module_table() {
+    let fixture = fixture(
+        "local Handlers = require(script.Parent.Handlers)\n\
+         SmeersLightsHandler.OnServerEvent:Connect(Handlers.Group.onHorn)",
+        "return {\n\
+         \tGroup = {\n\
+         \t\tonHorn = function(player, data)\n\
+         \t\t\tprocess(data)\n\
+         \t\tend,\n\
+         \t},\n\
+         }",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}
+
+#[test]
+fn gb117_follows_a_handler_in_a_nested_local_table() {
+    let fixture = fixture(
+        "local Handlers = {\n\
+         \tGroup = {\n\
+         \t\tonHorn = function(player, data)\n\
+         \t\t\tprocess(data)\n\
+         \t\tend,\n\
+         \t},\n\
+         }\n\
+         SmeersLightsHandler.OnServerEvent:Connect(Handlers.Group.onHorn)",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB117".to_owned(), "on".to_owned())]);
+    let findings = gb117::check_project(
+        &fixture.project,
+        &fixture.sources,
+        &switches,
+        &Gb117Options::default(),
+    );
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}

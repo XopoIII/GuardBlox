@@ -138,6 +138,7 @@ impl Visitor for TableCollector {
             let Expression::TableConstructor(constructor) = expression else {
                 continue;
             };
+            self.tables.entry(name.clone()).or_default();
             for field in constructor.fields() {
                 let Field::NameKey { key, value, .. } = field else {
                     continue;

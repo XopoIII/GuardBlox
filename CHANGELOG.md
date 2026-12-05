@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `GB117` resolves a handler in a nested table path (`Module.Handlers.onHorn`,
+  `localHandlers.Group.onHorn`).
+
 ### Fixed
 
 - A property write of a selected value no longer marks the container as client-selected:
