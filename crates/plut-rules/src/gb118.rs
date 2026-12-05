@@ -229,7 +229,7 @@ fn value_of(binding: &Binding, state: &State) -> TaintValue {
     if state.self_owned(binding) {
         TaintValue {
             level: value.level,
-            tags: value.tags.union(Tags::SELF_OWNED),
+            tags: value.tags.union(Tags::SELF),
         }
     } else {
         value

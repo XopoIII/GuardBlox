@@ -45,10 +45,7 @@ impl Handler {
         if let Some(player) = &self.player {
             let binding = Binding::new(player.clone());
             state.set_player(binding.clone());
-            state.assign(
-                &binding,
-                TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
-            );
+            state.assign(&binding, TaintValue::tagged(Tags::SELF | Tags::INSTANCE));
         }
         for param in &self.params {
             state.assign(&Binding::new(param.clone()), TaintValue::tainted(tags));

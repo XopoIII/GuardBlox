@@ -82,7 +82,7 @@ impl TaintValue {
     #[must_use]
     pub const fn join(self, other: Self) -> Self {
         let level = self.level.join(other.level);
-        let tags = self.tags.union(other.tags);
+        let tags = self.tags.join(other.tags);
 
         Self { level, tags }
     }

@@ -336,3 +336,22 @@ fn stays_quiet_on_a_constant_lookup() {
         0
     );
 }
+
+#[test]
+fn fires_when_only_one_branch_is_self_owned() {
+    assert_eq!(
+        check(
+            "Remote.OnServerEvent:Connect(function(player, id, cond)\n\
+             \tlocal container\n\
+             \tif cond then\n\
+             \t\tcontainer = player.Backpack\n\
+             \telse\n\
+             \t\tcontainer = ServerStorage.Items\n\
+             \tend\n\
+             \tlocal item = container[id]\n\
+             \titem:Destroy()\n\
+             end)"
+        ),
+        1
+    );
+}

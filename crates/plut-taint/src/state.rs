@@ -7,7 +7,7 @@
 //!   that reaches the point applied the check. Joining two states intersects the
 //!   sanitizer sets.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::lattice::TaintValue;
 use crate::sanitizer::{Sanitizer, SanitizerSet};
@@ -112,10 +112,11 @@ impl State {
         })
     }
 
-    /// Whether a binding carries `SELF_OWNED`, directly or through a parent path.
+    /// Whether a binding is definitely the player's, directly or through a parent path.
     ///
     /// `local plot = Plots.get(player); plot.Items[id]` keeps the tag on `plot.Items`
-    /// even though only `plot` was assigned.
+    /// even though only `plot` was assigned. The check uses the must-fact, so a value
+    /// that is self-owned on one branch and shared on another is not treated as owned.
     #[must_use]
     pub fn self_owned(&self, binding: &Binding) -> bool {
         if self.is_player_path(binding) {
@@ -126,7 +127,7 @@ impl State {
             if self
                 .get(&current)
                 .tags
-                .contains(crate::tags::Tags::SELF_OWNED)
+                .contains(crate::tags::Tags::SELF_OWNED_MUST)
             {
                 return true;
             }
@@ -228,9 +229,21 @@ impl State {
     pub fn join(&mut self, other: &Self) -> bool {
         let before = self.clone();
 
-        for (binding, value) in &other.values {
-            let current = self.get(binding);
-            self.values.insert(binding.clone(), current.join(*value));
+        let bindings: BTreeSet<Binding> = self
+            .values
+            .keys()
+            .chain(other.values.keys())
+            .cloned()
+            .collect();
+        for binding in bindings {
+            // A binding present in only one state is joined with `Clean`. This is what
+            // drops `SELF_OWNED_MUST`: the other path did not prove it.
+            let value = self.get(&binding).join(other.get(&binding));
+            if value.is_tainted() || !value.tags.is_empty() {
+                self.values.insert(binding, value);
+            } else {
+                self.values.remove(&binding);
+            }
         }
 
         let bindings: Vec<Binding> = self
@@ -340,11 +353,35 @@ mod tests {
         let mut state = State::default();
         state.assign(
             &Binding::from("plot"),
-            TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED),
+            TaintValue::tagged(Tags::INSTANCE | Tags::SELF),
         );
 
         assert!(state.self_owned(&Binding::from("plot")));
         assert!(state.self_owned(&Binding::from("plot.Items")));
         assert!(!state.self_owned(&Binding::from("other.Items")));
+    }
+}
+
+#[cfg(test)]
+mod ownership_tests {
+    use super::{Binding, State};
+    use crate::lattice::TaintValue;
+    use crate::tags::Tags;
+
+    #[test]
+    fn a_joined_self_and_server_binding_is_not_definitely_owned() {
+        let binding = Binding::from("container");
+        let mut then_state = State::default();
+        then_state.assign(&binding, TaintValue::tagged(Tags::INSTANCE | Tags::SELF));
+        let else_state = State::default();
+        then_state.join(&else_state);
+
+        assert!(!then_state.self_owned(&binding));
+        assert!(
+            !then_state
+                .get(&binding)
+                .tags
+                .contains(Tags::SELF_OWNED_MUST)
+        );
     }
 }

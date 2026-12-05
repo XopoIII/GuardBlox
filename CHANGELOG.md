@@ -27,6 +27,9 @@
   on the car; a check after the action no longer suppresses the finding.
 - The project pass walks calls nested in assignments and conditions, and `GB118` runs a
   two-pass return-summary analysis before the sink pass.
+- Ownership is a must-fact across a control-flow join: a value self-owned on one branch
+  and shared on another is no longer treated as the player's, so the shared branch can
+  report.
 
 ### Fixed
 

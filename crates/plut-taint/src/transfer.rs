@@ -134,7 +134,7 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
     if let Some(binding) = condition::binding_of_var(variable) {
         let value = state.get(&binding);
         if state.self_owned(&binding) {
-            return add_tag(value, Tags::SELF_OWNED);
+            return add_tag(value, Tags::SELF);
         }
         return value;
     }
@@ -200,14 +200,14 @@ fn variable_value(variable: &Var, state: &State) -> TaintValue {
 /// container with a client key is the selected-instance case.
 #[must_use]
 pub fn lookup(receiver: TaintValue, key: TaintValue) -> TaintValue {
-    if receiver.tags.contains(Tags::SELF_OWNED) {
-        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    if receiver.tags.contains(Tags::SELF_OWNED_MUST) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF)
     } else if receiver.is_tainted() {
         TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
     } else if key.is_tainted() {
         TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
-    } else if key.tags.contains(Tags::SELF_OWNED) {
-        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    } else if key.tags.contains(Tags::SELF_OWNED_MUST) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF)
     } else {
         TaintValue::CLEAN
     }
@@ -216,8 +216,8 @@ pub fn lookup(receiver: TaintValue, key: TaintValue) -> TaintValue {
 /// A child list: `GetChildren` or `GetDescendants`.
 #[must_use]
 pub fn children(receiver: TaintValue) -> TaintValue {
-    if receiver.tags.contains(Tags::SELF_OWNED) {
-        TaintValue::tagged(Tags::INSTANCE | Tags::TABLE | Tags::SELF_OWNED)
+    if receiver.tags.contains(Tags::SELF_OWNED_MUST) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::TABLE | Tags::SELF)
     } else if receiver.tags.contains(Tags::CLIENT_OWNED) {
         TaintValue::tainted(Tags::INSTANCE | Tags::TABLE | Tags::CLIENT_OWNED)
     } else {
@@ -228,12 +228,12 @@ pub fn children(receiver: TaintValue) -> TaintValue {
 /// An index into a table or a child list.
 #[must_use]
 pub fn index(receiver: TaintValue, key: TaintValue) -> TaintValue {
-    if receiver.tags.contains(Tags::SELF_OWNED) {
-        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    if receiver.tags.contains(Tags::SELF_OWNED_MUST) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF)
     } else if key.is_tainted() {
         TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
-    } else if key.tags.contains(Tags::SELF_OWNED) {
-        TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED)
+    } else if key.tags.contains(Tags::SELF_OWNED_MUST) {
+        TaintValue::tagged(Tags::INSTANCE | Tags::SELF)
     } else if receiver.tags.contains(Tags::SERVER_CHILDREN) {
         TaintValue::tainted(Tags::INSTANCE)
     } else {
@@ -304,7 +304,7 @@ fn call_value(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -
     // `Players:GetPlayerByUserId(player.UserId)`. A helper called with a client id
     // (`Plots.getById(plotId)`) does not.
     if call_has_self_argument(call, state) {
-        return TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED);
+        return TaintValue::tagged(Tags::INSTANCE | Tags::SELF);
     }
 
     // A resolved helper that returns a client-selected value makes its call site
@@ -319,7 +319,7 @@ fn call_value(call: &plut_syntax::full_moon::ast::FunctionCall, state: &State) -
     // An unknown call is not a proof of sanitization. Keep its result as
     // `Maybe` so a rule can decide whether the call is a known helper. A clean
     // ownership tag is preserved: it is a fact about the receiver, not taint.
-    if arguments.tags.contains(Tags::SELF_OWNED) {
+    if arguments.tags.contains(Tags::SELF_OWNED_MUST) {
         arguments
     } else {
         maybe_payload(arguments)
@@ -349,7 +349,7 @@ fn call_has_self_argument(call: &plut_syntax::full_moon::ast::FunctionCall, stat
     arguments.first().is_some_and(|argument| {
         expression(argument.value(), state)
             .tags
-            .contains(Tags::SELF_OWNED)
+            .contains(Tags::SELF_OWNED_MUST)
     })
 }
 
@@ -440,12 +440,9 @@ fn arguments_value(
 }
 
 fn join_payload(left: TaintValue, right: TaintValue) -> TaintValue {
-    if !left.is_tainted() && !right.is_tainted() {
-        return TaintValue::CLEAN;
-    }
     TaintValue {
         level: left.level.join(right.level),
-        tags: left.tags.union(right.tags),
+        tags: left.tags.join(right.tags),
     }
 }
 

@@ -33,6 +33,20 @@ impl Tags {
     /// `player.Character`, or `playerCars[player.UserId]`. A client key can still choose
     /// which of the player's own objects is used, but never another player's.
     pub const SELF_OWNED: Self = Self(1 << 7);
+    /// `SELF_OWNED` holds on every path. This is the must-fact the lookup uses: a value
+    /// that is self-owned on one branch and shared on another is not definitely self-owned.
+    pub const SELF_OWNED_MUST: Self = Self(1 << 8);
+    /// Definitely the player's own value: both the may and the must fact.
+    pub const SELF: Self = Self::SELF_OWNED.union(Self::SELF_OWNED_MUST);
+
+    /// Join two tag sets. Ownership is special: `SELF_OWNED` unions (it may be the
+    /// player's on some path), but `SELF_OWNED_MUST` intersects (it must be the player's
+    /// on every path).
+    #[must_use]
+    pub const fn join(self, other: Self) -> Self {
+        let must = self.intersection(other).intersection(Self::SELF_OWNED_MUST);
+        self.union(other).without(Self::SELF_OWNED_MUST).union(must)
+    }
 
     /// The union of two tag sets.
     #[must_use]
@@ -90,5 +104,15 @@ mod tests {
         let tags = Tags::INSTANCE | Tags::NONE;
         assert_eq!(tags, Tags::INSTANCE);
         assert!(Tags::NONE.is_empty());
+    }
+
+    #[test]
+    fn must_ownership_intersects_on_join() {
+        let mixed = Tags::SELF.join(Tags::NONE);
+        assert!(mixed.contains(Tags::SELF_OWNED));
+        assert!(!mixed.contains(Tags::SELF_OWNED_MUST));
+
+        let both = Tags::SELF.join(Tags::SELF);
+        assert!(both.contains(Tags::SELF_OWNED_MUST));
     }
 }

@@ -63,10 +63,7 @@ fn the_player_backpack_is_self_owned() {
     let mut state = State::default();
     let player = Binding::from("player");
     state.set_player(player.clone());
-    state.assign(
-        &player,
-        TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
-    );
+    state.assign(&player, TaintValue::tagged(Tags::SELF | Tags::INSTANCE));
 
     let value = expression(&expression_of("player.Backpack"), &state);
     assert!(
@@ -162,7 +159,7 @@ fn an_if_expression_joins_its_branches() {
 
 #[test]
 fn children_of_a_self_owned_container_stay_self_owned() {
-    let owned = TaintValue::tagged(Tags::INSTANCE | Tags::SELF_OWNED);
+    let owned = TaintValue::tagged(Tags::INSTANCE | Tags::SELF);
     let list = super::children(owned);
     assert!(list.tags.contains(Tags::SELF_OWNED), "{list:?}");
 }
@@ -173,7 +170,7 @@ fn a_player_key_is_self_owned_but_a_client_key_is_selected() {
     state.set_player(Binding::from("player"));
     state.assign(
         &Binding::from("player"),
-        TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
+        TaintValue::tagged(Tags::SELF | Tags::INSTANCE),
     );
 
     let mine = expression(&expression_of("playerCars[player.UserId]"), &state);
@@ -190,9 +187,19 @@ fn a_helper_called_with_the_player_is_self_owned() {
     state.set_player(Binding::from("player"));
     state.assign(
         &Binding::from("player"),
-        TaintValue::tagged(Tags::SELF_OWNED | Tags::INSTANCE),
+        TaintValue::tagged(Tags::SELF | Tags::INSTANCE),
     );
 
     let value = expression(&expression_of("Plots.get(player)"), &state);
     assert!(value.tags.contains(Tags::SELF_OWNED), "{value:?}");
+}
+
+#[test]
+fn a_joined_self_and_server_container_is_not_definitely_owned() {
+    let owned = TaintValue::tagged(Tags::INSTANCE | Tags::SELF);
+    let joined = owned.join(TaintValue::CLEAN);
+    assert!(!joined.tags.contains(Tags::SELF_OWNED_MUST), "{joined:?}");
+
+    let item = super::index(joined, TaintValue::tainted(Tags::STRING));
+    assert!(item.tags.contains(Tags::CLIENT_SELECTED), "{item:?}");
 }
