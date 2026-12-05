@@ -19,6 +19,8 @@
 - `GB117` only reads `OnServerEvent` connections, not every `.Connect`, and only analyzes
   server-context files in the project pass.
 - `GB117` skips a handler that does not read the player or a client argument.
+- `GB117` requires an ownership check before the first call or assignment that can act
+  on the car; a check after the action no longer suppresses the finding.
 
 ### Fixed
 

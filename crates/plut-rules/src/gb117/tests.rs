@@ -132,3 +132,46 @@ fn reads_the_remote_name_from_the_parent_instance() {
     let entries = super::collect(&parsed.ast, &remotes, Some("Sounds"));
     assert!(entries.is_empty());
 }
+
+#[test]
+fn fires_when_the_owner_check_is_after_the_action() {
+    assert_eq!(
+        check(
+            "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+             \tprocess(data)\n\
+             \tlocal vehicle = getVehicle(player)\n\
+             \tif vehicle.Owner.Value ~= player then return end\n\
+             end)"
+        ),
+        1
+    );
+}
+
+#[test]
+fn stays_quiet_when_the_action_is_inside_the_owner_branch() {
+    assert_eq!(
+        check(
+            "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+             \tlocal vehicle = getVehicle(player)\n\
+             \tif vehicle.Owner.Value == player then\n\
+             \t\tprocess(data)\n\
+             \tend\n\
+             end)"
+        ),
+        0
+    );
+}
+
+#[test]
+fn fires_on_an_unguarded_action_inside_a_branch() {
+    assert_eq!(
+        check(
+            "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+             \tif data then\n\
+             \t\tprocess(data)\n\
+             \tend\n\
+             end)"
+        ),
+        1
+    );
+}

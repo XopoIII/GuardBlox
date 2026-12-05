@@ -15,10 +15,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use plut_core::{Finding, Gb117Options, Project, Severity, SourceFile, Span};
 use plut_syntax::LexedFile;
 use plut_syntax::full_moon::ast::{
-    Assignment, Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Index, Parameter,
-    Suffix, Var,
+    Assignment, Block, Call, Expression, FunctionArgs, FunctionBody, FunctionCall, Index,
+    Parameter, Stmt, Suffix, Var,
 };
 use plut_syntax::full_moon::node::Node as NodeTrait;
+use plut_syntax::full_moon::tokenizer::Position;
 use plut_syntax::full_moon::visitors::Visitor;
 
 use crate::gb103::resolve;
@@ -58,7 +59,7 @@ impl Rule for Gb117 {
             if !uses_client_request(&body) {
                 continue;
             }
-            if guard::has_ownership_check(&body, &options.sanitizers) {
+            if guarded_before_action(&body, &options.sanitizers) {
                 continue;
             }
             out.push(report(ctx, &label, span));
@@ -131,7 +132,7 @@ pub fn check_project(
             if !uses_client_request(&body) {
                 continue;
             }
-            if guard::has_ownership_check(&body, &options.sanitizers) {
+            if guarded_before_action(&body, &options.sanitizers) {
                 continue;
             }
             if seen.insert((source.relative.clone(), span.start)) {
@@ -273,6 +274,55 @@ fn uses_client_request(body: &FunctionBody) -> bool {
     };
     let name = player.token().to_string();
     body.block().to_string().contains(&name)
+}
+
+/// Whether an ownership check runs before the first statement that can act on the car.
+///
+/// A check after the action still leaves the action unprotected, so it is not a guard.
+fn guarded_before_action(body: &FunctionBody, sanitizers: &[String]) -> bool {
+    let Some(action) = first_action(body.block()) else {
+        return false;
+    };
+    guard::has_ownership_check_before(body, action, sanitizers)
+}
+
+/// The start of the first call or assignment that can have a side effect.
+fn first_action(block: &Block) -> Option<usize> {
+    for statement in block.stmts() {
+        match statement {
+            Stmt::FunctionCall(call) => return position(call),
+            Stmt::Assignment(assignment) => return position(assignment),
+            Stmt::CompoundAssignment(assignment) => return position(assignment),
+            Stmt::Do(node) => return first_action(node.block()),
+            Stmt::While(node) => return first_action(node.block()),
+            Stmt::Repeat(node) => return first_action(node.block()),
+            Stmt::NumericFor(node) => return first_action(node.block()),
+            Stmt::GenericFor(node) => return first_action(node.block()),
+            Stmt::If(node) => {
+                if let Some(span) = first_action(node.block()) {
+                    return Some(span);
+                }
+                if let Some(branches) = node.else_if() {
+                    for branch in branches {
+                        if let Some(span) = first_action(branch.block()) {
+                            return Some(span);
+                        }
+                    }
+                }
+                if let Some(block) = node.else_block()
+                    && let Some(span) = first_action(block)
+                {
+                    return Some(span);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn position(node: &impl NodeTrait) -> Option<usize> {
+    node.start_position().map(Position::bytes)
 }
 
 fn remote_label(text: &str, remotes: &[String], hint: Option<&str>) -> Option<String> {
