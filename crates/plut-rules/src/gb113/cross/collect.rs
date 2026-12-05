@@ -126,6 +126,7 @@ impl TableCollector {
                 name: field.to_owned(),
                 params: parameters(body),
                 body: body.clone(),
+                closure: true,
             },
         );
     }
@@ -205,6 +206,7 @@ impl Visitor for FunctionCollector {
                 name: name.token().to_string(),
                 params: parameters(node.body()),
                 body: node.body().clone(),
+                closure: false,
             });
         }
     }
@@ -214,7 +216,23 @@ impl Visitor for FunctionCollector {
             name: node.name().token().to_string(),
             params: parameters(node.body()),
             body: node.body().clone(),
+            closure: true,
         });
+    }
+
+    fn visit_local_assignment(&mut self, node: &LocalAssignment) {
+        let names: Vec<&plut_syntax::full_moon::tokenizer::TokenReference> =
+            node.names().iter().collect();
+        for (name, expression) in names.iter().zip(node.expressions()) {
+            if let Expression::Function(function) = expression {
+                self.functions.push(Function {
+                    name: name.token().to_string(),
+                    params: parameters(function.body()),
+                    body: function.body().clone(),
+                    closure: true,
+                });
+            }
+        }
     }
 
     fn visit_assignment(&mut self, node: &Assignment) {
@@ -230,6 +248,7 @@ impl Visitor for FunctionCollector {
                 name,
                 params: parameters(function.body()),
                 body: function.body().clone(),
+                closure: true,
             }),
             Expression::Var(Var::Name(token)) => {
                 self.aliases.push((name, token.token().to_string()));
@@ -249,6 +268,7 @@ impl Visitor for FunctionCollector {
                 name,
                 params: parameters(function.body()),
                 body: function.body().clone(),
+                closure: true,
             }),
             Expression::Var(Var::Name(token)) => {
                 self.aliases.push((name, token.token().to_string()));

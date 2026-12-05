@@ -6,6 +6,8 @@
 
 - `GB117` resolves a handler in a nested table path (`Module.Handlers.onHorn`,
   `localHandlers.Group.onHorn`).
+- `GB118` follows a closure stored in a local (`local destroy = function() ... end;
+  destroy()`) and a local function called later.
 
 ### Fixed
 

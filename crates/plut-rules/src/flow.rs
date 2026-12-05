@@ -186,8 +186,16 @@ fn run_pass(
                     continue;
                 };
 
-                let mut next = State::default();
-                let mut seeded = false;
+                let mut next = if function.closure {
+                    let mut captured = state.clone();
+                    for parameter in &function.params {
+                        captured.clear(&Binding::new(parameter.clone()));
+                    }
+                    captured
+                } else {
+                    State::default()
+                };
+                let mut seeded = function.closure;
 
                 for (position, argument) in call_arguments(&call).iter().enumerate() {
                     let taint = transfer::expression(argument, state);

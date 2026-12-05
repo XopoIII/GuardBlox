@@ -116,3 +116,61 @@ fn gb118_stays_quiet_on_a_guarded_closure() {
 
     assert!(findings.is_empty(), "{findings:?}");
 }
+
+#[test]
+fn gb118_follows_a_stored_closure() {
+    let fixture = fixture(
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \tlocal destroy = function()\n\
+         \t\titem:Destroy()\n\
+         \tend\n\
+         \tdestroy()\n\
+         end)",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}
+
+#[test]
+fn gb118_follows_a_local_function_called_later() {
+    let fixture = fixture(
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \tlocal function destroy()\n\
+         \t\titem:Destroy()\n\
+         \tend\n\
+         \tdestroy()\n\
+         end)",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert_eq!(findings.len(), 1, "{findings:?}");
+}
+
+#[test]
+fn gb118_stays_quiet_on_a_guarded_stored_closure() {
+    let fixture = fixture(
+        "Remote.OnServerEvent:Connect(function(player, id)\n\
+         \tlocal item = ServerStorage.Items:FindFirstChild(id)\n\
+         \tlocal destroy = function()\n\
+         \t\tif item.Owner.Value ~= player then return end\n\
+         \t\titem:Destroy()\n\
+         \tend\n\
+         \tdestroy()\n\
+         end)",
+        "return {}",
+    );
+
+    let switches = BTreeMap::from([("GB118".to_owned(), "on".to_owned())]);
+    let findings = gb118::check_project(&fixture.project, &fixture.sources, &switches);
+
+    assert!(findings.is_empty(), "{findings:?}");
+}

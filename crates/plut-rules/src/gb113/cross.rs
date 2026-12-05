@@ -47,6 +47,9 @@ pub(crate) struct Function {
     pub(crate) name: String,
     pub(crate) params: Vec<String>,
     pub(crate) body: FunctionBody,
+    /// A local function or function expression captures the surrounding locals, so a
+    /// call with no tainted argument still carries the caller's state.
+    pub(crate) closure: bool,
 }
 
 struct Work {
