@@ -66,11 +66,35 @@ f.readFileToString(process.args[1]) -- LT002
 The resolver maps `@lune/...` only for LuneBlox and `@std/...`/`@lute/...` only for Lute.
 A module from another runtime is not resolved.
 
+## Overriding semantics
+
+The built-in tables can be extended per runtime. Entries are added, not replaced:
+
+```toml
+[semantics.lute]
+sources = ["request.query"]
+source_calls = ["myfs.readAll"]
+command_sinks = ["myproc.exec"]
+path_sinks = ["myfs.open"]
+url_sinks = ["mynet.get"]
+log_sinks = ["mylog.write"]
+sanitizers = ["safePath"]
+```
+
+The same keys exist under `[semantics.luneblox]`. A sanitizer clears taint for the call
+result:
+
+```lua
+local safe = safePath(process.args[1])
+fs.readFileToString(safe) -- quiet when safePath is configured
+```
+
+`plut trace` prints the effective table, including overrides.
+
 ## What the analysis does not do yet
 
 - Cross-module summaries: a source in one file does not taint a value in another.
 - Custom sanitizers: an explicit check is recognized only when the rule models it.
-- Configuration overrides for sources and sinks.
 - Whole-program points-to analysis.
 
 The walk is intraprocedural: a source assigned anywhere in a function seeds the binding

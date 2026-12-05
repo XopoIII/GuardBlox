@@ -9,11 +9,10 @@ mod tests;
 
 use plut_core::{Finding, Severity};
 
-use crate::script::{Runtime, ScriptKind, Semantics};
+use crate::script::{Runtime, ScriptKind, SemanticsBase};
 use crate::{ContextMask, FileCtx, Rule, RuleMeta};
 
-static SEMANTICS: Semantics = Semantics {
-    runtime: Runtime::Lute,
+static BASE: SemanticsBase = SemanticsBase {
     source_vars: &["process.args", "process.env"],
     source_calls: &[
         "io.input",
@@ -43,8 +42,8 @@ static SEMANTICS: Semantics = Semantics {
     log_sinks: &["print", "io.write", "io.ewrite"],
 };
 
-pub(crate) fn semantics() -> &'static Semantics {
-    &SEMANTICS
+pub(crate) fn base() -> &'static SemanticsBase {
+    &BASE
 }
 
 macro_rules! rule {
@@ -56,7 +55,7 @@ macro_rules! rule {
         $cwe:literal,
         $summary:literal,
         $kind:expr,
-        $semantics:ident
+        $runtime:expr
     ) => {
         pub struct $name;
 
@@ -77,7 +76,21 @@ macro_rules! rule {
             }
 
             fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding> {
-                crate::script::check(ctx, self.meta(), $kind, &$semantics)
+                crate::script::check(
+                    ctx,
+                    self.meta(),
+                    $kind,
+                    $runtime,
+                    &plut_core::SemanticsConfig::default(),
+                )
+            }
+
+            fn check_with(
+                &self,
+                ctx: &FileCtx<'_>,
+                semantics: &plut_core::SemanticsConfig,
+            ) -> Vec<Finding> {
+                crate::script::check(ctx, self.meta(), $kind, $runtime, semantics)
             }
         }
     };
@@ -91,7 +104,7 @@ rule!(
     78,
     "tainted data reaches process.run or process.system",
     ScriptKind::CommandInjection,
-    SEMANTICS
+    Runtime::Lute
 );
 rule!(
     Lt002,
@@ -101,7 +114,7 @@ rule!(
     22,
     "tainted data is used as a filesystem path",
     ScriptKind::PathTraversal,
-    SEMANTICS
+    Runtime::Lute
 );
 rule!(
     Lt003,
@@ -111,7 +124,7 @@ rule!(
     918,
     "tainted data is used as a network request URL",
     ScriptKind::Ssrf,
-    SEMANTICS
+    Runtime::Lute
 );
 rule!(
     Lt004,
@@ -121,7 +134,7 @@ rule!(
     319,
     "a network request uses plaintext HTTP",
     ScriptKind::Plaintext,
-    SEMANTICS
+    Runtime::Lute
 );
 rule!(
     Lt005,
@@ -131,5 +144,5 @@ rule!(
     532,
     "a secret-shaped value is written to the console",
     ScriptKind::SecretLogging,
-    SEMANTICS
+    Runtime::Lute
 );

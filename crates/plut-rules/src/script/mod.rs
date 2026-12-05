@@ -61,10 +61,9 @@ pub(crate) enum ScriptKind {
     SecretLogging,
 }
 
-/// Runtime-specific sources and sinks. The analysis itself is shared.
+/// Runtime-specific sources and sinks as declared by the runtime module.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Semantics {
-    pub runtime: Runtime,
+pub(crate) struct SemanticsBase {
     /// Variables that carry external input, such as `process.args`.
     pub source_vars: &'static [&'static str],
     /// Calls that return external input, such as `fs.readFile`.
@@ -83,45 +82,111 @@ pub(crate) struct Semantics {
     pub log_sinks: &'static [&'static str],
 }
 
+/// The effective source and sink tables after `[semantics.*]` overrides.
+#[derive(Debug, Clone)]
+pub(crate) struct Semantics {
+    pub source_vars: Vec<String>,
+    pub source_calls: Vec<String>,
+    pub serve_calls: Vec<String>,
+    pub command_sinks: Vec<String>,
+    pub path_first_sinks: Vec<String>,
+    pub path_any_sinks: Vec<String>,
+    pub url_sinks: Vec<String>,
+    pub log_sinks: Vec<String>,
+    pub sanitizers: Vec<String>,
+}
+
+impl Semantics {
+    fn resolve(base: &SemanticsBase, overrides: &plut_core::RuntimeSemantics) -> Self {
+        let mut semantics = Self {
+            source_vars: strings(base.source_vars),
+            source_calls: strings(base.source_calls),
+            serve_calls: strings(base.serve_calls),
+            command_sinks: strings(base.command_sinks),
+            path_first_sinks: strings(base.path_first_sinks),
+            path_any_sinks: strings(base.path_any_sinks),
+            url_sinks: strings(base.url_sinks),
+            log_sinks: strings(base.log_sinks),
+            sanitizers: Vec::new(),
+        };
+        semantics
+            .source_vars
+            .extend(overrides.sources.iter().cloned());
+        semantics
+            .source_calls
+            .extend(overrides.source_calls.iter().cloned());
+        semantics
+            .command_sinks
+            .extend(overrides.command_sinks.iter().cloned());
+        semantics
+            .path_first_sinks
+            .extend(overrides.path_sinks.iter().cloned());
+        semantics
+            .url_sinks
+            .extend(overrides.url_sinks.iter().cloned());
+        semantics
+            .log_sinks
+            .extend(overrides.log_sinks.iter().cloned());
+        semantics
+            .sanitizers
+            .extend(overrides.sanitizers.iter().cloned());
+        semantics
+    }
+}
+
+fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
 /// Run one standalone-runtime rule.
 pub(crate) fn check(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
     kind: ScriptKind,
-    semantics: &'static Semantics,
+    runtime: Runtime,
+    overrides: &plut_core::SemanticsConfig,
 ) -> Vec<Finding> {
-    let resolver = Resolver::new(&ctx.parsed.ast, semantics.runtime);
+    let base = match runtime {
+        Runtime::Luneblox => crate::luneblox::base(),
+        Runtime::Lute => crate::lute::base(),
+    };
+    let overrides = match runtime {
+        Runtime::Luneblox => &overrides.luneblox,
+        Runtime::Lute => &overrides.lute,
+    };
+    let semantics = Semantics::resolve(base, overrides);
+    let resolver = Resolver::new(&ctx.parsed.ast, runtime);
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
 
     if matches!(kind, ScriptKind::Plaintext | ScriptKind::SecretLogging) {
-        flow::static_check(ctx, meta, kind, semantics, &resolver, &mut out, &mut seen);
+        flow::static_check(ctx, meta, kind, &semantics, &resolver, &mut out, &mut seen);
         return out;
     }
 
-    let mut collector = flow::Bodies::new(&resolver, semantics);
+    let mut collector = flow::Bodies::new(&resolver, &semantics);
     collector.visit_ast(&ctx.parsed.ast);
 
     let top = ctx.parsed.ast.nodes();
-    let initial = flow::initial_state(semantics);
+    let initial = flow::initial_state(&semantics);
     let mut sources = BTreeSet::new();
-    flow::seed_sources(top, &mut sources, &resolver, semantics);
+    flow::seed_sources(top, &mut sources, &resolver, &semantics);
     flow::analyze(
-        ctx, meta, kind, semantics, top, initial, &sources, &resolver, &mut out, &mut seen,
+        ctx, meta, kind, &semantics, top, initial, &sources, &resolver, &mut out, &mut seen,
     );
 
     for body in &collector.functions {
-        let mut initial = flow::initial_state(semantics);
+        let mut initial = flow::initial_state(&semantics);
         if collector.serves(body) {
             flow::seed_parameter(&mut initial, body);
         }
         let mut sources = BTreeSet::new();
-        flow::seed_sources(body.block(), &mut sources, &resolver, semantics);
+        flow::seed_sources(body.block(), &mut sources, &resolver, &semantics);
         flow::analyze(
             ctx,
             meta,
             kind,
-            semantics,
+            &semantics,
             body.block(),
             initial,
             &sources,

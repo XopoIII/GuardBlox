@@ -56,114 +56,89 @@ mod script;
 pub mod secrets;
 pub mod tokens;
 
-use plut_core::{Finding, RunContext, Severity, SourceFile, Span};
+use plut_core::{Finding, Namespace, RunContext, Severity, SourceFile, Span};
 use plut_syntax::ParsedFile;
 
-/// The runtimes a rule applies to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TargetMask(u8);
-
-impl TargetMask {
-    pub const ROBLOX: Self = Self(0b0001);
-    pub const LUTE: Self = Self(0b0010);
-    pub const LUNEBLOX: Self = Self(0b0100);
-    pub const BARE: Self = Self(0b1000);
-    pub const ANY: Self = Self(0b1111);
-
-    /// Build a mask from a list of targets.
-    #[must_use]
-    pub fn from_targets(targets: &[plut_core::Target]) -> Self {
-        targets.iter().fold(Self(0), |mask, target| {
-            mask.union(match target {
-                plut_core::Target::Roblox => Self::ROBLOX,
-                plut_core::Target::Lute => Self::LUTE,
-                plut_core::Target::Luneblox => Self::LUNEBLOX,
-                plut_core::Target::Bare => Self::BARE,
-            })
-        })
-    }
-
-    /// The union of two masks.
-    #[must_use]
-    pub const fn union(self, other: Self) -> Self {
-        Self(self.0 | other.0)
-    }
-
-    /// Whether the masks share a target.
-    #[must_use]
-    pub const fn intersects(self, other: Self) -> bool {
-        self.0 & other.0 != 0
-    }
-
-    /// Whether the mask is empty.
-    #[must_use]
-    pub const fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-
-    /// A short label for the rule catalog.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self.0 {
-            0b1111 => "any",
-            0b0001 => "roblox",
-            0b0010 => "lute",
-            0b0100 => "luneblox",
-            0b1000 => "bare",
-            _ => "mixed",
-        }
-    }
-}
+pub use plut_core::TargetMask;
 
 /// A read-only view of a standalone runtime's source and sink tables, for `plut trace`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct SemanticsSummary {
     /// The target name, such as `luneblox` or `lute`.
     pub runtime: &'static str,
     /// Variables that carry external input.
-    pub source_vars: &'static [&'static str],
+    pub source_vars: Vec<String>,
     /// Calls that return external input.
-    pub source_calls: &'static [&'static str],
+    pub source_calls: Vec<String>,
     /// Calls whose callback parameter is an external request.
-    pub serve_calls: &'static [&'static str],
+    pub serve_calls: Vec<String>,
     /// Calls that execute a program.
-    pub command_sinks: &'static [&'static str],
+    pub command_sinks: Vec<String>,
     /// Calls whose first argument is a filesystem path.
-    pub path_first_sinks: &'static [&'static str],
+    pub path_first_sinks: Vec<String>,
     /// Calls where either of the first two arguments is a filesystem path.
-    pub path_any_sinks: &'static [&'static str],
+    pub path_any_sinks: Vec<String>,
     /// Calls whose first argument is a network URL.
-    pub url_sinks: &'static [&'static str],
+    pub url_sinks: Vec<String>,
     /// Calls that write to the console.
-    pub log_sinks: &'static [&'static str],
+    pub log_sinks: Vec<String>,
 }
 
 impl SemanticsSummary {
-    fn new(runtime: &'static str, semantics: &script::Semantics) -> Self {
+    fn new(runtime: &'static str, semantics: &script::SemanticsBase) -> Self {
         Self {
             runtime,
-            source_vars: semantics.source_vars,
-            source_calls: semantics.source_calls,
-            serve_calls: semantics.serve_calls,
-            command_sinks: semantics.command_sinks,
-            path_first_sinks: semantics.path_first_sinks,
-            path_any_sinks: semantics.path_any_sinks,
-            url_sinks: semantics.url_sinks,
-            log_sinks: semantics.log_sinks,
+            source_vars: strings(semantics.source_vars),
+            source_calls: strings(semantics.source_calls),
+            serve_calls: strings(semantics.serve_calls),
+            command_sinks: strings(semantics.command_sinks),
+            path_first_sinks: strings(semantics.path_first_sinks),
+            path_any_sinks: strings(semantics.path_any_sinks),
+            url_sinks: strings(semantics.url_sinks),
+            log_sinks: strings(semantics.log_sinks),
         }
     }
+
+    fn extend(&mut self, overrides: &plut_core::RuntimeSemantics) {
+        self.source_vars.extend(overrides.sources.iter().cloned());
+        self.source_calls
+            .extend(overrides.source_calls.iter().cloned());
+        self.command_sinks
+            .extend(overrides.command_sinks.iter().cloned());
+        self.path_first_sinks
+            .extend(overrides.path_sinks.iter().cloned());
+        self.url_sinks.extend(overrides.url_sinks.iter().cloned());
+        self.log_sinks.extend(overrides.log_sinks.iter().cloned());
+    }
+}
+
+fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
 }
 
 /// The sources and sinks of a standalone target, for `plut trace`.
 #[must_use]
 pub fn semantics_for(target: plut_core::Target) -> Option<SemanticsSummary> {
     match target {
-        plut_core::Target::Luneblox => {
-            Some(SemanticsSummary::new("luneblox", luneblox::semantics()))
-        }
-        plut_core::Target::Lute => Some(SemanticsSummary::new("lute", lute::semantics())),
+        plut_core::Target::Luneblox => Some(SemanticsSummary::new("luneblox", luneblox::base())),
+        plut_core::Target::Lute => Some(SemanticsSummary::new("lute", lute::base())),
         _ => None,
     }
+}
+
+/// The effective sources and sinks after `[semantics.*]` overrides.
+#[must_use]
+pub fn semantics_for_config(
+    target: plut_core::Target,
+    config: &plut_core::SemanticsConfig,
+) -> Option<SemanticsSummary> {
+    let mut summary = semantics_for(target)?;
+    match target {
+        plut_core::Target::Luneblox => summary.extend(&config.luneblox),
+        plut_core::Target::Lute => summary.extend(&config.lute),
+        _ => {}
+    }
+    Some(summary)
 }
 
 /// The set of run contexts a rule applies to.
@@ -234,6 +209,16 @@ pub struct FileCtx<'a> {
 pub trait Rule: Sync {
     fn meta(&self) -> &'static RuleMeta;
     fn check(&self, ctx: &FileCtx<'_>) -> Vec<Finding>;
+
+    /// Run the rule with the project semantics. Rules that do not use them keep the
+    /// default implementation.
+    fn check_with(
+        &self,
+        ctx: &FileCtx<'_>,
+        _semantics: &plut_core::SemanticsConfig,
+    ) -> Vec<Finding> {
+        self.check(ctx)
+    }
 }
 
 /// Attach the structured explanation used by human output and MCP.
@@ -255,6 +240,8 @@ pub(crate) fn finding(
 
     Finding {
         rule: meta.id.to_owned(),
+        namespace: namespace_for(meta.id),
+        targets: meta.targets.targets(),
         severity: meta.severity,
         confidence: meta.confidence,
         cwe: meta.cwe,
@@ -265,6 +252,18 @@ pub(crate) fn finding(
         message,
         help,
         ..Default::default()
+    }
+}
+
+fn namespace_for(id: &str) -> Namespace {
+    if id.starts_with("LNB") {
+        Namespace::Luneblox
+    } else if id.starts_with("LT") {
+        Namespace::Lute
+    } else if id.starts_with('C') {
+        Namespace::Custom
+    } else {
+        Namespace::Gb
     }
 }
 
@@ -454,12 +453,26 @@ mod target_tests {
     #[test]
     fn standalone_targets_expose_their_semantics() {
         let luneblox = super::semantics_for(plut_core::Target::Luneblox).expect("luneblox");
-        assert!(luneblox.source_vars.contains(&"process.args"));
-        assert!(luneblox.command_sinks.contains(&"process.exec"));
+        assert!(
+            luneblox
+                .source_vars
+                .iter()
+                .any(|value| value == "process.args")
+        );
+        assert!(
+            luneblox
+                .command_sinks
+                .iter()
+                .any(|value| value == "process.exec")
+        );
 
         let lute = super::semantics_for(plut_core::Target::Lute).expect("lute");
-        assert!(lute.source_calls.contains(&"io.input"));
-        assert!(lute.command_sinks.contains(&"process.run"));
+        assert!(lute.source_calls.iter().any(|value| value == "io.input"));
+        assert!(
+            lute.command_sinks
+                .iter()
+                .any(|value| value == "process.run")
+        );
 
         assert!(super::semantics_for(plut_core::Target::Roblox).is_none());
     }

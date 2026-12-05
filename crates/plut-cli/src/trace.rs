@@ -44,7 +44,7 @@ pub fn run(args: &Args) -> Result<(), plut_core::Error> {
         );
 
         for target in targets {
-            if let Some(semantics) = plut_rules::semantics_for(target) {
+            if let Some(semantics) = plut_rules::semantics_for_config(target, &config.semantics) {
                 print_semantics(&semantics);
             }
         }
@@ -123,19 +123,19 @@ pub fn run(args: &Args) -> Result<(), plut_core::Error> {
 
 fn print_semantics(semantics: &plut_rules::SemanticsSummary) {
     println!("semantics {}", semantics.runtime);
-    let line = |label: &str, values: &[&str]| {
+    let line = |label: &str, values: &[String]| {
         if !values.is_empty() {
             println!("  {label}: {}", values.join(", "));
         }
     };
-    line("sources", semantics.source_vars);
-    line("source calls", semantics.source_calls);
-    line("serve callbacks", semantics.serve_calls);
-    line("command sinks", semantics.command_sinks);
-    line("path sinks", semantics.path_first_sinks);
-    line("path sinks (either argument)", semantics.path_any_sinks);
-    line("url sinks", semantics.url_sinks);
-    line("log sinks", semantics.log_sinks);
+    line("sources", &semantics.source_vars);
+    line("source calls", &semantics.source_calls);
+    line("serve callbacks", &semantics.serve_calls);
+    line("command sinks", &semantics.command_sinks);
+    line("path sinks", &semantics.path_first_sinks);
+    line("path sinks (either argument)", &semantics.path_any_sinks);
+    line("url sinks", &semantics.url_sinks);
+    line("log sinks", &semantics.log_sinks);
 }
 
 fn print_call(parsed: &ParsedFile, call: &FunctionCall, state: &State) {

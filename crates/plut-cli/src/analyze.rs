@@ -55,6 +55,7 @@ pub fn project(
                 project,
                 rules,
                 collect_modules,
+                &config.semantics,
                 &mut findings,
                 &mut modules,
             ),
@@ -163,12 +164,14 @@ fn project_rules(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn luau(
     file: &SourceFile,
     source: &str,
     project: &Project,
     rules: &[&dyn plut_rules::Rule],
     collect_modules: bool,
+    semantics: &plut_core::SemanticsConfig,
     findings: &mut Vec<Finding>,
     modules: &mut Vec<(SourceFile, LexedFile)>,
 ) {
@@ -185,7 +188,7 @@ fn luau(
                 if !rule.meta().contexts.contains(file.run_context) {
                     continue;
                 }
-                findings.extend(rule.check(&ctx));
+                findings.extend(rule.check_with(&ctx, semantics));
             }
 
             // A client-only file is never on the other side of a server-side `require`,

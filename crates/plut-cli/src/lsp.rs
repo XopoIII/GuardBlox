@@ -152,7 +152,7 @@ impl Document {
         let mut findings = Vec::new();
         for rule in rules {
             if rule.meta().contexts.contains(file.run_context) {
-                findings.extend(rule.check(&ctx));
+                findings.extend(rule.check_with(&ctx, &config.semantics));
             }
         }
 

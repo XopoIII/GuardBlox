@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::Target;
+
 /// How loud a finding is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -46,6 +48,34 @@ impl Confidence {
     }
 }
 
+/// Which family a rule belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Namespace {
+    /// A built-in `GB` rule.
+    #[default]
+    Gb,
+    /// A `LuneBlox` runtime rule.
+    Luneblox,
+    /// A Lute runtime rule.
+    Lute,
+    /// A project rule.
+    Custom,
+}
+
+impl Namespace {
+    /// The lowercase name used in JSON and SARIF.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Gb => "gb",
+            Self::Luneblox => "luneblox",
+            Self::Lute => "lute",
+            Self::Custom => "custom",
+        }
+    }
+}
+
 /// A byte range in a source file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Span {
@@ -66,6 +96,12 @@ impl Span {
 pub struct Finding {
     /// Rule id, such as `GB201`.
     pub rule: String,
+    /// Which family produced the rule.
+    #[serde(default)]
+    pub namespace: Namespace,
+    /// The runtimes this finding applies to.
+    #[serde(default)]
+    pub targets: Vec<Target>,
     pub severity: Severity,
     /// Path relative to the project root.
     pub path: PathBuf,

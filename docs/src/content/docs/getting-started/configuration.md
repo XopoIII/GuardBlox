@@ -106,6 +106,32 @@ targets = ["luneblox"]
 standalone projects; `bare` keeps only runtime-agnostic Luau rules. A rule whose targets
 do not intersect the run is skipped.
 
+## Semantics overrides
+
+The standalone source and sink tables can be extended per runtime. Entries are **added**
+to the built-in tables; they do not replace them.
+
+```toml
+[semantics.lute]
+# Variables that carry external input.
+sources = ["request.query"]
+# Calls that return external input.
+source_calls = ["myfs.readAll"]
+# Calls that execute a program.
+command_sinks = ["myproc.exec"]
+# Calls whose first argument is a filesystem path.
+path_sinks = ["myfs.open"]
+# Calls whose first argument is a network URL.
+url_sinks = ["mynet.get"]
+# Calls that write to the console.
+log_sinks = ["mylog.write"]
+# Calls whose result is safe even when an argument is tainted.
+sanitizers = ["safePath"]
+```
+
+The same keys exist under `[semantics.luneblox]`. `plut trace` prints the effective table,
+so a missing or misspelled entry is visible.
+
 A `sourcemap.json` maps instance names and `className` onto file paths. It does not carry
 script properties, so it cannot provide `RunContext`. A filesystem scan therefore uses the
 service and the filename suffix; `plut studio` reads the live `RunContext` property
