@@ -63,13 +63,13 @@ const sidebar = [
 				items: ['rules/gb112', 'rules/gb113', 'rules/gb114', 'rules/gb115', 'rules/gb117'],
 			},
 			{
-				label: 'Lune',
+				label: 'LuneBlox',
 				items: [
-					'rules/ln001',
-					'rules/ln002',
-					'rules/ln003',
-					'rules/ln004',
-					'rules/ln005',
+					'rules/lnb001',
+					'rules/lnb002',
+					'rules/lnb003',
+					'rules/lnb004',
+					'rules/lnb005',
 				],
 			},
 			{

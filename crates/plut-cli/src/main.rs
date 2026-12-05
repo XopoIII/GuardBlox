@@ -55,7 +55,7 @@ struct Cli {
     #[arg(long, value_enum)]
     model: Option<ModelLevel>,
 
-    /// Runtime semantics: roblox, lute, lune or bare. May be repeated.
+    /// Runtime semantics: roblox, lute, luneblox or bare. May be repeated.
     #[arg(long, value_enum, value_name = "TARGET")]
     target: Vec<TargetLevel>,
 
@@ -148,7 +148,7 @@ impl From<ModelLevel> for plut_core::Model {
 enum TargetLevel {
     Roblox,
     Lute,
-    Lune,
+    Luneblox,
     Bare,
 }
 
@@ -157,7 +157,7 @@ impl From<TargetLevel> for plut_core::Target {
         match level {
             TargetLevel::Roblox => Self::Roblox,
             TargetLevel::Lute => Self::Lute,
-            TargetLevel::Lune => Self::Lune,
+            TargetLevel::Luneblox => Self::Luneblox,
             TargetLevel::Bare => Self::Bare,
         }
     }

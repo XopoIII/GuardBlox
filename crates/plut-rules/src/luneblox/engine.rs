@@ -136,13 +136,13 @@ fn check_call(
     };
 
     let (matches, message) = match kind {
-        Kind::Ln001 if path == "process.exec" || path == "process.create" => (
+        Kind::Lnb001 if path == "process.exec" || path == "process.create" => (
             arguments
                 .iter()
                 .any(|argument| expression_tainted(argument, state, resolver)),
             { "a client-controlled value reaches process execution" },
         ),
-        Kind::Ln002
+        Kind::Lnb002
             if matches!(
                 path.as_str(),
                 "fs.readFile"
@@ -160,7 +160,7 @@ fn check_call(
                 "a client-controlled value is used as a filesystem path",
             )
         }
-        Kind::Ln003 if path == "net.request" => (
+        Kind::Lnb003 if path == "net.request" => (
             tainted(0),
             "a client-controlled value is used as a network URL",
         ),
@@ -219,8 +219,8 @@ impl Visitor for StaticCheck<'_> {
             .join(",");
 
         let matches = match self.kind {
-            Kind::Ln004 => path == "net.request" && text.contains("http://"),
-            Kind::Ln005 => {
+            Kind::Lnb004 => path == "net.request" && text.contains("http://"),
+            Kind::Lnb005 => {
                 matches!(path.as_str(), "print" | "stdio.write")
                     && text.to_ascii_lowercase().contains("secret")
             }
@@ -239,7 +239,7 @@ impl Visitor for StaticCheck<'_> {
                 self.meta,
                 start,
                 end,
-                if matches!(self.kind, Kind::Ln004) {
+                if matches!(self.kind, Kind::Lnb004) {
                     "a network request uses plaintext HTTP"
                 } else {
                     "a secret-shaped value is written to the console"

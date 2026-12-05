@@ -15,7 +15,7 @@ sourcemap = "auto"
 model = "auto"
 
 # auto: roblox for a Rojo/place model, bare for a plain tree.
-# Or an explicit list: ["roblox", "lune", "lute", "bare"].
+# Or an explicit list: ["roblox", "luneblox", "lute", "bare"].
 targets = "auto"
 
 [run]
@@ -89,7 +89,7 @@ suffix wins when both exist, because `ReplicatedStorage/Foo.client.luau` is a cl
 in a shared container. `plut place` and `plut studio` read the context from the place.
 
 In plain mode only an explicit `.server.luau` or `.client.luau` suffix sets the context.
-`src/server` and `src/client` directory names are not guessed: a Lune or Lute project is
+`src/server` and `src/client` directory names are not guessed: a LuneBlox or Lute project is
 not a Roblox project just because a folder is called `server`.
 
 ## Targets
@@ -99,10 +99,10 @@ An explicit list is also accepted:
 
 ```toml
 [project]
-targets = ["lune"]
+targets = ["luneblox"]
 ```
 
-`roblox` enables the trust-boundary rules; `lune` and `lute` are runtime semantics for
+`roblox` enables the trust-boundary rules; `luneblox` and `lute` are runtime semantics for
 standalone projects; `bare` keeps only runtime-agnostic Luau rules. A rule whose targets
 do not intersect the run is skipped.
 

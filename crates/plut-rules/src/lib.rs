@@ -50,7 +50,7 @@ pub mod gb905;
 pub mod gb906;
 mod guard;
 pub mod idl;
-pub mod ln;
+pub mod luneblox;
 pub mod secrets;
 pub mod tokens;
 
@@ -64,7 +64,7 @@ pub struct TargetMask(u8);
 impl TargetMask {
     pub const ROBLOX: Self = Self(0b0001);
     pub const LUTE: Self = Self(0b0010);
-    pub const LUNE: Self = Self(0b0100);
+    pub const LUNEBLOX: Self = Self(0b0100);
     pub const BARE: Self = Self(0b1000);
     pub const ANY: Self = Self(0b1111);
 
@@ -75,7 +75,7 @@ impl TargetMask {
             mask.union(match target {
                 plut_core::Target::Roblox => Self::ROBLOX,
                 plut_core::Target::Lute => Self::LUTE,
-                plut_core::Target::Lune => Self::LUNE,
+                plut_core::Target::Luneblox => Self::LUNEBLOX,
                 plut_core::Target::Bare => Self::BARE,
             })
         })
@@ -106,7 +106,7 @@ impl TargetMask {
             0b1111 => "any",
             0b0001 => "roblox",
             0b0010 => "lute",
-            0b0100 => "lune",
+            0b0100 => "luneblox",
             0b1000 => "bare",
             _ => "mixed",
         }
@@ -255,11 +255,11 @@ static RULES: &[&dyn Rule] = &[
     &gb904::Gb904,
     &gb905::Gb905,
     &gb906::Gb906,
-    &ln::Ln001,
-    &ln::Ln002,
-    &ln::Ln003,
-    &ln::Ln004,
-    &ln::Ln005,
+    &luneblox::Lnb001,
+    &luneblox::Lnb002,
+    &luneblox::Lnb003,
+    &luneblox::Lnb004,
+    &luneblox::Lnb005,
 ];
 
 /// The built-in rules, in report order.
@@ -269,14 +269,14 @@ pub fn registry() -> &'static [&'static dyn Rule] {
 }
 
 /// The runtimes a rule applies to. The generic Luau checks run anywhere; the rest are
-/// Roblox semantics and must not fire on a plain Lune or Lute project.
+/// Roblox semantics and must not fire on a plain `LuneBlox` or Lute project.
 #[must_use]
 pub fn targets_for(id: &str) -> TargetMask {
     match id {
         "GB201" | "GB202" | "GB203" | "GB204" | "GB304" | "GB308" | "GB401" | "GB402" | "GB403" => {
             TargetMask::ANY
         }
-        "LN001" | "LN002" | "LN003" | "LN004" | "LN005" => TargetMask::LUNE,
+        "LNB001" | "LNB002" | "LNB003" | "LNB004" | "LNB005" => TargetMask::LUNEBLOX,
         _ => TargetMask::ROBLOX,
     }
 }
@@ -369,12 +369,12 @@ mod target_tests {
     }
 
     #[test]
-    fn lune_rules_run_only_on_the_lune_target() {
-        assert_eq!(targets_for("LN001"), TargetMask::LUNE);
+    fn luneblox_rules_run_only_on_the_luneblox_target() {
+        assert_eq!(targets_for("LNB001"), TargetMask::LUNEBLOX);
         let bare = enabled_for(&BTreeMap::new(), TargetMask::BARE);
-        assert!(!bare.iter().any(|rule| rule.meta().id == "LN001"));
-        let lune = enabled_for(&BTreeMap::new(), TargetMask::LUNE);
-        assert!(lune.iter().any(|rule| rule.meta().id == "LN001"));
-        assert!(!lune.iter().any(|rule| rule.meta().id == "GB101"));
+        assert!(!bare.iter().any(|rule| rule.meta().id == "LNB001"));
+        let luneblox = enabled_for(&BTreeMap::new(), TargetMask::LUNEBLOX);
+        assert!(luneblox.iter().any(|rule| rule.meta().id == "LNB001"));
+        assert!(!luneblox.iter().any(|rule| rule.meta().id == "GB101"));
     }
 }

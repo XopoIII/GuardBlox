@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.6.0 - 2026-12-05
+
+LuneBlox naming for the standalone target and rules.
+
+### Changed
+
+- The runtime target is now `luneblox`; the old `lune` value is no longer accepted.
+- `LN001`-`LN005` are now `LNB001`-`LNB005`, with `luneblox-*` rule names.
+- Documentation and output refer to LuneBlox. Module specifiers in analyzed code stay
+  `@lune/...`, because LuneBlox keeps that namespace for compatibility.
+
 ## v2.5.0 - 2026-12-05
 
 Lune semantics and the first standalone runtime rules.
@@ -31,7 +42,7 @@ Plain Luau projects and runtime targets.
 ### Added
 
 - `[project] model = "auto" | "rojo" | "plain"` and `--model`.
-- `[project] targets = "auto" | ["roblox", "lune", "lute", "bare"]` and repeatable
+- `[project] targets = "auto" | ["roblox", "luneblox", "lute", "bare"]` and repeatable
   `--target`.
 - `TargetMask`: generic Luau rules (`GB201`, `GB202`, `GB203`, `GB204`, `GB304`,
   `GB308`, `GB401`, `GB402`, `GB403`) run on any target; Roblox-only rules are skipped
