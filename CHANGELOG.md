@@ -70,6 +70,7 @@ pinned public corpus and a more precise action guard.
   provenance, which survives lookups, indexing, field paths (`plot.Items`) and a helper
   called with the player (`Plots.get(player)`). A helper called with a client id stays
   selected.
+- An index into a client-owned table (`clientTable[id]`) stays `GB111`, not `GB118`.
 
 ## v2.0.0 - 2026-12-04
 

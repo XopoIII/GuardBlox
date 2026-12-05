@@ -370,3 +370,16 @@ fn stays_quiet_when_a_selected_property_is_copied_to_a_new_instance() {
         0
     );
 }
+
+#[test]
+fn stays_quiet_on_a_client_owned_table_index() {
+    assert_eq!(
+        check(
+            "Remote.OnServerEvent:Connect(function(player, clientTable, id)\n\
+             \tlocal item = clientTable[id]\n\
+             \titem:Destroy()\n\
+             end)"
+        ),
+        0
+    );
+}

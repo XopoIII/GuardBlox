@@ -230,6 +230,10 @@ pub fn children(receiver: TaintValue) -> TaintValue {
 pub fn index(receiver: TaintValue, key: TaintValue) -> TaintValue {
     if receiver.tags.contains(Tags::SELF_OWNED_MUST) {
         TaintValue::tagged(Tags::INSTANCE | Tags::SELF)
+    } else if receiver.tags.contains(Tags::CLIENT_OWNED) {
+        // The table itself is client-owned, so its element is `GB111` territory, not a
+        // server instance the client selected.
+        TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_OWNED)
     } else if key.is_tainted() {
         TaintValue::tainted(Tags::INSTANCE | Tags::CLIENT_SELECTED)
     } else if key.tags.contains(Tags::SELF_OWNED_MUST) {
