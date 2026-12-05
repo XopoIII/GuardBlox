@@ -156,3 +156,35 @@ fn one_sided_numeric_bound_is_not_finite() {
     assert!(!false_has("amount < 100", Sanitizer::Finite));
     assert!(!false_has("amount > 0", Sanitizer::Finite));
 }
+
+#[test]
+fn owner_user_id_is_a_check() {
+    let player = crate::state::Binding::from("player");
+    let object = crate::state::Binding::from("plot");
+    let facts = facts(
+        &condition("plot.OwnerUserId == player.UserId"),
+        Some(&player),
+    );
+    assert!(
+        facts
+            .when_true
+            .iter()
+            .any(|fact| fact.sanitizer == Sanitizer::Owner && fact.binding == object)
+    );
+}
+
+#[test]
+fn owner_attribute_user_id_is_a_check() {
+    let player = crate::state::Binding::from("player");
+    let object = crate::state::Binding::from("plot");
+    let facts = facts(
+        &condition("plot:GetAttribute(\"OwnerUserId\") == player.UserId"),
+        Some(&player),
+    );
+    assert!(
+        facts
+            .when_true
+            .iter()
+            .any(|fact| fact.sanitizer == Sanitizer::Owner && fact.binding == object)
+    );
+}

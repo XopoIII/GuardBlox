@@ -164,7 +164,8 @@ fn parent_binding(expression: &Expression) -> Option<Binding> {
     }
 }
 
-/// The object side of `x.Owner.Value`, `x.Owner`, or `x:GetAttribute("Owner")`.
+/// The object side of `x.Owner.Value`, `x.Owner`, `x.OwnerUserId`, or
+/// `x:GetAttribute("Owner")`.
 fn owner_of(expression: &Expression) -> Option<Binding> {
     owner_binding(expression).or_else(|| owner_attribute(expression))
 }
@@ -173,13 +174,20 @@ fn owner_binding(expression: &Expression) -> Option<Binding> {
     let binding = binding_of(expression)?;
     let text = binding.as_str();
     let without_value = text.strip_suffix(".Value").unwrap_or(text);
-    let object = without_value
-        .strip_suffix(".Owner")
-        .or_else(|| without_value.strip_suffix(".owner"))?;
+    let object = [
+        ".OwnerUserId",
+        ".ownerUserId",
+        ".OwnerId",
+        ".ownerId",
+        ".Owner",
+        ".owner",
+    ]
+    .into_iter()
+    .find_map(|suffix| without_value.strip_suffix(suffix))?;
     (!object.is_empty()).then(|| Binding::new(object.to_owned()))
 }
 
-/// `x:GetAttribute("Owner")`.
+/// `x:GetAttribute("Owner")`, `"OwnerUserId"`, or `"OwnerId"`.
 fn owner_attribute(expression: &Expression) -> Option<Binding> {
     let Expression::FunctionCall(call) = expression else {
         return None;
@@ -199,7 +207,12 @@ fn owner_attribute(expression: &Expression) -> Option<Binding> {
         return None;
     };
     let first = arguments.first()?;
-    if !string_literal(first.value()).is_some_and(|name| name.eq_ignore_ascii_case("owner")) {
+    let owner = string_literal(first.value()).is_some_and(|name| {
+        name.eq_ignore_ascii_case("owner")
+            || name.eq_ignore_ascii_case("owneruserid")
+            || name.eq_ignore_ascii_case("ownerid")
+    });
+    if !owner {
         return None;
     }
     match call.prefix() {
