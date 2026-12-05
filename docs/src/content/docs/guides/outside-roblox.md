@@ -34,7 +34,7 @@ A target says which runtime the code expects:
 | --- | --- |
 | `roblox` | Roblox and Rojo projects; trust-boundary rules run. |
 | `luneblox` | [LuneBlox](https://github.com/XopoIII/LuneBlox) standalone scripts; `LNB` rules run. |
-| `lute` | Lute standalone scripts. Semantics are still being added. |
+| `lute` | [Lute](https://lute.luau.org/) standalone scripts; `LT` rules run. |
 | `bare` | Runtime-agnostic Luau only; the portable lint rules run. |
 
 `targets = "auto"` resolves to `roblox` for a Rojo/place model and `bare` for a plain
@@ -82,6 +82,32 @@ error[LNB002] main.luau:4:1
 The analysis is intraprocedural. A source assigned anywhere in a function seeds that
 binding for the function; a sink it reaches is reported. Values crossing modules are not
 summarized yet.
+
+## What a Lute project gets
+
+With `targets = ["lute"]` Plut follows Lute sources to Lute sinks:
+
+| Rule | Source | Sink |
+| --- | --- | --- |
+| `LT001` | `process.args`, `process.env`, `io.input`, `fs.readFileToString`, `net.request`, `net.websocket`, `json.deserialize` | `process.run`, `process.system` |
+| `LT002` | the same | `@std/fs` path functions |
+| `LT003` | the same | `net.request`, `net.websocket` |
+| `LT004` | - | `net.request` or `net.websocket` with `http://` |
+| `LT005` | - | `print`, `io.write`, `io.ewrite` mentioning `secret` |
+
+`require("@std/...")` and `require("@lute/...")` are resolved, including aliases:
+
+```lua
+local fs = require("@std/fs")
+local process = require("@lute/process")
+
+fs.readFileToString(process.args[1]) -- LT002
+```
+
+```
+error[LT002] main.luau:4:1
+  a client-controlled value is used as a filesystem path
+```
 
 ## A complete example
 

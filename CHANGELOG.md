@@ -1,5 +1,22 @@
 # Changelog
 
+## v2.7.0 - 2026-12-05
+
+Lute semantics and the LT rules.
+
+### Added
+
+- Lute rules on the `lute` target:
+  - `LT001` command injection through `process.run` / `process.system`;
+  - `LT002` path traversal through `@std/fs`;
+  - `LT003` SSRF through `net.request` / `net.websocket`;
+  - `LT004` plaintext HTTP in `net.request` / `net.websocket`;
+  - `LT005` secret-shaped values written to the console.
+- Lute sources: `process.args`, `process.env`, `io.input`, `fs.readFileToString`,
+  `net.request`, `net.websocket` and `json.deserialize`.
+- `require("@std/...")` and `require("@lute/...")` are resolved, including aliases.
+- Rule docs for every `LT` rule and a Lute section in the outside-Roblox guide.
+
 ## v2.6.0 - 2026-12-05
 
 LuneBlox naming for the standalone target and rules.

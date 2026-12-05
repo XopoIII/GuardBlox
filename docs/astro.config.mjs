@@ -73,6 +73,16 @@ const sidebar = [
 				],
 			},
 			{
+				label: 'Lute',
+				items: [
+					'rules/lt001',
+					'rules/lt002',
+					'rules/lt003',
+					'rules/lt004',
+					'rules/lt005',
+				],
+			},
+			{
 				label: 'Ecosystem',
 				items: [
 					'rules/gb901',
