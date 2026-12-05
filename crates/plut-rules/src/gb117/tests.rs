@@ -175,3 +175,32 @@ fn fires_on_an_unguarded_action_inside_a_branch() {
         1
     );
 }
+
+#[test]
+fn fires_when_the_owner_check_returns_the_owner() {
+    assert_eq!(
+        check(
+            "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+             \tlocal vehicle = getVehicle(player)\n\
+             \tif vehicle.Owner.Value == player then return end\n\
+             \tprocess(data)\n\
+             end)"
+        ),
+        1
+    );
+}
+
+#[test]
+fn fires_when_the_action_is_in_the_non_owner_branch() {
+    assert_eq!(
+        check(
+            "SmeersLightsHandler.OnServerEvent:Connect(function(player, data)\n\
+             \tlocal vehicle = getVehicle(player)\n\
+             \tif vehicle.Owner.Value ~= player then\n\
+             \t\tprocess(data)\n\
+             \tend\n\
+             end)"
+        ),
+        1
+    );
+}

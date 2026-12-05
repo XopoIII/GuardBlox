@@ -4,8 +4,9 @@
 //! condition (or `assert`) that names the player and one of the configured ownership
 //! markers? A plain mention in a log line does not count, because it is not a branch.
 
-use plut_syntax::full_moon::ast::{FunctionBody, FunctionCall, If, Prefix};
+use plut_syntax::full_moon::ast::{Block, FunctionBody, FunctionCall, If, Prefix};
 use plut_syntax::full_moon::node::Node as NodeTrait;
+use plut_syntax::full_moon::tokenizer::Position;
 use plut_syntax::full_moon::visitors::{Visit, Visitor};
 
 /// Whether the body contains an ownership condition or assertion.
@@ -46,11 +47,40 @@ impl Collect<'_> {
                 .is_some_and(|position| position.bytes() < before)
         })
     }
+
+    fn guards(&self, node: &If) -> bool {
+        if !matches(self, node.condition()) {
+            return false;
+        }
+        let Some(action) = self.before else {
+            return true;
+        };
+        let Some(direction) = plut_taint::condition::ownership_direction(node.condition(), None)
+        else {
+            return true;
+        };
+        if block_contains(node.block(), action) {
+            return direction;
+        }
+        if node
+            .end_position()
+            .is_some_and(|position| action > position.bytes())
+        {
+            return !direction;
+        }
+        true
+    }
+}
+
+fn block_contains(block: &Block, offset: usize) -> bool {
+    let start = block.start_position().map(Position::bytes);
+    let end = block.end_position().map(Position::bytes);
+    start.is_some_and(|start| offset >= start) && end.is_some_and(|end| offset < end)
 }
 
 impl Visitor for Collect<'_> {
     fn visit_if(&mut self, node: &If) {
-        if !self.found && self.is_before(node) && matches(self, node.condition()) {
+        if !self.found && self.is_before(node) && self.guards(node) {
             self.found = true;
         }
     }

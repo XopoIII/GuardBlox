@@ -233,6 +233,37 @@ fn is_player(binding: &Binding, player: Option<&Binding>) -> bool {
         || binding.as_str().to_ascii_lowercase().starts_with("player.")
 }
 
+/// The direction of a simple ownership comparison.
+///
+/// `x.Owner == player` is `true` (the true branch means the object is owned);
+/// `x.Owner ~= player` is `false`. `None` for a compound condition or a comparison that
+/// does not put an ownership field against the player.
+#[must_use]
+pub fn ownership_direction(expression: &Expression, player: Option<&Binding>) -> Option<bool> {
+    match expression {
+        Expression::Parentheses { expression, .. } => ownership_direction(expression, player),
+        Expression::UnaryOperator {
+            unop: UnOp::Not(_),
+            expression,
+        } => ownership_direction(expression, player).map(|owned| !owned),
+        Expression::BinaryOperator { lhs, binop, rhs } => {
+            let owned = owner_of(lhs).is_some()
+                && binding_of(rhs).is_some_and(|binding| is_player(&binding, player))
+                || owner_of(rhs).is_some()
+                    && binding_of(lhs).is_some_and(|binding| is_player(&binding, player));
+            if !owned {
+                return None;
+            }
+            match binop {
+                BinOp::TwoEqual(_) => Some(true),
+                BinOp::TildeEqual(_) => Some(false),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 fn length_bound(expression: &Expression) -> Option<ConditionFacts> {
     let binding = hash_binding(expression)?;
     Some(ConditionFacts::true_only(binding, Sanitizer::BoundedLength))

@@ -27,6 +27,9 @@
 - `GB117` skips a handler that does not read the player or a client argument.
 - `GB117` requires an ownership check before the first call or assignment that can act
   on the car; a check after the action no longer suppresses the finding.
+- `GB117` is direction-aware for a simple ownership comparison: `~=` protects the code
+  after a guard clause, `==` protects its then-branch, and a reversed check does not
+  suppress the finding.
 - The project pass walks calls nested in assignments and conditions, and `GB118` runs a
   two-pass return-summary analysis before the sink pass.
 - Ownership is a must-fact across a control-flow join: a value self-owned on one branch
