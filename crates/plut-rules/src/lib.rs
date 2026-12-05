@@ -52,6 +52,7 @@ mod guard;
 pub mod idl;
 pub mod luneblox;
 pub mod lute;
+mod script;
 pub mod secrets;
 pub mod tokens;
 

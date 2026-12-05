@@ -2,20 +2,40 @@ use std::collections::BTreeSet;
 
 use plut_core::Finding;
 use plut_syntax::full_moon::ast::{
-    Assignment, Block, Expression, Field, FunctionBody, FunctionCall, LocalAssignment, Stmt, Var,
+    Assignment, Block, Expression, Field, FunctionBody, FunctionCall, LocalAssignment, Parameter,
+    Stmt, Var,
 };
 use plut_syntax::full_moon::node::Node as FullMoonNode;
 use plut_syntax::full_moon::visitors::{Visit, Visitor};
 use plut_taint::{Binding, Cfg, Node as CfgNode, State, TaintValue, condition, transfer};
 
-use super::{Kind, Resolver, SOURCE_TAGS, arguments, is_source, push};
+use super::resolver::{Resolver, arguments};
+use super::{SOURCE_TAGS, ScriptKind, Semantics, push};
 use crate::{FileCtx, RuleMeta};
+
+pub(super) fn initial_state(semantics: &Semantics) -> State {
+    let mut state = State::default();
+    for path in semantics.source_vars {
+        state.assign(&Binding::new(*path), TaintValue::tainted(SOURCE_TAGS));
+    }
+    state
+}
+
+pub(super) fn seed_parameter(state: &mut State, body: &FunctionBody) {
+    if let Some(Parameter::Name(token)) = body.parameters().iter().next() {
+        state.assign(
+            &Binding::new(token.token().to_string()),
+            TaintValue::tainted(SOURCE_TAGS),
+        );
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn analyze(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
-    kind: Kind,
+    kind: ScriptKind,
+    semantics: &'static Semantics,
     block: &Block,
     initial: State,
     sources: &BTreeSet<String>,
@@ -45,16 +65,20 @@ pub(super) fn analyze(
 
         match stmt {
             Stmt::FunctionCall(call) => {
-                check_call(ctx, meta, kind, call, state, resolver, out, seen);
+                check_call(ctx, meta, kind, semantics, call, state, resolver, out, seen);
             }
             Stmt::LocalAssignment(assignment) => {
                 for expression in assignment.expressions() {
-                    check_expression(ctx, meta, kind, expression, state, resolver, out, seen);
+                    check_expression(
+                        ctx, meta, kind, semantics, expression, state, resolver, out, seen,
+                    );
                 }
             }
             Stmt::Assignment(assignment) => {
                 for expression in assignment.expressions() {
-                    check_expression(ctx, meta, kind, expression, state, resolver, out, seen);
+                    check_expression(
+                        ctx, meta, kind, semantics, expression, state, resolver, out, seen,
+                    );
                 }
             }
             Stmt::CompoundAssignment(assignment) => {
@@ -62,6 +86,7 @@ pub(super) fn analyze(
                     ctx,
                     meta,
                     kind,
+                    semantics,
                     assignment.rhs(),
                     state,
                     resolver,
@@ -78,7 +103,8 @@ pub(super) fn analyze(
 fn check_expression(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
-    kind: Kind,
+    kind: ScriptKind,
+    semantics: &'static Semantics,
     expression: &Expression,
     state: &State,
     resolver: &Resolver,
@@ -87,16 +113,18 @@ fn check_expression(
 ) {
     match expression {
         Expression::FunctionCall(call) => {
-            check_call(ctx, meta, kind, call, state, resolver, out, seen);
+            check_call(ctx, meta, kind, semantics, call, state, resolver, out, seen);
         }
         Expression::Parentheses { expression, .. }
         | Expression::TypeAssertion { expression, .. }
         | Expression::UnaryOperator { expression, .. } => {
-            check_expression(ctx, meta, kind, expression, state, resolver, out, seen);
+            check_expression(
+                ctx, meta, kind, semantics, expression, state, resolver, out, seen,
+            );
         }
         Expression::BinaryOperator { lhs, rhs, .. } => {
-            check_expression(ctx, meta, kind, lhs, state, resolver, out, seen);
-            check_expression(ctx, meta, kind, rhs, state, resolver, out, seen);
+            check_expression(ctx, meta, kind, semantics, lhs, state, resolver, out, seen);
+            check_expression(ctx, meta, kind, semantics, rhs, state, resolver, out, seen);
         }
         Expression::TableConstructor(table) => {
             for field in table.fields() {
@@ -108,7 +136,9 @@ fn check_expression(
                     _ => None,
                 };
                 if let Some(value) = value {
-                    check_expression(ctx, meta, kind, value, state, resolver, out, seen);
+                    check_expression(
+                        ctx, meta, kind, semantics, value, state, resolver, out, seen,
+                    );
                 }
             }
         }
@@ -120,7 +150,8 @@ fn check_expression(
 fn check_call(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
-    kind: Kind,
+    kind: ScriptKind,
+    semantics: &'static Semantics,
     call: &FunctionCall,
     state: &State,
     resolver: &Resolver,
@@ -132,35 +163,29 @@ fn check_call(
     let tainted = |index: usize| {
         arguments
             .get(index)
-            .is_some_and(|argument| expression_tainted(argument, state, resolver))
+            .is_some_and(|argument| expression_tainted(argument, state, resolver, semantics))
     };
 
     let (matches, message) = match kind {
-        Kind::Lnb001 if path == "process.exec" || path == "process.create" => (
+        ScriptKind::CommandInjection if semantics.command_sinks.contains(&path.as_str()) => (
             arguments
                 .iter()
-                .any(|argument| expression_tainted(argument, state, resolver)),
-            { "a client-controlled value reaches process execution" },
+                .any(|argument| expression_tainted(argument, state, resolver, semantics)),
+            "a client-controlled value reaches process execution",
         ),
-        Kind::Lnb002
-            if matches!(
-                path.as_str(),
-                "fs.readFile"
-                    | "fs.writeFile"
-                    | "fs.removeFile"
-                    | "fs.removeDir"
-                    | "fs.move"
-                    | "fs.copy"
-                    | "fs.readDir"
-                    | "fs.metadata"
-            ) =>
+        ScriptKind::PathTraversal
+            if semantics.path_first_sinks.contains(&path.as_str())
+                || semantics.path_any_sinks.contains(&path.as_str()) =>
         {
+            let first = semantics.path_first_sinks.contains(&path.as_str()) && tainted(0);
+            let any =
+                semantics.path_any_sinks.contains(&path.as_str()) && (tainted(0) || tainted(1));
             (
-                tainted(0),
+                first || any,
                 "a client-controlled value is used as a filesystem path",
             )
         }
-        Kind::Lnb003 if path == "net.request" => (
+        ScriptKind::Ssrf if semantics.url_sinks.contains(&path.as_str()) => (
             tainted(0),
             "a client-controlled value is used as a network URL",
         ),
@@ -183,7 +208,8 @@ fn check_call(
 pub(super) fn static_check(
     ctx: &FileCtx<'_>,
     meta: &'static RuleMeta,
-    kind: Kind,
+    kind: ScriptKind,
+    semantics: &'static Semantics,
     resolver: &Resolver,
     out: &mut Vec<Finding>,
     seen: &mut BTreeSet<(usize, usize)>,
@@ -192,6 +218,7 @@ pub(super) fn static_check(
         ctx,
         meta,
         kind,
+        semantics,
         resolver,
         out,
         seen,
@@ -202,7 +229,8 @@ pub(super) fn static_check(
 struct StaticCheck<'a> {
     ctx: &'a FileCtx<'a>,
     meta: &'static RuleMeta,
-    kind: Kind,
+    kind: ScriptKind,
+    semantics: &'static Semantics,
     resolver: &'a Resolver,
     out: &'a mut Vec<Finding>,
     seen: &'a mut BTreeSet<(usize, usize)>,
@@ -219,9 +247,11 @@ impl Visitor for StaticCheck<'_> {
             .join(",");
 
         let matches = match self.kind {
-            Kind::Lnb004 => path == "net.request" && text.contains("http://"),
-            Kind::Lnb005 => {
-                matches!(path.as_str(), "print" | "stdio.write")
+            ScriptKind::Plaintext => {
+                self.semantics.url_sinks.contains(&path.as_str()) && text.contains("http://")
+            }
+            ScriptKind::SecretLogging => {
+                self.semantics.log_sinks.contains(&path.as_str())
                     && text.to_ascii_lowercase().contains("secret")
             }
             _ => false,
@@ -239,7 +269,7 @@ impl Visitor for StaticCheck<'_> {
                 self.meta,
                 start,
                 end,
-                if matches!(self.kind, Kind::Lnb004) {
+                if matches!(self.kind, ScriptKind::Plaintext) {
                     "a network request uses plaintext HTTP"
                 } else {
                     "a secret-shaped value is written to the console"
@@ -251,21 +281,16 @@ impl Visitor for StaticCheck<'_> {
     }
 }
 
-pub(super) fn seed_paths(state: &mut State) {
-    for path in [
-        "process.args",
-        "process.env",
-        "stdio.stdin",
-        "stdio.stdin.read",
-    ] {
-        state.assign(&Binding::new(path), TaintValue::tainted(SOURCE_TAGS));
-    }
-}
-
-pub(super) fn seed_sources(block: &Block, names: &mut BTreeSet<String>, resolver: &Resolver) {
+pub(super) fn seed_sources(
+    block: &Block,
+    names: &mut BTreeSet<String>,
+    resolver: &Resolver,
+    semantics: &'static Semantics,
+) {
     let mut seeder = Seeder {
         names,
         resolver,
+        semantics,
         depth: 0,
     };
     block.visit(&mut seeder);
@@ -274,12 +299,13 @@ pub(super) fn seed_sources(block: &Block, names: &mut BTreeSet<String>, resolver
 struct Seeder<'a> {
     names: &'a mut BTreeSet<String>,
     resolver: &'a Resolver,
+    semantics: &'static Semantics,
     depth: usize,
 }
 
 impl Seeder<'_> {
     fn assign(&mut self, name: &str, expression: &Expression) {
-        if is_source(expression, self.resolver) {
+        if is_source(expression, self.resolver, self.semantics) {
             self.names.insert(name.to_owned());
         }
     }
@@ -319,8 +345,15 @@ impl Visitor for Seeder<'_> {
     }
 }
 
-fn expression_tainted(expression: &Expression, state: &State, resolver: &Resolver) -> bool {
-    if is_source(expression, resolver) || transfer::expression(expression, state).is_tainted() {
+fn expression_tainted(
+    expression: &Expression,
+    state: &State,
+    resolver: &Resolver,
+    semantics: &'static Semantics,
+) -> bool {
+    if is_source(expression, resolver, semantics)
+        || transfer::expression(expression, state).is_tainted()
+    {
         return true;
     }
     let mut visitor = Tainted {
@@ -355,6 +388,94 @@ impl Visitor for Tainted<'_> {
             && self.state.get(&Binding::new(root)).is_tainted()
         {
             self.found = true;
+        }
+    }
+}
+
+fn is_source(expression: &Expression, resolver: &Resolver, semantics: &'static Semantics) -> bool {
+    match expression {
+        Expression::Var(variable) => semantics
+            .source_vars
+            .contains(&resolver.var_path(variable).as_str()),
+        Expression::FunctionCall(call) => {
+            semantics
+                .source_calls
+                .contains(&resolver.call_path(call).as_str())
+                || arguments(call)
+                    .into_iter()
+                    .any(|argument| is_source(argument, resolver, semantics))
+        }
+        Expression::Parentheses { expression, .. }
+        | Expression::TypeAssertion { expression, .. }
+        | Expression::UnaryOperator { expression, .. } => {
+            is_source(expression, resolver, semantics)
+        }
+        Expression::BinaryOperator { lhs, rhs, .. } => {
+            is_source(lhs, resolver, semantics) || is_source(rhs, resolver, semantics)
+        }
+        Expression::TableConstructor(table) => table.fields().iter().any(|field| {
+            let value = match field {
+                Field::NameKey { value, .. } | Field::ExpressionKey { value, .. } => {
+                    Some(value.as_ref())
+                }
+                Field::NoKey(value) => Some(value),
+                _ => None,
+            };
+            value.is_some_and(|value| is_source(value, resolver, semantics))
+        }),
+        _ => false,
+    }
+}
+
+pub(super) struct Bodies<'a> {
+    pub(super) functions: Vec<FunctionBody>,
+    serve: BTreeSet<usize>,
+    resolver: &'a Resolver,
+    semantics: &'static Semantics,
+}
+
+impl<'a> Bodies<'a> {
+    pub(super) fn new(resolver: &'a Resolver, semantics: &'static Semantics) -> Self {
+        Self {
+            functions: Vec::new(),
+            serve: BTreeSet::new(),
+            resolver,
+            semantics,
+        }
+    }
+
+    pub(super) fn serves(&self, body: &FunctionBody) -> bool {
+        self.serve.contains(
+            &body
+                .start_position()
+                .map_or(0, plut_syntax::full_moon::tokenizer::Position::bytes),
+        )
+    }
+}
+
+impl Visitor for Bodies<'_> {
+    fn visit_function_body(&mut self, body: &FunctionBody) {
+        self.functions.push(body.clone());
+    }
+
+    fn visit_function_call(&mut self, call: &FunctionCall) {
+        let path = self.resolver.call_path(call);
+        if !self.semantics.serve_calls.contains(&path.as_str()) {
+            return;
+        }
+        let Some(function) =
+            arguments(call)
+                .into_iter()
+                .rev()
+                .find_map(|argument| match argument {
+                    Expression::Function(function) => Some(function.body()),
+                    _ => None,
+                })
+        else {
+            return;
+        };
+        if let Some(position) = function.start_position() {
+            self.serve.insert(position.bytes());
         }
     }
 }
