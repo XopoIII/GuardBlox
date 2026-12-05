@@ -25,3 +25,10 @@ replicaservice	MadStudioRoblox/ReplicaService	aaeb1c6bae232b428b07d15f260a0c97b3
 roblox-gear	Roblox/gear	7960b7733ab46696ce1ab6c15fecabb11c40fd52	edge	0	official gear scripts; broad negative for the destructive-remote shape
 aegis	Pannu2009/Aegis	814d1f070308a6be3f866e85a344ca21cdc4faa3	edge	0	remote validation library; checked as a wrapper, not a game
 shprotect	sorrelhub/shprotect-ac	b1bed5a4c773eddca3246a8f6a8b6a0f4845544f	edge	0	anticheat with server RemoteEvent handling; no key-selected destroy
+rangelro-tower	rangelro/cofre-nacional-td	51a59e273aeeb054443a2139ce39c31d3d4bddf0	negative	0	SellTower resolves ownedTower and requires owner == player
+brainrot-onsen	janfontanilla/BrainrotOnsen	d42beb17e8f500fa9ca09af14ce29daa9f483c94	negative	0	CollectDrop is scoped to the player's plot and checked by distance
+brainrot-steal	Pmreichelt2010/escape-the-brainrot	80a650de7313f551246200e8c66ec5c66f4e7f03	negative	0	RequestSteal checks distance, own base and that the owner is online
+steal-a-critter	Erste-Hilfe-Hero/steal-a-critter	5842ed93a5a4734f0da1fe235f4dd28e3a5747c6	negative	0	arena services act on entity ownership; a copied property does not select the container
+capstone-items	cameo-5958/capstone	2b9bd2c580e300cbefa96c95cc9aeca8a6e7d892	negative	0	inventory entries are player-scoped server data
+inventory-lab	lab2SecurityProjectsR/inventory-logic-NoGoodUi	a5515dda6e08bd5f95fcb29f66f19c03073d29f5	negative	0	inventory slots live in the player's server profile
+factory-tycoon	Noctino52/Mayor-Factory-Tycoon	ef0167e299946cdfcef0c4a2880978cd64c80e87	negative	0	DeleteItem requires plot ownership and a tracked placed item

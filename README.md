@@ -290,8 +290,9 @@ sh scripts/gb118-report.sh
 
 `BSheII/KatsCafe` is the confirmed positive: `DeleteItem` accepts a client UUID, looks it
 up in the global item table and destroys the item without an ownership check. The same
-project reaches the trash-bin manager with a client cup id. The other rows are negatives
-and edge cases; the report fails if a project's `GB118` count changes.
+project reaches the trash-bin manager with a client cup id. The corpus has 25 pinned
+projects: one positive, 18 negatives and six edge cases; the report fails if a project's
+`GB118` count changes.
 
 A fifth corpus targets `GB117` with A-Chassis and its public forks:
 

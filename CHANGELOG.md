@@ -11,6 +11,8 @@ A patch release for the post-2.1.0 precision fixes and the remaining handler-res
   `localHandlers.Group.onHorn`).
 - `GB118` follows a closure stored in a local (`local destroy = function() ... end;
   destroy()`) and a local function called later.
+- Seven pinned negatives from the 46-project scan; the GB118 corpus is now 25 projects
+  (1 positive, 18 negatives, 6 edges).
 
 ### Fixed
 
