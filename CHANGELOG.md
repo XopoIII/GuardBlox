@@ -1,5 +1,29 @@
 # Changelog
 
+## v2.4.0 - 2026-12-05
+
+Plain Luau projects and runtime targets.
+
+### Added
+
+- `[project] model = "auto" | "rojo" | "plain"` and `--model`.
+- `[project] targets = "auto" | ["roblox", "lune", "lute", "bare"]` and repeatable
+  `--target`.
+- `TargetMask`: generic Luau rules (`GB201`, `GB202`, `GB203`, `GB204`, `GB304`,
+  `GB308`, `GB401`, `GB402`, `GB403`) run on any target; Roblox-only rules are skipped
+  outside a Roblox target.
+- `--list-rules` shows each rule's targets; `--explain` names them.
+- `plut init` writes `model = "auto"` and `targets = "auto"`.
+
+### Changed
+
+- In `auto`, a tree without a Rojo project/sourcemap is treated as `plain`.
+- In `plain`, only explicit `.server.luau` / `.client.luau` suffixes set the run context;
+  directory names such as `src/server` are not guessed.
+- A plain tree defaults to the `bare` target, so Roblox rules do not fire on Lune/Lute
+  code by accident.
+- `GB304` now runs in every context, so it also works on plain Luau.
+
 ## v2.3.0 - 2026-12-05
 
 Bandit-style adoption features: inline suppression, rule selection and discovery,

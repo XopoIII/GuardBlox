@@ -8,7 +8,7 @@ use std::fs;
 use plut_core::{
     Config, FileKind, Finding, Project, RunContext, Severity, SourceFile, Span, source_hash,
 };
-use plut_rules::FileCtx;
+use plut_rules::{FileCtx, TargetMask};
 use plut_syntax::{LexedFile, ParsedFile};
 
 /// Analyze every file in the project.
@@ -18,21 +18,23 @@ pub fn project(
     rules: &[&dyn plut_rules::Rule],
     switches: &BTreeMap<String, String>,
     config: &Config,
+    targets: TargetMask,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut modules = Vec::new();
     let mut hashes: BTreeMap<std::path::PathBuf, String> = BTreeMap::new();
-    let collect_modules = plut_rules::gb103::enabled(switches)
-        || plut_rules::gb905::enabled(switches)
-        || plut_rules::gb906::enabled(switches)
-        || plut_rules::gb902::enabled(switches)
-        || plut_rules::gb116::enabled(switches)
-        || plut_rules::gb113::enabled(switches)
-        || plut_rules::gb110::enabled(switches)
-        || plut_rules::gb111::enabled(switches)
-        || plut_rules::gb114::enabled(switches)
-        || plut_rules::gb117::enabled(switches)
-        || plut_rules::gb118::enabled(switches);
+    let collect_modules = targets.intersects(TargetMask::ROBLOX)
+        && (plut_rules::gb103::enabled(switches)
+            || plut_rules::gb905::enabled(switches)
+            || plut_rules::gb906::enabled(switches)
+            || plut_rules::gb902::enabled(switches)
+            || plut_rules::gb116::enabled(switches)
+            || plut_rules::gb113::enabled(switches)
+            || plut_rules::gb110::enabled(switches)
+            || plut_rules::gb111::enabled(switches)
+            || plut_rules::gb114::enabled(switches)
+            || plut_rules::gb117::enabled(switches)
+            || plut_rules::gb118::enabled(switches));
 
     for file in &project.files {
         let source = match fs::read_to_string(&file.path) {
@@ -45,6 +47,7 @@ pub fn project(
         hashes.insert(file.relative.clone(), source_hash(&source));
 
         match file.kind {
+            FileKind::Blink if !targets.intersects(TargetMask::ROBLOX) => {}
             FileKind::Blink => findings.extend(blink(file, &source, switches)),
             FileKind::Luau => luau(
                 file,
@@ -65,7 +68,7 @@ pub fn project(
             .then(left.line.cmp(&right.line))
     });
 
-    project_rules(project, &modules, switches, config, &mut findings);
+    project_rules(project, &modules, switches, config, targets, &mut findings);
 
     let mut unique = BTreeSet::new();
     findings.retain(|finding| {
@@ -97,30 +100,32 @@ fn project_rules(
     modules: &[(SourceFile, LexedFile)],
     switches: &BTreeMap<String, String>,
     config: &Config,
+    targets: TargetMask,
     findings: &mut Vec<Finding>,
 ) {
-    if plut_rules::gb103::enabled(switches) {
+    let roblox = targets.intersects(TargetMask::ROBLOX);
+    if roblox && plut_rules::gb103::enabled(switches) {
         findings.extend(plut_rules::gb103::check(project, modules, switches));
     }
-    if plut_rules::gb905::enabled(switches) {
+    if roblox && plut_rules::gb905::enabled(switches) {
         findings.extend(plut_rules::gb905::check(project, modules, switches));
     }
-    if plut_rules::gb110::enabled(switches) {
+    if roblox && plut_rules::gb110::enabled(switches) {
         findings.extend(plut_rules::gb110::check_project(project, modules, switches));
     }
-    if plut_rules::gb111::enabled(switches) {
+    if roblox && plut_rules::gb111::enabled(switches) {
         findings.extend(plut_rules::gb111::check_project(project, modules, switches));
     }
-    if plut_rules::gb113::enabled(switches) {
+    if roblox && plut_rules::gb113::enabled(switches) {
         findings.extend(plut_rules::gb113::check(project, modules, switches));
     }
-    if plut_rules::gb114::enabled(switches) {
+    if roblox && plut_rules::gb114::enabled(switches) {
         findings.extend(plut_rules::gb114::check_project(project, modules, switches));
     }
-    if plut_rules::gb906::enabled(switches) {
+    if roblox && plut_rules::gb906::enabled(switches) {
         findings.extend(plut_rules::gb906::check(project, modules, switches));
     }
-    if plut_rules::gb117::enabled(switches) {
+    if roblox && plut_rules::gb117::enabled(switches) {
         // The project pass owns GB117: it resolves named handlers and reads the
         // configured remote list. Drop the per-file findings, which only saw the
         // anonymous bodies and the built-in names.
@@ -132,16 +137,16 @@ fn project_rules(
             &config.rule.gb117,
         ));
     }
-    if plut_rules::gb118::enabled(switches) {
+    if roblox && plut_rules::gb118::enabled(switches) {
         // The project pass follows the client-selected key into a required module.
         findings.retain(|finding| finding.rule != "GB118");
         findings.extend(plut_rules::gb118::check_project(project, modules, switches));
     }
     let mut specific = Vec::new();
-    if plut_rules::gb902::enabled(switches) {
+    if roblox && plut_rules::gb902::enabled(switches) {
         specific.extend(plut_rules::gb902::check(project, modules, switches));
     }
-    if plut_rules::gb116::enabled(switches) {
+    if roblox && plut_rules::gb116::enabled(switches) {
         let unbounded = plut_rules::gb116::check(project, modules, switches);
         if !unbounded.is_empty() {
             specific.retain(|finding: &Finding| {

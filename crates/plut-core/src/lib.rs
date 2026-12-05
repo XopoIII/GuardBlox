@@ -13,7 +13,7 @@ mod project_file;
 pub mod run_context;
 pub mod sourcemap;
 
-pub use config::{Config, Gb117Options, RuleOptions};
+pub use config::{Config, Gb117Options, Model, RuleOptions, Target, TargetsConfig};
 pub use error::Error;
 pub use finding::{Confidence, Finding, FixSafety, Severity, Span, TextEdit, source_hash};
 pub use generated::is_generated;

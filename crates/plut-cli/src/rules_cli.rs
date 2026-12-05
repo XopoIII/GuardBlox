@@ -2,7 +2,20 @@
 
 use std::process::ExitCode;
 
-use crate::Cli;
+use crate::{Cli, TargetLevel};
+
+/// Resolve `[project] targets` and the `--target` overrides.
+pub(crate) fn resolve_targets(
+    config: &plut_core::Config,
+    plain: bool,
+    cli_targets: &[TargetLevel],
+) -> Vec<plut_core::Target> {
+    if cli_targets.is_empty() {
+        config.project.targets.resolve(plain)
+    } else {
+        cli_targets.iter().copied().map(Into::into).collect()
+    }
+}
 
 /// Build the SARIF `tool.driver.rules` descriptors.
 pub(crate) fn rule_infos() -> Vec<plut_report::sarif::RuleInfo> {
@@ -42,6 +55,7 @@ pub(crate) fn rules_info(cli: &Cli) -> ExitCode {
         println!("{}  {}", meta.id, meta.name);
         println!("severity: {}", meta.severity.as_str());
         println!("confidence: {}", meta.confidence.as_str());
+        println!("targets: {}", plut_rules::targets_for(meta.id).label());
         println!(
             "default: {}",
             if meta.default_enabled { "on" } else { "off" }
@@ -58,16 +72,17 @@ pub(crate) fn rules_info(cli: &Cli) -> ExitCode {
     }
 
     println!(
-        "{:<8} {:<10} {:<8} {:<8} {:<5} NAME",
-        "ID", "SEVERITY", "CONF", "DEFAULT", "CWE"
+        "{:<8} {:<10} {:<8} {:<8} {:<7} {:<5} NAME",
+        "ID", "SEVERITY", "CONF", "DEFAULT", "TARGETS", "CWE"
     );
     for meta in plut_rules::all_meta() {
         println!(
-            "{:<8} {:<10} {:<8} {:<8} {:<5} {}",
+            "{:<8} {:<10} {:<8} {:<8} {:<7} {:<5} {}",
             meta.id,
             meta.severity.as_str(),
             meta.confidence.as_str(),
             if meta.default_enabled { "on" } else { "off" },
+            plut_rules::targets_for(meta.id).label(),
             meta.cwe
                 .map_or_else(|| "-".to_owned(), |cwe| cwe.to_string()),
             meta.name

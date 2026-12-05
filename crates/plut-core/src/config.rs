@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::Error;
 
@@ -75,18 +75,112 @@ impl Default for CustomConfig {
 }
 
 /// How the project model is obtained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Model {
+    #[default]
+    Auto,
+    Rojo,
+    Plain,
+}
+
+impl Model {
+    /// The lowercase name used in configuration and output.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Rojo => "rojo",
+            Self::Plain => "plain",
+        }
+    }
+}
+
+/// A runtime whose semantics the analyzed code uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Target {
+    Roblox,
+    Lute,
+    Lune,
+    Bare,
+}
+
+impl Target {
+    /// The lowercase name used in configuration, manifests and reports.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Roblox => "roblox",
+            Self::Lute => "lute",
+            Self::Lune => "lune",
+            Self::Bare => "bare",
+        }
+    }
+}
+
+/// `auto` or an explicit list of targets.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum TargetsConfig {
+    #[default]
+    Auto,
+    List(Vec<Target>),
+}
+
+impl<'de> Deserialize<'de> for TargetsConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            Auto(String),
+            List(Vec<Target>),
+        }
+
+        match Raw::deserialize(deserializer)? {
+            Raw::Auto(value) if value.eq_ignore_ascii_case("auto") => Ok(Self::Auto),
+            Raw::Auto(value) => Err(serde::de::Error::custom(format!(
+                "targets must be \"auto\" or a list, got \"{value}\""
+            ))),
+            Raw::List(targets) => Ok(Self::List(targets)),
+        }
+    }
+}
+
+impl TargetsConfig {
+    /// Resolve the automatic mode against the project model. Plain projects get `bare`
+    /// (generic rules only); Rojo and place models get `roblox`.
+    #[must_use]
+    pub fn resolve(&self, model_plain: bool) -> Vec<Target> {
+        match self {
+            Self::Auto if model_plain => vec![Target::Bare],
+            Self::Auto => vec![Target::Roblox],
+            Self::List(targets) => targets.clone(),
+        }
+    }
+}
+
+/// How the project model is obtained.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct ProjectConfig {
     /// `auto` generates a sourcemap with Rojo when one is missing (ADR-004).
     /// Any other value is treated as a path relative to the project root.
     pub sourcemap: String,
+    /// `auto`, `rojo` or `plain`.
+    pub model: Model,
+    /// `auto` or a list of `roblox`, `lute`, `lune`, `bare`.
+    pub targets: TargetsConfig,
 }
 
 impl Default for ProjectConfig {
     fn default() -> Self {
         Self {
             sourcemap: "auto".to_owned(),
+            model: Model::Auto,
+            targets: TargetsConfig::Auto,
         }
     }
 }
@@ -153,6 +247,33 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::Config;
+
+    #[test]
+    fn model_and_targets_default_to_auto() {
+        let config: Config = toml::from_str("").expect("empty config");
+        assert_eq!(config.project.model, super::Model::Auto);
+        assert_eq!(config.project.targets, super::TargetsConfig::Auto);
+        assert_eq!(
+            config.project.targets.resolve(false),
+            vec![super::Target::Roblox]
+        );
+        assert_eq!(
+            config.project.targets.resolve(true),
+            vec![super::Target::Bare]
+        );
+    }
+
+    #[test]
+    fn followers_read_model_and_targets() {
+        let config: Config =
+            toml::from_str("[project]\nmodel = \"plain\"\ntargets = [\"lune\", \"bare\"]\n")
+                .expect("config");
+        assert_eq!(config.project.model, super::Model::Plain);
+        assert_eq!(
+            config.project.targets,
+            super::TargetsConfig::List(vec![super::Target::Lune, super::Target::Bare])
+        );
+    }
 
     #[test]
     fn custom_rules_have_defaults() {

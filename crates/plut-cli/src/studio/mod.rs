@@ -111,6 +111,7 @@ pub enum Error {
 }
 
 /// Run `plut studio`.
+#[allow(clippy::too_many_lines)]
 pub fn run(args: &Args) -> Result<ExitCode, Error> {
     let started = Instant::now();
     let server = args.server.clone().map_or_else(default_server, Ok)?;
@@ -189,8 +190,14 @@ pub fn run(args: &Args) -> Result<ExitCode, Error> {
     let cwd = std::env::current_dir()?;
     let config = Config::load(args.config.as_deref(), &cwd)?;
     let switches = crate::switches::switches_with(&config, args.all_rules);
-    let rules = plut_rules::enabled(&switches);
-    let findings = analyze::project(&place.project, &rules, &switches, &config);
+    let rules = plut_rules::enabled_for(&switches, plut_rules::TargetMask::ROBLOX);
+    let findings = analyze::project(
+        &place.project,
+        &rules,
+        &switches,
+        &config,
+        plut_rules::TargetMask::ROBLOX,
+    );
 
     let files = place.project.files.len();
     let tally = Tally::new(files, &findings);

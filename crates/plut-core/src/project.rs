@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::sourcemap::{self, Instance};
-use crate::{Config, Error, RunContext, generated, index, project_file};
+use crate::{Config, Error, Model, RunContext, generated, index, project_file};
 
 /// A package manager dependency, used by the ecosystem rules.
 #[derive(Debug, Clone)]
@@ -49,6 +49,8 @@ pub enum ModelSource {
     Generated(PathBuf),
     ProjectFile(PathBuf),
     Suffixes,
+    /// A plain Luau tree with no engine model. Context comes from filename suffixes only.
+    Plain,
     /// The open place in Roblox Studio, read through its MCP server.
     Studio,
     /// A `.rbxl` or `.rbxlx` place read directly.
@@ -65,6 +67,7 @@ impl ModelSource {
             Self::Generated(path) => format!("generated with rojo ({})", path.display()),
             Self::ProjectFile(path) => format!("project file ({})", path.display()),
             Self::Suffixes => "filename suffixes only".to_owned(),
+            Self::Plain => "plain Luau tree".to_owned(),
             Self::Studio => "Roblox Studio (MCP)".to_owned(),
             Self::Place => "Roblox place file".to_owned(),
         }
@@ -117,10 +120,12 @@ impl Project {
         let discovered = index::walk(root, config)?;
         let mut files = Vec::with_capacity(discovered.len());
 
+        let allow_path_guessing = model != ModelSource::Plain;
         for file in discovered {
             let key = normalize(&file.relative);
             let (instance_path, class_name) = by_file.get(&key).cloned().unwrap_or_default();
-            let run_context = RunContext::resolve(&file.relative, &instance_path);
+            let run_context =
+                RunContext::resolve_in(&file.relative, &instance_path, allow_path_guessing);
 
             let kind =
                 if file.relative.extension().and_then(|value| value.to_str()) == Some("blink") {
@@ -147,10 +152,16 @@ impl Project {
             .iter()
             .filter(|file| file.kind == FileKind::Luau && file.run_context == RunContext::Unknown)
             .count();
-        if unknown * 2 > luau {
+        if model != ModelSource::Plain && unknown * 2 > luau {
             notes.push(format!(
                 "{unknown} of {luau} files have no run context; check the Rojo project file or pass --sourcemap"
             ));
+        }
+        if model == ModelSource::Plain {
+            notes.push(
+                "plain model: run context comes from filename suffixes only (for example .server.luau)"
+                    .to_owned(),
+            );
         }
 
         let (generated, files): (Vec<_>, Vec<_>) = files
@@ -199,6 +210,13 @@ fn load_model(
     project_files: &[PathBuf],
     notes: &mut Vec<String>,
 ) -> Result<(Vec<Instance>, ModelSource), Error> {
+    if config.project.model == Model::Plain {
+        if explicit_sourcemap.is_some() || config.project.sourcemap != "auto" {
+            notes.push("plain model: the configured sourcemap is ignored".to_owned());
+        }
+        return Ok((Vec::new(), ModelSource::Plain));
+    }
+
     if let Some(path) = explicit_sourcemap {
         return Ok((
             sourcemap::load(path)?,
@@ -241,7 +259,11 @@ fn load_model(
         return Ok((merged, ModelSource::ProjectFile(first.clone())));
     }
 
-    Ok((Vec::new(), ModelSource::Suffixes))
+    if config.project.model == Model::Auto {
+        Ok((Vec::new(), ModelSource::Plain))
+    } else {
+        Ok((Vec::new(), ModelSource::Suffixes))
+    }
 }
 
 fn generate_sourcemaps(

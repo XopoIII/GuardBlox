@@ -127,8 +127,14 @@ fn inner(args: &Args) -> Result<ExitCode, Error> {
 
         if args.hotspots {
             let switches = crate::switches::switches(&config);
-            let rules = plut_rules::enabled(&switches);
-            let mut findings = crate::analyze::project(&project, &rules, &switches, &config);
+            let targets = config
+                .project
+                .targets
+                .resolve(matches!(project.model, plut_core::ModelSource::Plain));
+            let target_mask = plut_rules::TargetMask::from_targets(&targets);
+            let rules = plut_rules::enabled_for(&switches, target_mask);
+            let mut findings =
+                crate::analyze::project(&project, &rules, &switches, &config, target_mask);
             findings.extend(crate::drift::check(&project, &switches));
             report.add_hotspots(&findings);
         }
