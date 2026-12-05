@@ -2,6 +2,7 @@
 //! findings for one file. Rules never touch the filesystem and never panic on user input.
 
 pub mod blinknet;
+pub mod facts;
 mod flow;
 pub mod gb101;
 pub mod gb102;

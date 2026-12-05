@@ -42,10 +42,11 @@ Nothing in the existing toolchain says a word about this file. Plut does.
 
 ## Status
 
-**v1.8.1.** The pipeline is complete: project model, run context, parsing,
-rules, all three output formats and the baseline. Forty-four built-in analysis rules plus
-`GB000` have shipped, each with tests and a stated false-positive boundary. A project can
-also add custom rules in Luau; see [Custom rules](https://xopoiii.github.io/Plut/guides/custom-rules/).
+**v2.2.0.** The pipeline is complete: project model, run context, parsing,
+rules, all three output formats and the baseline. The built-in catalog plus `GB000` has
+shipped, each rule with tests and a stated false-positive boundary. A project can also add
+custom rules in Luau, with an AST and taint facts when it uses LuneBlox 0.14.0 or newer;
+see [Custom rules](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
 | Piece | State |
 | --- | --- |
@@ -189,7 +190,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: XopoIII/Plut@v2.1.2
+      - uses: XopoIII/Plut@v2.2.0
         with:
           path: .
           args: --format sarif
@@ -329,7 +330,7 @@ crates/
   plut-core/     project model, sourcemap, run context, config
   plut-syntax/   full_moon wrapper: parse, spans, line index
   plut-rules/    rule trait, registry, built-in rules
-  plut-taint/    taint version marker; the engine lives in plut-rules
+  plut-taint/    interprocedural taint engine: CFG, state, transfer, sanitizers
   plut-report/   human, JSON, SARIF, baseline
   plut-metrics/  raw lines and cyclomatic complexity (Radon-style)
 ```
@@ -365,7 +366,7 @@ badge, plus a baseline file for adopting it on a legacy codebase.
 `luneblox` and report through the same output path. See the
 [Custom rules guide](https://xopoiii.github.io/Plut/guides/custom-rules/).
 
-**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.1.2`, or run
+**How do I use it in CI?** Use the composite action `XopoIII/Plut@v2.2.0`, or run
 the binary with `--format sarif`. The step fails when a finding is at or above the deny
 level.
 
