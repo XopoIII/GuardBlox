@@ -1,5 +1,29 @@
 # Changelog
 
+## v2.5.0 - 2026-12-05
+
+Lune semantics and the first standalone runtime rules.
+
+### Added
+
+- Lune rules on the `lune` target:
+  - `LN001` command injection through `process.exec` / `process.create`;
+  - `LN002` path traversal through the `fs` functions;
+  - `LN003` SSRF through `net.request`;
+  - `LN004` plaintext HTTP in `net.request`;
+  - `LN005` secret-shaped values written to the console.
+- Lune sources: `process.args`, `process.env`, `stdio.stdin`, `fs.readFile`,
+  `fs.readDir`, `fs.metadata`, `net.request`, `serde.decode`, and the request parameter
+  of `net.serve`.
+- `require("@lune/...")` is resolved, including aliases such as
+  `local f = require("@lune/fs")`.
+- Rule docs for every `LN` rule and a guide for analyzing plain Luau and Lune projects.
+
+### Changed
+
+- `LN` rules run only when the project targets `lune`; a plain tree still defaults to
+  `bare`.
+
 ## v2.4.0 - 2026-12-05
 
 Plain Luau projects and runtime targets.

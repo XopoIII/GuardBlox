@@ -63,6 +63,16 @@ const sidebar = [
 				items: ['rules/gb112', 'rules/gb113', 'rules/gb114', 'rules/gb115', 'rules/gb117'],
 			},
 			{
+				label: 'Lune',
+				items: [
+					'rules/ln001',
+					'rules/ln002',
+					'rules/ln003',
+					'rules/ln004',
+					'rules/ln005',
+				],
+			},
+			{
 				label: 'Ecosystem',
 				items: [
 					'rules/gb901',
@@ -87,6 +97,7 @@ const sidebar = [
 			'guides/studio',
 			'guides/place',
 			'guides/trace',
+			'guides/outside-roblox',
 			'guides/coding-agents',
 			'guides/github-action',
 			'guides/custom-rules',
