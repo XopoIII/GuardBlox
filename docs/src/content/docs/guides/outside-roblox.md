@@ -1,10 +1,10 @@
 ---
-title: "Analyze plain Luau and Lune"
-description: "Run Plut on standalone Luau, Lune scripts and other Luau runtimes without a Roblox place."
+title: "Analyze plain Luau and LuneBlox"
+description: "Run Plut on standalone Luau, LuneBlox scripts and other Luau runtimes without a Roblox place."
 ---
 
 Plut is not tied to Roblox. A plain Luau tree is analyzed with the same parser and taint
-engine, using the runtime-agnostic rules and, for Lune, the Lune-specific rules.
+engine, using the runtime-agnostic rules and, for LuneBlox, the LuneBlox-specific rules.
 
 ## Select the model
 
@@ -19,7 +19,7 @@ targets = "auto" # roblox for a Rojo tree, bare for a plain tree
 From the command line:
 
 ```sh
-plut --model plain --target lune .
+plut --model plain --target luneblox .
 ```
 
 `model = "plain"` ignores Rojo project files and sourcemaps. In plain mode the run
@@ -33,34 +33,34 @@ A target says which runtime the code expects:
 | Target | Meaning |
 | --- | --- |
 | `roblox` | Roblox and Rojo projects; trust-boundary rules run. |
-| `lune` | [Lune](https://lune-org.github.io/docs) standalone scripts; `LN` rules run. |
+| `luneblox` | [LuneBlox](https://github.com/XopoIII/LuneBlox) standalone scripts; `LNB` rules run. |
 | `lute` | Lute standalone scripts. Semantics are still being added. |
 | `bare` | Runtime-agnostic Luau only; the portable lint rules run. |
 
 `targets = "auto"` resolves to `roblox` for a Rojo/place model and `bare` for a plain
-tree. Ask for Lune explicitly:
+tree. Ask for LuneBlox explicitly:
 
 ```toml
 [project]
 model = "plain"
-targets = ["lune"]
+targets = ["luneblox"]
 ```
 
 A rule is skipped when its target does not intersect the project's targets. The generic
 rules (`GB201`, `GB202`, `GB203`, `GB204`, `GB304`, `GB308`, `GB401`, `GB402`, `GB403`)
 run on every target.
 
-## What a Lune project gets
+## What a LuneBlox project gets
 
-With `targets = ["lune"]` Plut follows Lune sources to Lune sinks:
+With `targets = ["luneblox"]` Plut follows LuneBlox sources to LuneBlox sinks:
 
 | Rule | Source | Sink |
 | --- | --- | --- |
-| `LN001` | `process.args`, `process.env`, `stdio.stdin`, `fs.readFile`, `net.request` | `process.exec`, `process.create` |
-| `LN002` | the same | `fs.readFile`, `fs.writeFile`, `fs.removeFile`, `fs.removeDir`, `fs.move`, `fs.copy`, `fs.readDir`, `fs.metadata` |
-| `LN003` | the same, plus the request parameter of `net.serve` | `net.request` |
-| `LN004` | — | `net.request` with `http://` |
-| `LN005` | — | `print`, `stdio.write` mentioning `secret` |
+| `LNB001` | `process.args`, `process.env`, `stdio.stdin`, `fs.readFile`, `net.request` | `process.exec`, `process.create` |
+| `LNB002` | the same | `fs.readFile`, `fs.writeFile`, `fs.removeFile`, `fs.removeDir`, `fs.move`, `fs.copy`, `fs.readDir`, `fs.metadata` |
+| `LNB003` | the same, plus the request parameter of `net.serve` | `net.request` |
+| `LNB004` | — | `net.request` with `http://` |
+| `LNB005` | — | `print`, `stdio.write` mentioning `secret` |
 
 `require("@lune/fs")` is resolved, including aliases:
 
@@ -68,11 +68,14 @@ With `targets = ["lune"]` Plut follows Lune sources to Lune sinks:
 local f = require("@lune/fs")
 local process = require("@lune/process")
 
-f.writeFile(process.args[1], "data") -- LN002
+f.writeFile(process.args[1], "data") -- LNB002
 ```
 
+LuneBlox keeps the `@lune/` module namespace for compatibility, so module specifiers in
+analyzed code stay `@lune/...` even though Plut's target is `luneblox`.
+
 ```
-error[LN002] main.luau:4:1
+error[LNB002] main.luau:4:1
   a client-controlled value is used as a filesystem path
 ```
 
@@ -86,7 +89,7 @@ summarized yet.
 # plut.toml
 [project]
 model = "plain"
-targets = ["lune"]
+targets = ["luneblox"]
 ```
 
 ```lua
@@ -103,11 +106,11 @@ print("secret token", process.env.TOKEN)
 
 ```sh
 $ plut .
-warning[LN002] main.luau:6:1
+warning[LNB002] main.luau:6:1
   a client-controlled value is used as a filesystem path
-warning[LN004] main.luau:7:1
+warning[LNB004] main.luau:7:1
   a network request uses plaintext HTTP
-warning[LN005] main.luau:8:1
+warning[LNB005] main.luau:8:1
   a secret-shaped value is written to the console
 ```
 
@@ -119,7 +122,7 @@ the manifest can declare targets:
 ```toml
 # .plut/rules/example/rule.toml
 schema = 2
-targets = ["lune"]
+targets = ["luneblox"]
 ```
 
 See [Custom rules](/Plut/guides/custom-rules/) for the full protocol.
@@ -128,4 +131,4 @@ See [Custom rules](/Plut/guides/custom-rules/) for the full protocol.
 
 - [Configuration](/Plut/getting-started/configuration/) for `model`, `targets` and
   `[rules]`.
-- [Lune rules](/Plut/rules/ln001/) for the false-positive boundary of each rule.
+- [LuneBlox rules](/Plut/rules/lnb001/) for the false-positive boundary of each rule.

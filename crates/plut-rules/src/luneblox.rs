@@ -1,4 +1,4 @@
-//! Lune semantics: command injection, path traversal, SSRF, plaintext transport and
+//! `LuneBlox` semantics: command injection, path traversal, SSRF, plaintext transport and
 //! secret logging.
 //!
 //! The taint engine is the same one the Roblox rules use. The Lune adapter only seeds
@@ -62,41 +62,41 @@ macro_rules! rule {
 }
 
 rule!(
-    Ln001,
-    "LN001",
-    "lune-command-injection",
+    Lnb001,
+    "LNB001",
+    "luneblox-command-injection",
     Error,
     78,
     "tainted data reaches process.exec or process.create"
 );
 rule!(
-    Ln002,
-    "LN002",
-    "lune-path-traversal",
+    Lnb002,
+    "LNB002",
+    "luneblox-path-traversal",
     Error,
     22,
     "tainted data is used as a filesystem path"
 );
 rule!(
-    Ln003,
-    "LN003",
-    "lune-ssrf",
+    Lnb003,
+    "LNB003",
+    "luneblox-ssrf",
     Error,
     918,
     "tainted data is used as a network request URL"
 );
 rule!(
-    Ln004,
-    "LN004",
-    "lune-plaintext-transport",
+    Lnb004,
+    "LNB004",
+    "luneblox-plaintext-transport",
     Warning,
     319,
     "a network request uses plaintext HTTP"
 );
 rule!(
-    Ln005,
-    "LN005",
-    "lune-secret-logging",
+    Lnb005,
+    "LNB005",
+    "luneblox-secret-logging",
     Warning,
     532,
     "a secret-shaped value is written to the console"
@@ -104,11 +104,11 @@ rule!(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    Ln001,
-    Ln002,
-    Ln003,
-    Ln004,
-    Ln005,
+    Lnb001,
+    Lnb002,
+    Lnb003,
+    Lnb004,
+    Lnb005,
 }
 
 /// File-local `require("@lune/...")` aliases. A Lune module is usually bound to its own
@@ -194,7 +194,7 @@ fn check(ctx: &FileCtx<'_>, meta: &'static RuleMeta, kind: Kind) -> Vec<Finding>
     let mut collector = Bodies::new(&resolver);
     collector.visit_ast(&ctx.parsed.ast);
 
-    if matches!(kind, Kind::Ln004 | Kind::Ln005) {
+    if matches!(kind, Kind::Lnb004 | Kind::Lnb005) {
         engine::static_check(ctx, meta, kind, &resolver, &mut out, &mut seen);
         return out;
     }

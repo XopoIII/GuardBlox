@@ -60,7 +60,7 @@ impl RunContext {
     ///
     /// `allow_path_guessing` is false in the plain model: an explicit `.server.luau` or
     /// `.client.luau` suffix still sets the context, but `src/server` and `src/client`
-    /// directory names do not. A Lune project is not a Roblox project just because a
+    /// directory names do not. A plain Luau project is not a Roblox project just because a
     /// folder is called `server`.
     #[must_use]
     pub fn resolve(relative: &Path, instance_path: &str) -> Self {

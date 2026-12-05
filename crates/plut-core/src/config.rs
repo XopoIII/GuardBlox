@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::path::{Path, PathBuf};
 
+use serde::de::{self, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::Error;
@@ -102,7 +104,7 @@ impl Model {
 pub enum Target {
     Roblox,
     Lute,
-    Lune,
+    Luneblox,
     Bare,
 }
 
@@ -113,7 +115,7 @@ impl Target {
         match self {
             Self::Roblox => "roblox",
             Self::Lute => "lute",
-            Self::Lune => "lune",
+            Self::Luneblox => "luneblox",
             Self::Bare => "bare",
         }
     }
@@ -132,20 +134,41 @@ impl<'de> Deserialize<'de> for TargetsConfig {
     where
         D: Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Raw {
-            Auto(String),
-            List(Vec<Target>),
+        struct TargetsVisitor;
+
+        impl<'de> Visitor<'de> for TargetsVisitor {
+            type Value = TargetsConfig;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("targets = \"auto\" or a list of roblox, lute, luneblox, bare")
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+            where
+                E: de::Error,
+            {
+                if value.eq_ignore_ascii_case("auto") {
+                    Ok(TargetsConfig::Auto)
+                } else {
+                    Err(E::custom(format!(
+                        "targets must be \"auto\" or a list, got \"{value}\""
+                    )))
+                }
+            }
+
+            fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
+            where
+                A: SeqAccess<'de>,
+            {
+                let mut targets = Vec::new();
+                while let Some(target) = sequence.next_element::<Target>()? {
+                    targets.push(target);
+                }
+                Ok(TargetsConfig::List(targets))
+            }
         }
 
-        match Raw::deserialize(deserializer)? {
-            Raw::Auto(value) if value.eq_ignore_ascii_case("auto") => Ok(Self::Auto),
-            Raw::Auto(value) => Err(serde::de::Error::custom(format!(
-                "targets must be \"auto\" or a list, got \"{value}\""
-            ))),
-            Raw::List(targets) => Ok(Self::List(targets)),
-        }
+        deserializer.deserialize_any(TargetsVisitor)
     }
 }
 
@@ -171,7 +194,7 @@ pub struct ProjectConfig {
     pub sourcemap: String,
     /// `auto`, `rojo` or `plain`.
     pub model: Model,
-    /// `auto` or a list of `roblox`, `lute`, `lune`, `bare`.
+    /// `auto` or a list of `roblox`, `lute`, `luneblox`, `bare`.
     pub targets: TargetsConfig,
 }
 
@@ -266,12 +289,12 @@ mod tests {
     #[test]
     fn followers_read_model_and_targets() {
         let config: Config =
-            toml::from_str("[project]\nmodel = \"plain\"\ntargets = [\"lune\", \"bare\"]\n")
+            toml::from_str("[project]\nmodel = \"plain\"\ntargets = [\"luneblox\", \"bare\"]\n")
                 .expect("config");
         assert_eq!(config.project.model, super::Model::Plain);
         assert_eq!(
             config.project.targets,
-            super::TargetsConfig::List(vec![super::Target::Lune, super::Target::Bare])
+            super::TargetsConfig::List(vec![super::Target::Luneblox, super::Target::Bare])
         );
     }
 
@@ -308,10 +331,10 @@ mod tests {
     #[test]
     fn custom_rules_read_their_section() {
         let config: Config =
-            toml::from_str("[custom]\ndir = \"rules\"\nruntime = \"lune\"\ntimeout = 5\n")
+            toml::from_str("[custom]\ndir = \"rules\"\nruntime = \"luneblox\"\ntimeout = 5\n")
                 .expect("config");
         assert_eq!(config.custom.dir, "rules");
-        assert_eq!(config.custom.runtime, "lune");
+        assert_eq!(config.custom.runtime, "luneblox");
         assert_eq!(config.custom.timeout, 5);
     }
 }

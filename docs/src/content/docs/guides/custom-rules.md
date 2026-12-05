@@ -83,7 +83,7 @@ warning[C001] src/Hud.client.luau:8:2
 | `confidence` | no | `low`, `medium` or `high`; `medium` by default. |
 | `cwe` | no | A positive CWE number attached to each finding. |
 | `contexts` | no | A list of `server`, `client`, `shared`, `unknown`; all four by default. |
-| `targets` | no | A list of `roblox`, `lute`, `lune`, `bare`; all by default. |
+| `targets` | no | A list of `roblox`, `lute`, `luneblox`, `bare`; all by default. |
 | `requires` | no | `ast` and/or `taint`; the rule is skipped with a note when unavailable. |
 | `name` | no | A short name for documentation; the file name is the default. |
 | `summary` | no | One sentence describing the rule. |
